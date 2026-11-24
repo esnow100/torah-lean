@@ -1,0 +1,13 @@
+name = "torah-lean"
+version = "0.2.0"
+defaultTargets = ["HalachaLib", "AxiomAndShitaAudit"]
+
+[[lean_lib]]
+name = "HalachaLib"
+
+[[lean_lib]]
+name = "Tests"
+
+[[lean_exe]]
+name = "AxiomAndShitaAudit"
+root = "Tests.AxiomAndShitaAudit"
