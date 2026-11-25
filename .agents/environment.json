@@ -1,0 +1,3 @@
+{
+  "install": "set -eo pipefail; sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true; if [ ! -x \"$HOME/.elan/bin/elan\" ]; then curl -fsSL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain stable --no-modify-path; fi; grep -qxF 'export PATH=\"$HOME/.elan/bin:$PATH\"' ~/.bashrc 2>/dev/null || echo 'export PATH=\"$HOME/.elan/bin:$PATH\"' >> ~/.bashrc; export PATH=\"$HOME/.elan/bin:$PATH\"; lean --version && lake --version"
+}
