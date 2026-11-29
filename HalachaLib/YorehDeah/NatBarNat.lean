@@ -134,87 +134,128 @@ def cookPareveInUtensil
       else
         .lifgamStale kind
 
-/-- Step 2 of the kitchen pipeline: Evaluate eating that cooked pareve food
-alongside a `companion : FlavorKind` (`pareve | meat | dairy`) in context
-`ctx : RulingContext` (`lchatchila | bdieved`). -/
+/-- Step 2 of the kitchen pipeline: Evaluate consuming that cooked pareve food
+alongside (`cookedWithCompanion = false`) or cooked together with
+(`cookedWithCompanion = true`) a `companion : FlavorKind` in context
+`ctx : RulingContext` (`lchatchila | bdieved`).
+
+Safety & Halachic Fidelity Guarantees:
+1. If `companion = .nonKosherIssur iss`, eating it is ALWAYS `ASSUR (D'Oraisa)`
+   regardless of the pot (prevents single-module permissiveness leaks!).
+2. Eating meat+dairy together WITHOUT cooking (`cookedWithCompanion = false`)
+   is at most `ASSUR (D'Rabbanan)` (SA YD 87:1), even for `.directResidue` or
+   `.fullDegreeFromCharif`.
+3. Cooking together (`cookedWithCompanion = true`) elevates full meat/dairy
+   residue or *benYomo* *charif* conflicts to `ASSUR (D'Oraisa)`. -/
 def evalEatCookedPareveWith
     [natRule : NatBarNatLchatchilaRule]
     [charifRule : CharifRejuvenatesEinoBenYomoRule]
     (pot : Utensil)
     (isCharif : Bool)
     (companion : FlavorKind)
-    (ctx : RulingContext) : ScopedVerdict :=
-  let flavor := cookPareveInUtensil pot isCharif
-  match flavor with
-  | .none =>
-    .notApplicable .basarBeChalav
-      ⟨"SA YD 95", "Cooked in a pareve utensil; food remains completely pareve"⟩
-  | .directResidue (.nonKosherIssur iss) =>
+    (ctx : RulingContext)
+    (cookedWithCompanion : Bool := false) : ScopedVerdict :=
+  match companion with
+  | .nonKosherIssur iss =>
     .applies iss .doraisa
-      ⟨"SA YD 95:1 / 98", "Utensil had actual non-kosher residue (b'ein) -> Assur D'Oraisa"⟩
-  | .directResidue kind =>
-    if kind.conflictsBasarBeChalav companion then
-      .applies .basarBeChalav .doraisa
-        ⟨"SA YD 95:1", "Utensil had actual meat/dairy residue (b'ein) -> NOT Nat bar Nat; Assur D'Oraisa with opposite food"⟩
-    else
+      ⟨"Vayikra 11 / SA YD 79", "Consuming food alongside or cooked with a non-kosher companion is Assur D'Oraisa"⟩
+  | .pareve | .meat | .dairy =>
+    let flavor := cookPareveInUtensil pot isCharif
+    match flavor with
+    | .none =>
       .notApplicable .basarBeChalav
-        ⟨"SA YD 95", "Absorbed residue does not conflict with companion food"⟩
-  | .fullDegreeFromCharif (.nonKosherIssur iss) =>
-    .applies iss .doraisa
-      ⟨"SA YD 96 / 103:6", "Sharp food (Davar Charif) absorbed full non-kosher flavor -> Assur D'Oraisa"⟩
-  | .fullDegreeFromCharif kind =>
-    if kind.conflictsBasarBeChalav companion then
-      let tier : NormTier := if pot.benYomo then .doraisa else .derabanan
-      .applies .basarBeChalav tier
-        ⟨if pot.benYomo then "SA YD 96:1" else "Rema YD 96 / 103:6",
-         if pot.benYomo then
-           "Davar Charif cooked in a Ben Yomo pot acquires full meat/dairy status (no Nat bar Nat leniency)"
-         else
-           "Davar Charif rejuvenates Eino Ben Yomo bliyos back to favorable taste (achulei m'chalyah l'shvach)"⟩
-    else
+        ⟨"SA YD 95", "Cooked in a pareve utensil; food remains completely pareve"⟩
+    | .directResidue (.nonKosherIssur iss) =>
+      .applies iss .doraisa
+        ⟨"SA YD 95:1 / 98", "Utensil had actual non-kosher residue (b'ein) -> Assur D'Oraisa"⟩
+    | .directResidue .pareve =>
       .notApplicable .basarBeChalav
-        ⟨"SA YD 96", "Charif absorbed taste does not conflict with companion food"⟩
-  | .secondDegreeNatBarNat (.nonKosherIssur iss) =>
-    .applies iss .doraisa
-      ⟨"SA YD 95:1", "Nat bar Nat d'Issura (clean Ben Yomo non-kosher pot) is ALWAYS forbidden D'Oraisa — leniency applies only to d'Heteira"⟩
-  | .secondDegreeNatBarNat kind =>
-    if kind.conflictsBasarBeChalav companion then
-      match ctx with
-      | .bdieved =>
+        ⟨"SA YD 95", "Pareve residue has no Basar B'Chalav conflict"⟩
+    | .directResidue .meat | .directResidue .dairy =>
+      let kind := match flavor with | .directResidue k => k | _ => .pareve
+      if kind.conflictsBasarBeChalav companion then
+        let tier : NormTier := if cookedWithCompanion then .doraisa else .derabanan
+        .applies .basarBeChalav tier
+          ⟨if cookedWithCompanion then "SA YD 95:1 & 87:1" else "SA YD 95:1 & 87:1 (Cold Eating)",
+           if cookedWithCompanion then
+             "Utensil had actual meat/dairy residue (b'ein) cooked with opposite food -> Assur D'Oraisa"
+           else
+             "Utensil had actual meat/dairy residue (b'ein) eaten cold with opposite food -> Assur D'Rabbanan"⟩
+      else
         .notApplicable .basarBeChalav
-          ⟨"SA & Rema YD 95:2", "Nat bar Nat d'Heteira is permitted b'dieved L'Kuli Alma"⟩
-      | .lchatchila =>
-        if natRule.permitsLchatchila then
-          .notApplicable .basarBeChalav
-            ⟨"SA YD 95:1–2 (Mechaber)", "Nat bar Nat d'Heteira is permitted even l'chatchila to eat with the opposite food type"⟩
-        else
-          .applies .basarBeChalav .derabanan
-            ⟨"Rema YD 95:2", "Ashkenaz practice forbids eating Nat bar Nat d'Heteira with the opposite type l'chatchila (permitted b'dieved)"⟩
-    else
+          ⟨"SA YD 95", "Absorbed residue does not conflict with companion food"⟩
+    | .fullDegreeFromCharif (.nonKosherIssur iss) =>
+      .applies iss .doraisa
+        ⟨"SA YD 96 / 103:6", "Sharp food (Davar Charif) absorbed full non-kosher flavor -> Assur D'Oraisa"⟩
+    | .fullDegreeFromCharif .pareve =>
+      .notApplicable .basarBeChalav
+        ⟨"SA YD 96", "Pareve charif food has no Basar B'Chalav conflict"⟩
+    | .fullDegreeFromCharif .meat | .fullDegreeFromCharif .dairy =>
+      let kind := match flavor with | .fullDegreeFromCharif k => k | _ => .pareve
+      if kind.conflictsBasarBeChalav companion then
+        let tier : NormTier := if pot.benYomo && cookedWithCompanion then .doraisa else .derabanan
+        .applies .basarBeChalav tier
+          ⟨if pot.benYomo then "Rema YD 95:2 / YD 96:4" else "Rema YD 96 / 103:6",
+           if pot.benYomo then
+             if cookedWithCompanion then
+               "Davar Charif cooked in a Ben Yomo pot acquires full meat/dairy status; cooking with opposite food -> Assur D'Oraisa"
+             else
+               "Davar Charif cooked in a Ben Yomo pot acquires full meat/dairy status (no Nat bar Nat leniency); eating with opposite food -> Assur D'Rabbanan"
+           else
+             "Davar Charif rejuvenates Eino Ben Yomo bliyos back to favorable taste (achulei m'chalyah l'shvach)"⟩
+      else
+        .notApplicable .basarBeChalav
+          ⟨"SA YD 96", "Charif absorbed taste does not conflict with companion food"⟩
+    | .secondDegreeNatBarNat (.nonKosherIssur iss) =>
+      .applies iss .doraisa
+        ⟨"SA YD 95:1", "Nat bar Nat d'Issura (clean Ben Yomo non-kosher pot) is forbidden D'Oraisa — leniency applies only to d'Heteira (assuming < 60x)"⟩
+    | .secondDegreeNatBarNat .pareve =>
       .notApplicable .basarBeChalav
         ⟨"SA YD 95", "No meat/dairy conflict with companion food"⟩
-  | .lifgamStale (.nonKosherIssur iss) =>
-    match ctx with
-    | .bdieved =>
-      .notApplicable iss
-        ⟨"SA YD 103:5", "Eino Ben Yomo non-kosher pot imparts stale flavor (Nat Lifgam) -> permitted b'dieved"⟩
-    | .lchatchila =>
-      .applies iss .derabanan
-        ⟨"SA YD 103:5 / 93:1", "Cooking l'chatchila in an Eino Ben Yomo non-kosher pot is forbidden D'Rabbanan (gezeirah atu Ben Yomo)"⟩
-  | .lifgamStale kind =>
-    if kind.conflictsBasarBeChalav companion then
-      .notApplicable .basarBeChalav
-        ⟨"SA YD 95:2 & 103:5", "Clean Eino Ben Yomo meat/dairy pot imparts stale taste (Nat Lifgam) -> pareve food may be eaten with opposite type"⟩
-    else
+    | .secondDegreeNatBarNat .meat | .secondDegreeNatBarNat .dairy =>
+      let kind := match flavor with | .secondDegreeNatBarNat k => k | _ => .pareve
+      if kind.conflictsBasarBeChalav companion then
+        match ctx with
+        | .bdieved =>
+          .notApplicable .basarBeChalav
+            ⟨"SA & Rema YD 95:2", "Nat bar Nat d'Heteira is permitted b'dieved L'Kuli Alma"⟩
+        | .lchatchila =>
+          if natRule.permitsLchatchila then
+            .notApplicable .basarBeChalav
+              ⟨"SA YD 95:1–2 (Mechaber)", "Nat bar Nat d'Heteira is permitted even l'chatchila to eat with the opposite food type"⟩
+          else
+            .applies .basarBeChalav .derabanan
+              ⟨"Rema YD 95:2", "Ashkenaz practice forbids eating Nat bar Nat d'Heteira with the opposite type l'chatchila (permitted b'dieved)"⟩
+      else
+        .notApplicable .basarBeChalav
+          ⟨"SA YD 95", "No meat/dairy conflict with companion food"⟩
+    | .lifgamStale (.nonKosherIssur iss) =>
+      match ctx with
+      | .bdieved =>
+        .notApplicable iss
+          ⟨"SA YD 103:5", "Eino Ben Yomo non-kosher pot imparts stale flavor (Nat Lifgam) -> permitted b'dieved"⟩
+      | .lchatchila =>
+        .applies iss .derabanan
+          ⟨"SA YD 103:5 / 93:1", "Cooking l'chatchila in an Eino Ben Yomo non-kosher pot is forbidden D'Rabbanan (gezeirah atu Ben Yomo)"⟩
+    | .lifgamStale .pareve =>
       .notApplicable .basarBeChalav
         ⟨"SA YD 95:2", "No meat/dairy conflict with companion food"⟩
+    | .lifgamStale .meat | .lifgamStale .dairy =>
+      let kind := match flavor with | .lifgamStale k => k | _ => .pareve
+      if kind.conflictsBasarBeChalav companion then
+        .notApplicable .basarBeChalav
+          ⟨"SA YD 95:2 & 103:5", "Clean Eino Ben Yomo meat/dairy pot imparts stale taste (Nat Lifgam) -> pareve food may be eaten with opposite type"⟩
+      else
+        .notApplicable .basarBeChalav
+          ⟨"SA YD 95:2", "No meat/dairy conflict with companion food"⟩
 
 /-- Primary dispute-driven `HalachicResolution` for the multi-hop utensil pipeline. -/
 def evalNatBarNatResolution
     (pot : Utensil)
     (isCharif : Bool)
     (companion : FlavorKind)
-    (ctx : RulingContext) : HalachicResolution :=
+    (ctx : RulingContext)
+    (cookedWithCompanion : Bool := false) : HalachicResolution :=
   let allCfgs : List ShitaNatBarNat :=
     ([false, true] : List Bool).flatMap fun b1 =>
     ([false, true] : List Bool).map     fun b2 =>
@@ -227,9 +268,109 @@ def evalNatBarNatResolution
     (fun s =>
       letI := s.natBarNatLchatchila
       letI := s.charifEinoBenYomo
-      combineVerdicts [evalEatCookedPareveWith pot isCharif companion ctx])
+      combineVerdicts [evalEatCookedPareveWith pot isCharif companion ctx cookedWithCompanion])
 
-/-! ## 4. Proved Universal & *Machlokes* Theorems -/
+/-! ## 4. Proved Universal, Monotonicity, Tier-Ceiling & *Machlokes* Theorems -/
+
+/-- **Adversarial Safety Invariant:** Eating ANY food alongside or cooked with a
+non-kosher companion (`companion = .nonKosherIssur iss`) ALWAYS evaluates to
+`ASSUR (D'Oraisa)` — regardless of pot cleanliness, `benYomo`, `isCharif`, or *shita*! -/
+theorem non_kosher_companion_always_assur
+    [NatBarNatLchatchilaRule]
+    [CharifRejuvenatesEinoBenYomoRule]
+    (pot : Utensil) (isCharif : Bool) (iss : IssurId) (ctx : RulingContext)
+    (cookedWithCompanion : Bool) :
+    (evalEatCookedPareveWith pot isCharif (.nonKosherIssur iss) ctx cookedWithCompanion).floorRuling =
+      .assur .doraisa := by
+  rfl
+
+/-- **Tier-Ceiling Invariant (SA YD 87:1):**
+When BOTH the pot and the companion are kosher (`pareve | meat | dairy`) and
+they are NOT cooked together (`cookedWithCompanion = false`), `evalEatCookedPareveWith`
+NEVER returns `.assur .doraisa`! -/
+theorem uncooked_meat_dairy_companion_never_doraisa
+    [NatBarNatLchatchilaRule]
+    [CharifRejuvenatesEinoBenYomoRule]
+    (pot : Utensil) (isCharif : Bool) (companion : FlavorKind) (ctx : RulingContext)
+    (h_pot_kosher : ∀ iss, pot.absorbed ≠ .nonKosherIssur iss)
+    (h_comp_kosher : ∀ iss, companion ≠ .nonKosherIssur iss) :
+    (evalEatCookedPareveWith pot isCharif companion ctx false).floorRuling ≠
+      .assur .doraisa := by
+  rcases pot with ⟨abs, byo, dirty⟩
+  cases abs with
+  | nonKosherIssur iss => exact False.elim (h_pot_kosher iss rfl)
+  | pareve | meat | dairy =>
+    cases companion with
+    | nonKosherIssur iss => exact False.elim (h_comp_kosher iss rfl)
+    | pareve | meat | dairy =>
+      cases byo <;> cases dirty <;> cases isCharif <;> cases ctx <;>
+        cases h_nr : ‹NatBarNatLchatchilaRule›.permitsLchatchila <;>
+        cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
+        simp [evalEatCookedPareveWith, cookPareveInUtensil, FlavorKind.conflictsBasarBeChalav,
+              ScopedVerdict.floorRuling, h_nr, h_cr]
+
+/-- **Systemic No-Downgrade Invariant (*Davar Charif*):**
+Making a food pungent/sharp (`isCharif := true`) can NEVER weaken the ruling severity. -/
+theorem charif_never_weakens_ruling
+    [NatBarNatLchatchilaRule]
+    [CharifRejuvenatesEinoBenYomoRule]
+    (pot : Utensil) (companion : FlavorKind) (ctx : RulingContext) (cooked : Bool) :
+    (evalEatCookedPareveWith pot false companion ctx cooked).floorRuling.severity ≤
+    (evalEatCookedPareveWith pot true companion ctx cooked).floorRuling.severity := by
+  cases companion with
+  | nonKosherIssur _ => exact Nat.le_refl _
+  | pareve | meat | dairy =>
+    rcases pot with ⟨abs, byo, dirty⟩
+    cases abs with
+    | pareve => exact Nat.le_refl _
+    | nonKosherIssur _ =>
+      cases dirty
+      · cases byo
+        · cases ctx <;> cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
+            simp [evalEatCookedPareveWith, cookPareveInUtensil, ScopedVerdict.floorRuling,
+                  Ruling.severity, h_cr]
+        · simp [evalEatCookedPareveWith, cookPareveInUtensil, ScopedVerdict.floorRuling, Ruling.severity]
+      · exact Nat.le_refl _
+    | meat | dairy =>
+      cases dirty
+      · cases byo
+        · cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
+            simp [evalEatCookedPareveWith, cookPareveInUtensil, FlavorKind.conflictsBasarBeChalav,
+                  ScopedVerdict.floorRuling, Ruling.severity, h_cr]
+        · cases ctx <;> cases cooked <;> cases h_nr : ‹NatBarNatLchatchilaRule›.permitsLchatchila <;>
+            simp [evalEatCookedPareveWith, cookPareveInUtensil, FlavorKind.conflictsBasarBeChalav,
+                  ScopedVerdict.floorRuling, Ruling.severity, h_nr]
+      · exact Nat.le_refl _
+
+/-- **Systemic No-Downgrade Invariant (Dirty Pot *B'Ein*):**
+Having actual residue in the pot (`hasActualResidueBein := true`) can NEVER weaken
+the ruling severity. -/
+theorem dirty_pot_never_weakens_ruling
+    [NatBarNatLchatchilaRule]
+    [CharifRejuvenatesEinoBenYomoRule]
+    (abs : FlavorKind) (byo isCharif : Bool) (companion : FlavorKind)
+    (ctx : RulingContext) (cooked : Bool) :
+    (evalEatCookedPareveWith ⟨abs, byo, false⟩ isCharif companion ctx cooked).floorRuling.severity ≤
+    (evalEatCookedPareveWith ⟨abs, byo, true⟩ isCharif companion ctx cooked).floorRuling.severity := by
+  cases companion with
+  | nonKosherIssur _ => exact Nat.le_refl _
+  | pareve | meat | dairy =>
+    cases abs with
+    | pareve => exact Nat.le_refl _
+    | nonKosherIssur _ =>
+      cases byo
+      · cases isCharif <;> cases ctx <;>
+          cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
+          simp [evalEatCookedPareveWith, cookPareveInUtensil, ScopedVerdict.floorRuling,
+                Ruling.severity, h_cr]
+      · cases isCharif <;>
+          simp [evalEatCookedPareveWith, cookPareveInUtensil, ScopedVerdict.floorRuling, Ruling.severity]
+    | meat | dairy =>
+      cases byo <;> cases isCharif <;> cases ctx <;> cases cooked <;>
+        cases h_nr : ‹NatBarNatLchatchilaRule›.permitsLchatchila <;>
+        cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
+        simp [evalEatCookedPareveWith, cookPareveInUtensil, FlavorKind.conflictsBasarBeChalav,
+              ScopedVerdict.floorRuling, Ruling.severity, h_nr, h_cr]
 
 /-- **Theorem 1 (*Nat bar Nat d'Issura* is ALWAYS *Assur D'Oraisa L'Kuli Alma*, YD 95:1):**
 Cooking ANY pareve food in a clean `benYomo` non-kosher (*treif*) pot produces
@@ -238,21 +379,26 @@ forbidden food *D'Oraisa* — regardless of Mechaber vs. Rema, `isCharif`,
 theorem nat_bar_nat_dissura_always_assur_kuli_alma
     [NatBarNatLchatchilaRule]
     [CharifRejuvenatesEinoBenYomoRule]
-    (iss : IssurId) (dirty isCharif : Bool) (companion : FlavorKind) (ctx : RulingContext) :
-    (evalEatCookedPareveWith ⟨.nonKosherIssur iss, true, dirty⟩ isCharif companion ctx).floorRuling =
+    (iss : IssurId) (dirty isCharif : Bool) (companion : FlavorKind)
+    (ctx : RulingContext) (cooked : Bool) :
+    (evalEatCookedPareveWith ⟨.nonKosherIssur iss, true, dirty⟩ isCharif companion ctx cooked).floorRuling =
       .assur .doraisa := by
-  cases dirty <;> cases isCharif <;>
+  cases companion <;> cases dirty <;> cases isCharif <;>
     simp [evalEatCookedPareveWith, cookPareveInUtensil, ScopedVerdict.floorRuling]
 
-/-- **Theorem 2 (*Davar Charif* Breaks *Nat bar Nat* *L'Kuli Alma*, YD 96:1):**
-Cooking a sharp food (`isCharif = true`, e.g., onions) in a clean `benYomo` dairy
-pot and eating it with meat is ALWAYS `ASSUR (D'Oraisa)` *L'Kuli Alma* — even
-under Mechaber's *Nat bar Nat* rule and even *b'dieved*! -/
+/-- **Theorem 2 (*Davar Charif* Breaks *Nat bar Nat* *L'Kuli Alma*, Rema YD 95:2 / YD 96:4):**
+Cooking a sharp food (`isCharif = true`, e.g., onions) in a `benYomo` dairy pot
+and consuming it with meat is ALWAYS forbidden *L'Kuli Alma* — even under
+Mechaber's *Nat bar Nat* rule and even *b'dieved*:
+- eaten alongside cold (`cookedWithCompanion = false`) → `ASSUR (D'Rabbanan)` (SA YD 87:1),
+- cooked together with meat (`cookedWithCompanion = true`) → `ASSUR (D'Oraisa)`. -/
 theorem charif_in_ben_yomo_breaks_nat_bar_nat_kuli_alma
     [NatBarNatLchatchilaRule]
     [CharifRejuvenatesEinoBenYomoRule]
     (dirty : Bool) (ctx : RulingContext) :
-    (evalEatCookedPareveWith ⟨.dairy, true, dirty⟩ true .meat ctx).floorRuling =
+    (evalEatCookedPareveWith ⟨.dairy, true, dirty⟩ true .meat ctx false).floorRuling =
+      .assur .derabanan ∧
+    (evalEatCookedPareveWith ⟨.dairy, true, dirty⟩ true .meat ctx true).floorRuling =
       .assur .doraisa := by
   cases dirty <;>
     simp [evalEatCookedPareveWith, cookPareveInUtensil, FlavorKind.conflictsBasarBeChalav,
@@ -289,16 +435,21 @@ theorem nat_bar_nat_lchatchila_exact_split :
 
 /-- **Theorem 5 (Clean *Eino Ben Yomo* + Non-Charif = *Nat Lifgam* *L'Kuli Alma*, YD 103:5):**
 Cooking non-charif food in ANY clean `einoBenYomo` pot (even a non-kosher pot!)
-is `MUTAR` *b'dieved* *L'Kuli Alma*! -/
+and eating it with any **kosher** companion (`pareve | meat | dairy`) is `MUTAR`
+*b'dieved* *L'Kuli Alma*! -/
 theorem clean_eino_ben_yomo_non_charif_bdieved_kuli_alma_mutar
     [NatBarNatLchatchilaRule]
     [CharifRejuvenatesEinoBenYomoRule]
-    (absorbed : FlavorKind) (companion : FlavorKind) :
+    (absorbed : FlavorKind) (companion : FlavorKind)
+    (h_comp_kosher : ∀ iss, companion ≠ .nonKosherIssur iss) :
     (evalEatCookedPareveWith ⟨absorbed, false, false⟩ false companion .bdieved).floorRuling =
       .mutar := by
-  cases absorbed <;> cases companion <;>
-    simp [evalEatCookedPareveWith, cookPareveInUtensil, FlavorKind.conflictsBasarBeChalav,
-          ScopedVerdict.floorRuling]
+  cases companion with
+  | nonKosherIssur iss => exact False.elim (h_comp_kosher iss rfl)
+  | pareve | meat | dairy =>
+    cases absorbed <;>
+      simp [evalEatCookedPareveWith, cookPareveInUtensil, FlavorKind.conflictsBasarBeChalav,
+            ScopedVerdict.floorRuling]
 
 /-- **Theorem 6 (*Charif* in Clean *Eino Ben Yomo* Dairy Pot — Exact Mechaber vs. Rema Split, YD 96):**
 Cooking onions (`isCharif = true`) in a clean `einoBenYomo` dairy pot and eating with meat:

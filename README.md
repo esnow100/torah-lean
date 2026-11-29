@@ -29,7 +29,7 @@ lake exe AxiomAndShitaAudit
 
 Expected output starts with:
 ```text
-AXIOM AUDIT PASSED: 41 theorems verified clean (0 sorry, 0 trustCompiler, 0 custom axioms).
+AXIOM AUDIT PASSED: 262 theorems and 727 definitions verified clean (0 sorry, 0 trustCompiler, 0 custom axioms).
 ```
 
 ---
@@ -72,12 +72,12 @@ When a forbidden drop of volume `d` lands on an unstirred piece of volume `p` in
 
 $$60d \le V < 60(p + d)$$
 
-inside which **Mechaber** rules `MUTAR` and **Rema** rules `ASSUR (D'Oraisa)`—and proves (`stirring_saves_pot_from_chanan`) that stirring or covering the pot (`gi'es` / `kis'ah`) collapses the entire dispute back to `MUTAR` *L'Kuli Alma* whenever `p + V ≥ 60 * d`.
+inside which **Mechaber** rules `MUTAR` and **Rema** rules `ASSUR (D'Rabbanan)` (*Chanan b'She'ar Issurim*, Shach YD 92:4)—and proves (`stirring_saves_pot_from_chanan`) that stirring or covering the pot (`gi'es` / `kis'ah`) collapses the entire dispute back to `MUTAR` *L'Kuli Alma* whenever `p + V ≥ 60 * d`.
 
 ### 3. Dispute-Driven Resolution (No 500-*Posek* Bloat)
 Polling every *Posek* in history on settled laws doesn't scale. Instead, `HalachicResolution` stores a single uniform `positions : List HalachicPosition`:
-- **0 active disputes (*L'Kuli Alma*):** returns 1 unconditional position (`assumptions = []`), with a proved universality theorem (`evalResolution_kuliAlma_universal`) guaranteeing identical rulings across **all** $2^k$ possible *shita* configurations.
-- **1+ active disputes:** sensitivity analysis isolates *only* the dispute(s) that actually alter the outcome—capturing both `MUTAR` vs. `ASSUR` splits (e.g., 87:6 *chalav zachar*, 92:4 *Chanan*, 95:2 *Nat bar Nat*) and `D'Oraisa` vs. `D'Rabbanan` tier splits (e.g., 87:8 *nesiuvai* raw whey).
+- **0 active disputes (*L'Kuli Alma*):** returns 1 unconditional position (`assumptions = []`), with a proved universality theorem (`evalResolution_kuliAlma_universal`) guaranteeing identical rulings and `PosekBoundary` outcomes across **all** $2^k$ possible *shita* configurations.
+- **1+ active disputes:** sensitivity analysis isolates *only* the dispute(s) that actually alter the outcome (`ruling` or `posekBoundaries`)—capturing both `MUTAR` vs. `ASSUR` splits (e.g., 87:6 *chalav zachar*, 92:4 *Chanan*, 95:2 *Nat bar Nat*) and `D'Oraisa` vs. `D'Rabbanan` tier splits (e.g., 87:8 *nesiuvai* raw whey).
 
 ### 4. First-Class *She'eilas Chacham* (`PosekBoundary`)
 Inspired by H.L.A. Hart's open texture and `LegalLean`'s `FormalisationBoundary`, open-textured halachic judgment calls (such as *Hefsed Merubah* in YD 92:4, or uncertain permitted-coagulant sufficiency in *Zeh V'Zeh Gorem*, Shach vs. Taz YD 87:11) are represented as typed `PosekBoundary` objects that fail safe (*l'chumra*) while explicitly flagging where a human *Posek* must weigh in.
@@ -95,10 +95,17 @@ theorem evalBasarBeChalav_iff_prohibits ... :
 ## Sample CLI Output (`lake exe AxiomAndShitaAudit`)
 
 ```text
+=== S1. Pork cooked in kosher cow milk — EATING (YD 79 + 87:3 safety guarantee) ===
+  Active Disputes: None (L'Kuli Alma)
+  * [Unconditional — L'Kuli Alma] -> ASSUR (D'Oraisa)
+      - Vayikra 11 / SA YD 79: Flesh/parts of a non-kosher animal are Assur D'Oraisa to eat
+      - SA YD 81: Milk from kosher species has no baseline Ma'achalos Asuros prohibition
+      - SA YD 87:3: Non-kosher animal (behemah temeah) is excluded from Basar B'Chalav (Ma'achalos Asuros evaluated separately)
+
 === A1. Non-kosher fat drop (2mL) on 50mL piece in 1000mL unstirred pot (YD 92:4) ===
   Active Disputes: Chatichah Na'asis Neveilah (Chanan) on She'ar Issurim [SA & Rema YD 92:4]
-  * [Rema (YD 92:4), Tosafos/Rosh, Ashkenaz practice (...)] -> ASSUR (D'Oraisa)
-      - SA & Rema YD 92:1–4: Insufficient 60x in rest of pot (1000) against effective forbidden volume (52)
+  * [Rema (YD 92:4), Tosafos/Rosh, Ashkenaz practice (...)] -> ASSUR (D'Rabbanan)
+      - Rema & Shach YD 92:4: Chanan b'She'ar Issurim (D'Rabbanan): rest of pot (1000) >= 60 * drop (2) but < 60 * Chanan volume (52)
   * [Mechaber (SA 92:4), Rambam/Rashba, Sefard practice (...)] -> MUTAR
       - SA YD 92:4 (Mechaber): Rest of pot (1000) >= 60 * effective forbidden volume (2) -> rest of pot is permitted
 
@@ -109,8 +116,8 @@ theorem evalBasarBeChalav_iff_prohibits ... :
 
 === A3. Same unstirred drop with Hefsed Merubah (YD 92:4 Posek Boundary) ===
   Active Disputes: Chatichah Na'asis Neveilah (Chanan) on She'ar Issurim [SA & Rema YD 92:4]
-  * [Rema (YD 92:4), ...] -> ASSUR (D'Oraisa)
-      [POSEK BOUNDARY] (Rema & Shach YD 92:4): Rema YD 92:4 applies Chanan to She'ar Issurim, forbidding the pot;
+  * [Rema (YD 92:4), ...] -> ASSUR (D'Rabbanan)
+      [POSEK BOUNDARY] (Rema & Shach YD 92:4): Rema YD 92:4 applies Chanan to She'ar Issurim (D'Rabbanan per Shach), forbidding the pot;
       however, 60x exists against the original drop and Hefsed Merubah is present — consult a Posek whether to rely on Mechaber/lenient views.
   * [Mechaber (SA 92:4), ...] -> MUTAR
 
@@ -119,10 +126,10 @@ theorem evalBasarBeChalav_iff_prohibits ... :
   * [Mechaber (SA 95:1–2), ...] -> MUTAR
   * [Rema (YD 95:2), ...] -> ASSUR (D'Rabbanan)
 
-=== A6. Onions (Charif) in clean Ben Yomo dairy pot, eaten with meat B'Dieved (YD 96:1) ===
+=== A6. Onions (Charif) in clean Ben Yomo dairy pot, eaten cold with meat B'Dieved (YD 95:2 / 96:4) ===
   Active Disputes: None (L'Kuli Alma)
-  * [Unconditional — L'Kuli Alma] -> ASSUR (D'Oraisa)
-      - SA YD 96:1: Davar Charif cooked in a Ben Yomo pot acquires full meat/dairy status (no Nat bar Nat leniency)
+  * [Unconditional — L'Kuli Alma] -> ASSUR (D'Rabbanan)
+      - Rema YD 95:2 / YD 96:4: Davar Charif cooked in a Ben Yomo pot acquires full meat/dairy status (no Nat bar Nat leniency); eating with opposite food -> Assur D'Rabbanan
 ```
 
 ---
@@ -133,11 +140,12 @@ theorem evalBasarBeChalav_iff_prohibits ... :
 |---|---|
 | `HalachaLib/Core.lean` | Normative lattice, `ScopedVerdict`, `PsakResult`, `PosekBoundary`, `HalachicResolution`, generic `SfekSfeikaWitness` + 2×2 *Rov* model, exact `Nat` 60× *bitul* & *ma'amid*. |
 | `HalachaLib/Ontology.lean` | Orthogonal `AnimalKind` × `AnimalPart`, `MilkSubstance`, and `MixtureAction` (illegal states unrepresentable). |
-| `HalachaLib/Issurim/BasicKashrus.lean` | Baseline *Ma'achalos Asuros* (YD 79/81), *Dam* (YD 66:1), and YD 66:9 fish blood sharing `applyMarisAyin`. |
+| `HalachaLib/Issurim/BasicKashrus.lean` | Exhaustive baseline *Ma'achalos Asuros* (YD 79/81), *Dam* (YD 66:1, 66:10), and YD 66:9 fish blood sharing `applyMarisAyin`. |
 | `HalachaLib/YorehDeah/Siman87.lean` | Complete YD 87:1–11 (Mechaber + Rema), 4 atomic *machlokes* typeclasses, inductive `BasarBeChalavProhibits` soundness/completeness, exact-volume rennet & *Zeh V'Zeh Gorem*. |
-| `HalachaLib/YorehDeah/Taaruvos.lean` | Multi-ingredient `CookedPot`, *Beryah* / *Davar Chashuv* / *Ma'amid* / *Ein Mevatlin* (YD 98–101), and cascading *Chanan* (YD 92:1–4). |
+| `HalachaLib/YorehDeah/Taaruvos.lean` | Multi-ingredient `CookedPot`, *Beryah* / *Davar Chashuv* / *Ma'amid* / *Ein Mevatlin* (YD 98–101), and cascading *Chanan* (YD 92:1–4, hit piece + rest of pot). |
 | `HalachaLib/YorehDeah/NatBarNat.lean` | Multi-hop utensil flavor transfer, *Nat bar Nat d'Heteira* vs. *d'Issura*, *Davar Charif*, and *Eino Ben Yomo* (YD 95–96, 103). |
-| `Tests/AxiomAndShitaAudit.lean` | Compile-time `Lean.collectAxioms` gate (41 theorems) + executable scenario runner. |
+| `Tests/AxiomAndShitaAudit.lean` | Automatic full-environment `Lean.collectAxioms` gate (all `HalachaLib` theorems & definitions) + executable multi-Siman CLI. |
+| `CONTRIBUTING.md` | Lean 4 & Halachic quality guardrails (exhaustive matching, monotonicity/tier-ceiling invariants, primary-source checklist). |
 
 ---
 
@@ -152,9 +160,9 @@ theorem evalBasarBeChalav_iff_prohibits ... :
 
 ## Contributing
 
-Contributions from **both** worlds are deeply welcome:
+Contributions from **both** worlds are deeply welcome—see [CONTRIBUTING.md](CONTRIBUTING.md) for our Lean 4 and halachic fidelity guardrails:
 - ***Talmidei Chachamim* & Halacha Reviewers:** Open an issue whenever a modeled rule misses a nuance in *Shulchan Aruch*, *Rema*, *Shach*, *Taz*, or *Pri Megadim*—or suggest classic *she'eilos* for our golden test suite.
-- **Lean 4 / Formal-Methods Engineers:** Help extend the declarative proof systems, sharpen automation/tactics, or build new *Simanim* and *Lomdus* modules. Every PR is automatically checked by CI to guarantee `0 sorry`, `0 trustCompiler`, and zero warnings.
+- **Lean 4 / Formal-Methods Engineers:** Help extend the declarative proof systems, sharpen automation/tactics, or build new *Simanim* and *Lomdus* modules. Every PR is automatically checked by CI with `-DwarningAsError=true` and an automatic full-environment `Lean.collectAxioms` scan guaranteeing `0 sorry`, `0 trustCompiler`, `0 custom axioms`, and zero warnings.
 
 ## License
 

@@ -207,24 +207,30 @@ human-judgment boundaries. -/
 def PsakResult.isFullyFormal (res : PsakResult) : Bool :=
   res.posekBoundaries.isEmpty
 
+/-- Single fold step for `combineVerdicts`.
+Note: `.needsPosek` verdicts with an `.assur tier` formal floor ALSO record
+`(issur, tier)` in `activeIssurim`, ensuring `ruling` and `activeIssurim`
+can never drift out of sync. -/
+@[simp] def combineStep (acc : PsakResult) (v : ScopedVerdict) : PsakResult :=
+  let nextRuling := acc.ruling.combine v.floorRuling
+  let nextActive :=
+    match v with
+    | .applies issur tier _ => acc.activeIssurim ++ [(issur, tier)]
+    | .needsPosek issur (.assur tier) _ _ => acc.activeIssurim ++ [(issur, tier)]
+    | _ => acc.activeIssurim
+  let nextBoundaries :=
+    match v with
+    | .needsPosek issur _ q c => acc.posekBoundaries ++ [⟨issur, q, c⟩]
+    | _ => acc.posekBoundaries
+  { ruling := nextRuling
+    activeIssurim := nextActive
+    posekBoundaries := nextBoundaries
+    receipts := acc.receipts ++ [v.citation] }
+
 /-- Combine a list of independent `ScopedVerdict`s from multiple halachic
 modules into one unified `PsakResult`. -/
 def combineVerdicts (verdicts : List ScopedVerdict) : PsakResult :=
-  verdicts.foldl
-    (fun acc v =>
-      let nextRuling := acc.ruling.combine v.floorRuling
-      let nextActive :=
-        match v with
-        | .applies issur tier _ => acc.activeIssurim ++ [(issur, tier)]
-        | _ => acc.activeIssurim
-      let nextBoundaries :=
-        match v with
-        | .needsPosek issur _ q c => acc.posekBoundaries ++ [⟨issur, q, c⟩]
-        | _ => acc.posekBoundaries
-      { ruling := nextRuling
-        activeIssurim := nextActive
-        posekBoundaries := nextBoundaries
-        receipts := acc.receipts ++ [v.citation] })
+  verdicts.foldl combineStep
     { ruling := .mutar
       activeIssurim := []
       posekBoundaries := []
@@ -236,27 +242,12 @@ private theorem foldl_ruling_doraisa_invariant
     (acc : PsakResult)
     (vs : List ScopedVerdict)
     (h : acc.ruling = .assur .doraisa) :
-    (vs.foldl
-      (fun a v =>
-        let nextRuling := a.ruling.combine v.floorRuling
-        let nextActive :=
-          match v with
-          | .applies issur tier _ => a.activeIssurim ++ [(issur, tier)]
-          | _ => a.activeIssurim
-        let nextBoundaries :=
-          match v with
-          | .needsPosek issur _ q c => a.posekBoundaries ++ [⟨issur, q, c⟩]
-          | _ => a.posekBoundaries
-        { ruling := nextRuling
-          activeIssurim := nextActive
-          posekBoundaries := nextBoundaries
-          receipts := a.receipts ++ [v.citation] })
-      acc).ruling = .assur .doraisa := by
+    (vs.foldl combineStep acc).ruling = .assur .doraisa := by
   induction vs generalizing acc with
   | nil => exact h
   | cons v rest ih =>
     apply ih
-    simp [h, Ruling.combine_doraisa_left]
+    simp [combineStep, h, Ruling.combine_doraisa_left]
 
 private theorem foldl_ruling_preserves_doraisa_member
     (acc : PsakResult)
@@ -264,22 +255,7 @@ private theorem foldl_ruling_preserves_doraisa_member
     (v0 : ScopedVerdict)
     (h_mem : v0 ∈ vs)
     (h_dor : v0.floorRuling = .assur .doraisa) :
-    (vs.foldl
-      (fun a v =>
-        let nextRuling := a.ruling.combine v.floorRuling
-        let nextActive :=
-          match v with
-          | .applies issur tier _ => a.activeIssurim ++ [(issur, tier)]
-          | _ => a.activeIssurim
-        let nextBoundaries :=
-          match v with
-          | .needsPosek issur _ q c => a.posekBoundaries ++ [⟨issur, q, c⟩]
-          | _ => a.posekBoundaries
-        { ruling := nextRuling
-          activeIssurim := nextActive
-          posekBoundaries := nextBoundaries
-          receipts := a.receipts ++ [v.citation] })
-      acc).ruling = .assur .doraisa := by
+    (vs.foldl combineStep acc).ruling = .assur .doraisa := by
   induction vs generalizing acc with
   | nil => cases h_mem
   | cons v rest ih =>
@@ -288,9 +264,21 @@ private theorem foldl_ruling_preserves_doraisa_member
     | inl h_eq =>
       subst h_eq
       apply foldl_ruling_doraisa_invariant
-      simp [h_dor, Ruling.combine_doraisa_right]
+      simp [combineStep, h_dor, Ruling.combine_doraisa_right]
     | inr h_rest =>
       exact ih _ h_rest
+
+/-- **Generalized Universal Safety Theorem (No Silent Permissiveness):**
+If ANY consulted halachic module has a *D'Oraisa* floor ruling (whether
+`.applies` OR `.needsPosek` with `.assur .doraisa` floor), then
+`combineVerdicts` is mathematically guaranteed to rule `.assur .doraisa`. -/
+theorem combineVerdicts_preserves_doraisa_floor
+    (vs : List ScopedVerdict)
+    (v0 : ScopedVerdict)
+    (h_mem : v0 ∈ vs)
+    (h_dor : v0.floorRuling = .assur .doraisa) :
+    (combineVerdicts vs).ruling = .assur .doraisa :=
+  foldl_ruling_preserves_doraisa_member _ vs v0 h_mem h_dor
 
 /-- **Universal Safety Theorem (No Silent Permissiveness):**
 If ANY consulted halachic module finds a *D'Oraisa* prohibition, then
@@ -302,7 +290,94 @@ theorem combineVerdicts_preserves_doraisa
     (c : Citation)
     (h_mem : ScopedVerdict.applies issur .doraisa c ∈ vs) :
     (combineVerdicts vs).ruling = .assur .doraisa :=
-  foldl_ruling_preserves_doraisa_member _ vs _ h_mem rfl
+  combineVerdicts_preserves_doraisa_floor vs _ h_mem rfl
+
+private theorem foldl_activeIssurim_consistent
+    (acc : PsakResult)
+    (vs : List ScopedVerdict)
+    (h_acc : ∀ t, acc.ruling = .assur t → ∃ iss, (iss, t) ∈ acc.activeIssurim) :
+    ∀ t, (vs.foldl combineStep acc).ruling = .assur t →
+      ∃ iss, (iss, t) ∈ (vs.foldl combineStep acc).activeIssurim := by
+  induction vs generalizing acc with
+  | nil => exact h_acc
+  | cons v rest ih =>
+    apply ih
+    intro t ht
+    simp only [combineStep] at ht ⊢
+    cases h_ar : acc.ruling with
+    | mutar =>
+      rw [h_ar, Ruling.combine_mutar_left] at ht
+      cases v with
+      | notApplicable _ _ => simp [ScopedVerdict.floorRuling] at ht
+      | applies iss tier _ =>
+        simp [ScopedVerdict.floorRuling] at ht
+        subst ht
+        exact ⟨iss, List.mem_append_right _ (by simp)⟩
+      | needsPosek iss floor _ _ =>
+        simp [ScopedVerdict.floorRuling] at ht
+        subst ht
+        exact ⟨iss, List.mem_append_right _ (by simp)⟩
+    | assur t_acc =>
+      cases h_vf : v.floorRuling with
+      | mutar =>
+        rw [h_ar, h_vf, Ruling.combine_mutar_right] at ht
+        cases ht
+        rcases h_acc t h_ar with ⟨iss, hiss⟩
+        cases v with
+        | notApplicable _ _ => exact ⟨iss, hiss⟩
+        | applies _ _ _ => exact ⟨iss, List.mem_append_left _ hiss⟩
+        | needsPosek _ floor _ _ =>
+          cases floor with
+          | mutar => exact ⟨iss, hiss⟩
+          | assur _ => exact ⟨iss, List.mem_append_left _ hiss⟩
+      | assur t_v =>
+        cases t_acc <;> cases t_v <;> rw [h_ar, h_vf] at ht
+        · -- doraisa, doraisa -> doraisa
+          simp [Ruling.combine] at ht; subst ht
+          rcases h_acc .doraisa h_ar with ⟨iss, hiss⟩
+          cases v with
+          | notApplicable _ _ => simp [ScopedVerdict.floorRuling] at h_vf
+          | applies _ _ _ => exact ⟨iss, List.mem_append_left _ hiss⟩
+          | needsPosek _ floor _ _ =>
+            simp [ScopedVerdict.floorRuling] at h_vf; subst h_vf
+            exact ⟨iss, List.mem_append_left _ hiss⟩
+        · -- doraisa, derabanan -> doraisa
+          simp [Ruling.combine] at ht; subst ht
+          rcases h_acc .doraisa h_ar with ⟨iss, hiss⟩
+          cases v with
+          | notApplicable _ _ => simp [ScopedVerdict.floorRuling] at h_vf
+          | applies _ _ _ => exact ⟨iss, List.mem_append_left _ hiss⟩
+          | needsPosek _ floor _ _ =>
+            simp [ScopedVerdict.floorRuling] at h_vf; subst h_vf
+            exact ⟨iss, List.mem_append_left _ hiss⟩
+        · -- derabanan, doraisa -> doraisa (comes from v)
+          simp [Ruling.combine] at ht; subst ht
+          cases v with
+          | notApplicable _ _ => simp [ScopedVerdict.floorRuling] at h_vf
+          | applies iss tier _ =>
+            simp [ScopedVerdict.floorRuling] at h_vf; subst h_vf
+            exact ⟨iss, List.mem_append_right _ (by simp)⟩
+          | needsPosek iss floor _ _ =>
+            simp [ScopedVerdict.floorRuling] at h_vf; subst h_vf
+            exact ⟨iss, List.mem_append_right _ (by simp)⟩
+        · -- derabanan, derabanan -> derabanan
+          simp [Ruling.combine] at ht; subst ht
+          rcases h_acc .derabanan h_ar with ⟨iss, hiss⟩
+          cases v with
+          | notApplicable _ _ => simp [ScopedVerdict.floorRuling] at h_vf
+          | applies _ _ _ => exact ⟨iss, List.mem_append_left _ hiss⟩
+          | needsPosek _ floor _ _ =>
+            simp [ScopedVerdict.floorRuling] at h_vf; subst h_vf
+            exact ⟨iss, List.mem_append_left _ hiss⟩
+
+/-- **Structural Consistency Invariant:** Whenever `combineVerdicts` returns an
+`.assur t` ruling, `activeIssurim` is guaranteed to contain at least one
+`IssurId` at tier `t` (no orphaned prohibition rulings without an active *issur*). -/
+theorem combineVerdicts_assur_has_activeIssur
+    (vs : List ScopedVerdict) (t : NormTier)
+    (h_assur : (combineVerdicts vs).ruling = .assur t) :
+    ∃ iss, (iss, t) ∈ (combineVerdicts vs).activeIssurim :=
+  foldl_activeIssurim_consistent _ vs (fun _ h => by cases h) t h_assur
 
 /-! ### Dispute-Driven Resolution (*L'Kuli Alma* vs. Active *Machlokes* Axes)
 
@@ -378,10 +453,18 @@ def expandDisputes {Cfg : Type}
     expandDisputes evalCfg rest (setter cfg true) (assumps ++ [⟨dm, true⟩]) ++
     expandDisputes evalCfg rest (setter cfg false) (assumps ++ [⟨dm, false⟩])
 
+/-- Observable halachic outcome key for dispute sensitivity analysis:
+captures BOTH the formal `ruling` AND any open `posekBoundaries`, so a
+dispute that splits formal `ASSUR` vs. `needsPosek` is never misclassified
+as *L'Kuli Alma*. -/
+def PsakResult.outcomeKey (res : PsakResult) : Ruling × List PosekBoundary :=
+  (res.ruling, res.posekBoundaries)
+
 /-- Generic builder over an arbitrary finite list of boolean dispute axes (`axes`),
 an initial base configuration `baseCfg`, and an evaluator `evalCfg`:
 1. Detects which axes are **sensitive** across the full configuration space `allConfigs`
-   (i.e. flipping that axis changes the ruling for at least one assignment of the other axes).
+   (i.e. flipping that axis changes `ruling` or `posekBoundaries` for at least one
+   assignment of the other axes).
 2. Expands ONLY the sensitive axes, producing 1 unconditional position when
    zero axes are sensitive, or $2^k$ positions for $k$ active disputes. -/
 def buildDisputeResolution {Cfg : Type}
@@ -390,7 +473,8 @@ def buildDisputeResolution {Cfg : Type}
     (baseCfg : Cfg)
     (evalCfg : Cfg → PsakResult) : HalachicResolution :=
   let isSensitive (setter : Cfg → Bool → Cfg) : Bool :=
-    allConfigs.any (fun c => (evalCfg (setter c true)).ruling != (evalCfg (setter c false)).ruling)
+    allConfigs.any (fun c =>
+      (evalCfg (setter c true)).outcomeKey != (evalCfg (setter c false)).outcomeKey)
   let activePairs := axes.filter (fun p => isSensitive p.2)
   { positions := expandDisputes evalCfg activePairs baseCfg [] }
 
@@ -445,12 +529,12 @@ theorem buildDisputeResolution_kuliAlma_iff_no_sensitive {Cfg : Type}
     (buildDisputeResolution axes allConfigs baseCfg evalCfg).isKuliAlma = true ↔
       axes.filter (fun p =>
         allConfigs.any (fun c =>
-          (evalCfg (p.2 c true)).ruling != (evalCfg (p.2 c false)).ruling)) = [] := by
+          (evalCfg (p.2 c true)).outcomeKey != (evalCfg (p.2 c false)).outcomeKey)) = [] := by
   unfold buildDisputeResolution HalachicResolution.isKuliAlma
   dsimp only
   cases h_act : axes.filter (fun p =>
     allConfigs.any (fun c =>
-      (evalCfg (p.2 c true)).ruling != (evalCfg (p.2 c false)).ruling)) with
+      (evalCfg (p.2 c true)).outcomeKey != (evalCfg (p.2 c false)).outcomeKey)) with
   | nil =>
     simp [expandDisputes]
   | cons p rest =>
