@@ -364,8 +364,6 @@ private def intrinsicCitation
         ⟨"SA YD 87:5", "Unfinished yolk-only egg inside a hen is Assur D'Rabbanan to eat with milk"⟩
       | ⟨.behemahTehorah _, .nonFleshStructural⟩ =>
         ⟨"SA YD 87:7", "Non-flesh parts (bones, hide, sinews, placenta) are Assur D'Rabbanan to eat with milk"⟩
-      | ⟨.behemahTehorah _, .blood⟩ =>
-        ⟨"SA YD 87:6", "Blood cooked in milk is excluded from Torah Basar B'Chalav (Rabbinic Basar B'Chalav only; Dam D'Oraisa evaluated separately)"⟩
       | _ =>
         match act with
         | .cook .smoked | .eat (.cooked .smoked) =>
@@ -394,6 +392,8 @@ private def intrinsicCitation
       match mix.meat with
       | ⟨.behemahTemeah, _⟩ =>
         ⟨"SA YD 87:3", "Non-kosher animal (behemah temeah) is excluded from Basar B'Chalav (Ma'achalos Asuros evaluated separately)"⟩
+      | ⟨_, .blood⟩ =>
+        ⟨"SA YD 87:6", "Blood is excluded from Basar B'Chalav (Dam D'Oraisa evaluated separately by BasicKashrus)"⟩
       | ⟨.dagTahor, _⟩ | ⟨.chagavTahor, _⟩ =>
         ⟨"SA YD 87:3", "Fish and kosher locusts are excluded from Basar B'Chalav"⟩
       | ⟨.ofTahor, .eggFinished⟩ =>

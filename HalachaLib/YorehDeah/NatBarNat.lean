@@ -317,12 +317,30 @@ theorem charif_never_weakens_ruling
     (pot : Utensil) (companion : FlavorKind) (ctx : RulingContext) (cooked : Bool) :
     (evalEatCookedPareveWith pot false companion ctx cooked).floorRuling.severity ≤
     (evalEatCookedPareveWith pot true companion ctx cooked).floorRuling.severity := by
-  rcases pot with ⟨abs, byo, dirty⟩
-  cases abs <;> cases companion <;> cases byo <;> cases dirty <;> cases ctx <;> cases cooked <;>
-    cases h_nr : ‹NatBarNatLchatchilaRule›.permitsLchatchila <;>
-    cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
-    simp [evalEatCookedPareveWith, cookPareveInUtensil, FlavorKind.conflictsBasarBeChalav,
-          ScopedVerdict.floorRuling, Ruling.severity, h_nr, h_cr]
+  cases companion with
+  | nonKosherIssur _ => exact Nat.le_refl _
+  | pareve | meat | dairy =>
+    rcases pot with ⟨abs, byo, dirty⟩
+    cases abs with
+    | pareve => exact Nat.le_refl _
+    | nonKosherIssur _ =>
+      cases dirty
+      · cases byo
+        · cases ctx <;> cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
+            simp [evalEatCookedPareveWith, cookPareveInUtensil, ScopedVerdict.floorRuling,
+                  Ruling.severity, h_cr]
+        · simp [evalEatCookedPareveWith, cookPareveInUtensil, ScopedVerdict.floorRuling, Ruling.severity]
+      · exact Nat.le_refl _
+    | meat | dairy =>
+      cases dirty
+      · cases byo
+        · cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
+            simp [evalEatCookedPareveWith, cookPareveInUtensil, FlavorKind.conflictsBasarBeChalav,
+                  ScopedVerdict.floorRuling, Ruling.severity, h_cr]
+        · cases ctx <;> cases cooked <;> cases h_nr : ‹NatBarNatLchatchilaRule›.permitsLchatchila <;>
+            simp [evalEatCookedPareveWith, cookPareveInUtensil, FlavorKind.conflictsBasarBeChalav,
+                  ScopedVerdict.floorRuling, Ruling.severity, h_nr]
+      · exact Nat.le_refl _
 
 /-- **Systemic No-Downgrade Invariant (Dirty Pot *B'Ein*):**
 Having actual residue in the pot (`hasActualResidueBein := true`) can NEVER weaken
@@ -334,11 +352,25 @@ theorem dirty_pot_never_weakens_ruling
     (ctx : RulingContext) (cooked : Bool) :
     (evalEatCookedPareveWith ⟨abs, byo, false⟩ isCharif companion ctx cooked).floorRuling.severity ≤
     (evalEatCookedPareveWith ⟨abs, byo, true⟩ isCharif companion ctx cooked).floorRuling.severity := by
-  cases abs <;> cases companion <;> cases byo <;> cases isCharif <;> cases ctx <;> cases cooked <;>
-    cases h_nr : ‹NatBarNatLchatchilaRule›.permitsLchatchila <;>
-    cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
-    simp [evalEatCookedPareveWith, cookPareveInUtensil, FlavorKind.conflictsBasarBeChalav,
-          ScopedVerdict.floorRuling, Ruling.severity, h_nr, h_cr]
+  cases companion with
+  | nonKosherIssur _ => exact Nat.le_refl _
+  | pareve | meat | dairy =>
+    cases abs with
+    | pareve => exact Nat.le_refl _
+    | nonKosherIssur _ =>
+      cases byo
+      · cases isCharif <;> cases ctx <;>
+          cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
+          simp [evalEatCookedPareveWith, cookPareveInUtensil, ScopedVerdict.floorRuling,
+                Ruling.severity, h_cr]
+      · cases isCharif <;>
+          simp [evalEatCookedPareveWith, cookPareveInUtensil, ScopedVerdict.floorRuling, Ruling.severity]
+    | meat | dairy =>
+      cases byo <;> cases isCharif <;> cases ctx <;> cases cooked <;>
+        cases h_nr : ‹NatBarNatLchatchilaRule›.permitsLchatchila <;>
+        cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
+        simp [evalEatCookedPareveWith, cookPareveInUtensil, FlavorKind.conflictsBasarBeChalav,
+              ScopedVerdict.floorRuling, Ruling.severity, h_nr, h_cr]
 
 /-- **Theorem 1 (*Nat bar Nat d'Issura* is ALWAYS *Assur D'Oraisa L'Kuli Alma*, YD 95:1):**
 Cooking ANY pareve food in a clean `benYomo` non-kosher (*treif*) pot produces

@@ -24,15 +24,17 @@ open HalachaLib.YorehDeah.NatBarNat
 def allowedAxioms : List Name :=
   [`propext, `Quot.sound, `Classical.choice]
 
-private def isHalachaLibDecl (nm : Name) : Bool :=
-  nm.getRoot == `HalachaLib && !nm.isInternal && !nm.isInternalDetail
+private def isProjectDecl (nm : Name) : Bool :=
+  let userNm := (privateToUserName? nm).getD nm
+  (userNm.getRoot == `HalachaLib || userNm.getRoot == `Tests) &&
+    !userNm.isInternal && !userNm.isInternalDetail
 
 #eval show MetaM Unit from do
   let env ← getEnv
   let mut thmCount : Nat := 0
   let mut defCount : Nat := 0
   let checkDecl (nm : Name) (cinfo : ConstantInfo) (counts : Nat × Nat) : MetaM (Nat × Nat) := do
-    if !isHalachaLibDecl nm then
+    if !isProjectDecl nm then
       return counts
     match cinfo with
     | .thmInfo _ =>
@@ -48,7 +50,7 @@ private def isHalachaLibDecl (nm : Name) : Bool :=
           throwError "AUDIT FAILED: definition {nm} depends on disallowed axiom {ax}"
       return (counts.1, counts.2 + 1)
     | .axiomInfo _ =>
-      throwError "AUDIT FAILED: custom axiom declaration found in HalachaLib: {nm}"
+      throwError "AUDIT FAILED: custom axiom declaration found in project: {nm}"
     | _ =>
       return counts
   for (nm, cinfo) in env.constants.map₁.toList do
@@ -56,7 +58,7 @@ private def isHalachaLibDecl (nm : Name) : Bool :=
   for (nm, cinfo) in env.constants.map₂.toList do
     (thmCount, defCount) ← checkDecl nm cinfo (thmCount, defCount)
   if thmCount < 60 then
-    throwError "AUDIT SANITY CHECK FAILED: expected at least 60 HalachaLib theorems, found {thmCount}"
+    throwError "AUDIT SANITY CHECK FAILED: expected at least 60 project theorems, found {thmCount}"
   IO.println s!"AXIOM AUDIT PASSED: {thmCount} theorems and {defCount} definitions verified clean (0 sorry, 0 trustCompiler, 0 custom axioms)."
 
 private def renderReceipts (indent : String) (res : PsakResult) : String :=

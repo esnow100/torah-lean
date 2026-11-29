@@ -29,7 +29,7 @@ lake exe AxiomAndShitaAudit
 
 Expected output starts with:
 ```text
-AXIOM AUDIT PASSED: 253 theorems and 712 definitions verified clean (0 sorry, 0 trustCompiler, 0 custom axioms).
+AXIOM AUDIT PASSED: 262 theorems and 727 definitions verified clean (0 sorry, 0 trustCompiler, 0 custom axioms).
 ```
 
 ---
@@ -113,6 +113,13 @@ theorem evalBasarBeChalav_iff_prohibits ... :
   Active Disputes: None (L'Kuli Alma)
   * [Unconditional — L'Kuli Alma] -> MUTAR
       - SA YD 92:1–2: Pot was stirred/covered (gi'es/kis'ah): whole pot (1050) >= 60 * drop (2) -> permitted
+
+=== A3. Same unstirred drop with Hefsed Merubah (YD 92:4 Posek Boundary) ===
+  Active Disputes: Chatichah Na'asis Neveilah (Chanan) on She'ar Issurim [SA & Rema YD 92:4]
+  * [Rema (YD 92:4), ...] -> ASSUR (D'Rabbanan)
+      [POSEK BOUNDARY] (Rema & Shach YD 92:4): Rema YD 92:4 applies Chanan to She'ar Issurim (D'Rabbanan per Shach), forbidding the pot;
+      however, 60x exists against the original drop and Hefsed Merubah is present — consult a Posek whether to rely on Mechaber/lenient views.
+  * [Mechaber (SA 92:4), ...] -> MUTAR
 
 === A5. Pareve pasta in clean Ben Yomo dairy pot, eaten with meat L'Chatchila (YD 95:2) ===
   Active Disputes: Nat bar Nat d'Heteira L'Chatchila (Clean Ben Yomo Pot) [SA & Rema YD 95:1–2]

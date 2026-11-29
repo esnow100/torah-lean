@@ -9,7 +9,7 @@ Every contribution to `torah-lean` must satisfy both **Halachic fidelity** and *
 1. **Zero Warnings (`-DwarningAsError=true`):**
    Configured in `lakefile.toml` (`moreLeanArgs = ["-DwarningAsError=true"]`). Unused variables, unused fields, linter warnings, and `sorry` warnings fail both local builds and CI.
 2. **Automatic Full-Environment Axiom Audit (`Tests/AxiomAndShitaAudit.lean`):**
-   Every `lake build` scans **all** theorems and definitions under the `HalachaLib` namespace via `Lean.collectAxioms`. No manual allowlist is required—any `sorryAx`, `Lean.trustCompiler`, or custom `axiom` anywhere in `HalachaLib` fails compilation immediately.
+   Every `lake build` scans **all** theorems and definitions (public and private) under `HalachaLib` and `Tests` via `Lean.collectAxioms`. No manual allowlist is required—any `sorryAx`, `Lean.trustCompiler`, or custom `axiom` anywhere in the project fails compilation immediately.
 3. **Manifest Consistency:**
    Keep `lake-manifest.json` package metadata aligned with `lakefile.toml`.
 
