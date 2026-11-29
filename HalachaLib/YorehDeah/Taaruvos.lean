@@ -79,18 +79,25 @@ def strictestForbiddenTier (xs : List PotIngredient) : NormTier :=
   else
     .derabanan
 
-/-- Primary `IssurId` among forbidden ingredients (first forbidden item's *issur*). -/
+/-- Primary `IssurId` among forbidden ingredients: prefers the first *D'Oraisa*
+forbidden ingredient if any exists (consistent with `strictestForbiddenTier`),
+falling back to the first forbidden item. -/
 def primaryForbiddenIssur (xs : List PotIngredient) : IssurId :=
-  match xs.find? (fun x => x.isForbidden) with
+  match xs.find? (fun x => match x.status with | .forbidden _ .doraisa => true | _ => false) with
   | some ⟨_, .forbidden iss _, _, _, _, _⟩ => iss
-  | _ => .custom "Taaruvos"
+  | _ =>
+    match xs.find? (fun x => x.isForbidden) with
+    | some ⟨_, .forbidden iss _, _, _, _, _⟩ => iss
+    | _ => .custom "Taaruvos"
 
 /-- Evaluate a multi-ingredient `CookedPot` under *Bitul b'Shishim* (SA YD 98–101).
 Checks in exact halachic priority order:
 1. No forbidden ingredients → `.notApplicable`.
 2. Non-nullifiable locks (*Beryah* YD 100, *Davar Chashuv* YD 101, *Davar HaMa'amid* YD 87:11).
-3. *Ein Mevatlin Issur L'Chatchila* (YD 99:5) — forbidden *l'chatchila* (and penalized for perpetrator).
-4. Exact 60× ratio (`hasSixtyFold (totalPermittedVol xs) (totalForbiddenVol xs)`). -/
+3. Exact 60× ratio FIRST (`hasSixtyFold`): if `< 60×`, the original `tier` (e.g. `.doraisa`)
+   applies regardless of `intentionalNullification` (never downgrades *D'Oraisa* to *D'Rabbanan*!).
+4. *Ein Mevatlin Issur L'Chatchila* (YD 99:5): when 60× IS present, intentional nullification
+   OR proactive *l'chatchila* context forbids relying on *bitul* (*D'Rabbanan* / *k'nas*). -/
 def evalCookedPotBitul (pot : CookedPot) : ScopedVerdict :=
   let forbItems := pot.ingredients.filter (fun x => x.isForbidden && x.volume > 0)
   if forbItems.isEmpty then
@@ -108,18 +115,18 @@ def evalCookedPotBitul (pot : CookedPot) : ScopedVerdict :=
     else if forbItems.any (fun x => x.isSoleMaamid) then
       .applies iss tier
         ⟨"SA YD 87:11 / 99", "An intrinsically forbidden sole coagulant (Davar HaMa'amid) is never nullified"⟩
-    else if pot.intentionalNullification then
-      .applies iss .derabanan
-        ⟨"SA YD 99:5", "Ein Mevatlin Issur L'Chatchila: intentionally nullifying a forbidden substance forbids it (k'nas)"⟩
     else
       let permV := totalPermittedVol pot.ingredients
       let forbV := totalForbiddenVol pot.ingredients
-      if hasSixtyFold permV forbV then
-        .notApplicable iss
-          ⟨"SA YD 98:1", s!"Nullified in 60x (Bitul b'Shishim): permitted volume {permV} >= 60 * forbidden volume {forbV}"⟩
-      else
+      if !hasSixtyFold permV forbV then
         .applies iss tier
           ⟨"SA YD 98:1", s!"Insufficient volume for 60x bitul: permitted volume {permV} < 60 * forbidden volume {forbV}"⟩
+      else if pot.intentionalNullification || pot.ctx == .lchatchila then
+        .applies iss .derabanan
+          ⟨"SA YD 99:5", "Ein Mevatlin Issur L'Chatchila: cannot rely on 60x bitul l'chatchila or after intentional nullification (k'nas)"⟩
+      else
+        .notApplicable iss
+          ⟨"SA YD 98:1", s!"Nullified in 60x (Bitul b'Shishim): permitted volume {permV} >= 60 * forbidden volume {forbV}"⟩
 
 /-! ### Arithmetic & Structural Theorems on Multi-Ingredient Pots -/
 
@@ -183,6 +190,27 @@ theorem beryah_never_nullified_at_any_volume
   unfold evalCookedPotBitul
   simp [hb_keep, h_beryah, ScopedVerdict.floorRuling]
 
+/-- **Systemic No-Downgrade Invariant (*Ein Mevatlin*):**
+Setting `intentionalNullification := true` can NEVER weaken a pot's ruling
+severity (e.g., it can NEVER downgrade a `< 60×` *D'Oraisa* mixture to *D'Rabbanan*). -/
+theorem intentional_nullification_never_weakens_pot_ruling (pot : CookedPot) :
+    (evalCookedPotBitul { pot with intentionalNullification := false }).floorRuling.severity ≤
+    (evalCookedPotBitul { pot with intentionalNullification := true }).floorRuling.severity := by
+  rcases pot with ⟨ings, intent, ctx⟩
+  unfold evalCookedPotBitul
+  dsimp only
+  split
+  · exact Nat.le_refl _
+  · split
+    · exact Nat.le_refl _
+    · split
+      · exact Nat.le_refl _
+      · split
+        · exact Nat.le_refl _
+        · split
+          · exact Nat.le_refl _
+          · cases ctx <;> simp [ScopedVerdict.floorRuling, Ruling.severity]
+
 /-! ## 2. Cascading *Chatichah Na'asis Neveilah (Chanan)* (SA YD 92:1–4) -/
 
 /-- Category of the forbidden drop that landed on a piece of kosher meat (YD 92:4). -/
@@ -194,7 +222,7 @@ inductive DropIssurKind where
 /-- Dispute E (SA YD 92:4 Mechaber vs. Rema): Does *Chatichah Na'asis Neveilah (Chanan)*
 apply to *She'ar Issurim* (prohibitions other than *Basar B'Chalav*)?
 - `false` (Mechaber / Sefard): *Chanan* applies ONLY to *Basar B'Chalav*.
-- `true`  (Rema / Ashkenaz): *Chanan* applies to ALL *issurim*! -/
+- `true`  (Rema / Ashkenaz): *Chanan* applies to ALL *issurim* (*D'Rabbanan* per Shach YD 92:4)! -/
 class ChananOnOtherIssurimRule where
   appliesToOtherIssurim : Bool
 
@@ -202,7 +230,7 @@ def disputeChananOnOtherIssurim : DisputeMeta :=
   { id           := "YD92:4.chananOnOtherIssurim"
     title        := "Chatichah Na'asis Neveilah (Chanan) on She'ar Issurim"
     source       := "SA & Rema YD 92:4"
-    trueLabel    := "Chanan applies to all issurim (whole piece becomes forbidden volume)"
+    trueLabel    := "Chanan applies to all issurim (whole piece becomes forbidden volume; D'Rabbanan per Shach)"
     trueAnchors  := ["Rema (YD 92:4)", "Tosafos/Rosh", "Ashkenaz practice"]
     falseLabel   := "Chanan applies ONLY to Basar B'Chalav (measure 60x against drop alone)"
     falseAnchors := ["Mechaber (SA 92:4)", "Rambam/Rashba", "Sefard practice"] }
@@ -248,8 +276,41 @@ def effectiveForbiddenVolForPot
       | .otherTorahIssur => chananRule.appliesToOtherIssurim
     if chananApplies then sc.pieceVol + sc.dropVol else sc.dropVol
 
+/-- Evaluate the **hit piece itself** in a YD 92:1–4 drop scenario.
+Whenever the pot was NOT stirred/covered and `pieceVol < 60 * dropVol`, the hit
+piece itself is `ASSUR (D'Oraisa)` even if the rest of the pot has 60×! -/
+def evalChananHitPiece (sc : ChananDropScenario) : ScopedVerdict :=
+  let iss : IssurId :=
+    match sc.dropKind with
+    | .milkOnMeat => .basarBeChalav
+    | .otherTorahIssur => .maachalosAsuros
+  if sc.dropVol == 0 then
+    .notApplicable iss ⟨"SA YD 92:1", "Zero forbidden drop volume"⟩
+  else if sc.stirredOrCovered then
+    let totalPerm := sc.pieceVol + sc.restOfPotVol
+    if hasSixtyFold totalPerm sc.dropVol then
+      .notApplicable iss
+        ⟨"SA YD 92:1–2", s!"Pot stirred/covered and whole pot ({totalPerm}) >= 60 * drop ({sc.dropVol}) -> hit piece is permitted"⟩
+    else
+      .applies iss .doraisa
+        ⟨"SA YD 92:1–2", s!"Whole pot ({totalPerm}) < 60 * drop ({sc.dropVol}) -> hit piece is Assur D'Oraisa"⟩
+  else if hasSixtyFold sc.pieceVol sc.dropVol then
+    .notApplicable iss
+      ⟨"SA YD 92:1", s!"Hit piece alone ({sc.pieceVol}) >= 60 * drop ({sc.dropVol}) -> permitted"⟩
+  else
+    .applies iss .doraisa
+      ⟨"SA YD 92:1", s!"Unstirred hit piece ({sc.pieceVol}) < 60 * drop ({sc.dropVol}) -> hit piece itself is Assur D'Oraisa"⟩
+
 /-- Evaluate the **rest of the pot** (after removing the affected piece, if forbidden)
-in a YD 92:1–4 *Chanan* drop scenario. -/
+in a YD 92:1–4 *Chanan* drop scenario.
+Note on normative tier:
+- When `restOfPotVol < 60 * dropVol`, there is not even 60× against the original
+  Torah drop → `.doraisa`.
+- When `restOfPotVol ≥ 60 * dropVol` (so the original drop IS nullified 60× *D'Oraisa*)
+  and only *Chanan* forbids the pot:
+  - For *Basar B'Chalav* (`.milkOnMeat`) → `.doraisa`.
+  - For *She'ar Issurim* (`.otherTorahIssur`, Rema YD 92:4) → `.derabanan`
+    (per Shach YD 92:4, Taz, Pri Chadash). -/
 def evalChananRestOfPot
     [chananRule : ChananOnOtherIssurimRule]
     (sc : ChananDropScenario) : ScopedVerdict :=
@@ -280,11 +341,16 @@ def evalChananRestOfPot
       .notApplicable iss
         ⟨if chananFired then "SA YD 92:1–4" else "SA YD 92:4 (Mechaber)",
          s!"Rest of pot ({sc.restOfPotVol}) >= 60 * effective forbidden volume ({effForb}) -> rest of pot is permitted"⟩
-    else if chananFired && sc.dropKind == .otherTorahIssur && sc.hefsedMerubah &&
+    else if chananFired && sc.dropKind == .otherTorahIssur &&
             hasSixtyFold sc.restOfPotVol sc.dropVol then
-      .needsPosek iss (.assur .doraisa)
-        "Rema YD 92:4 applies Chanan to She'ar Issurim, forbidding the pot; however, 60x exists against the original drop and Hefsed Merubah is present — consult a Posek whether to rely on Mechaber/lenient views."
-        ⟨"Rema & Shach YD 92:4", "Chanan b'She'ar Issurim under Hefsed Merubah boundary"⟩
+      if sc.hefsedMerubah then
+        .needsPosek iss (.assur .derabanan)
+          "Rema YD 92:4 applies Chanan to She'ar Issurim (D'Rabbanan per Shach), forbidding the pot; however, 60x exists against the original drop and Hefsed Merubah is present — consult a Posek whether to rely on Mechaber/lenient views."
+          ⟨"Rema & Shach YD 92:4", "Chanan b'She'ar Issurim under Hefsed Merubah boundary"⟩
+      else
+        .applies iss .derabanan
+          ⟨"Rema & Shach YD 92:4",
+           s!"Chanan b'She'ar Issurim (D'Rabbanan): rest of pot ({sc.restOfPotVol}) >= 60 * drop ({sc.dropVol}) but < 60 * Chanan volume ({effForb})"⟩
     else
       .applies iss .doraisa
         ⟨if chananFired then "SA & Rema YD 92:1–4" else "SA YD 92:4",
@@ -301,7 +367,7 @@ def evalChananResolution (sc : ChananDropScenario) : HalachicResolution :=
       letI : ChananOnOtherIssurimRule := ⟨b⟩
       combineVerdicts [evalChananRestOfPot sc])
 
-/-! ### Non-Trivial Arithmetic & Divergence Theorems for *Chanan* -/
+/-! ### Non-Trivial Arithmetic, Tier-Ceiling & Divergence Theorems for *Chanan* -/
 
 /-- **Theorem 1 (*Chanan* Volume Amplification):**
 Whenever a non-zero drop lands on an unstirred piece that lacks 60× locally
@@ -334,8 +400,7 @@ For ANY *She'ar Issur* drop scenario (unstirred, `pieceVol < 60 * dropVol`, no
 *Hefsed Merubah* override), inside the exact arithmetic window
 `60 * dropVol ≤ restOfPotVol < 60 * (pieceVol + dropVol)`:
 - **Mechaber (`false`)** rules the rest of the pot **`MUTAR`**,
-- **Rema (`true`)** rules the rest of the pot **`ASSUR (D'Oraisa)`**, AND
-- `evalChananResolution` automatically flags `ChananOnOtherIssurimRule` as an active dispute! -/
+- **Rema (`true`)** rules the rest of the pot **`ASSUR (D'Rabbanan)`** (Shach YD 92:4)! -/
 theorem chanan_divergence_window
     (sc : ChananDropScenario)
     (h_other : sc.dropKind = .otherTorahIssur)
@@ -346,7 +411,7 @@ theorem chanan_divergence_window
     (h_ge_drop : sc.restOfPotVol ≥ 60 * sc.dropVol)
     (h_lt_chanan : sc.restOfPotVol < 60 * (sc.pieceVol + sc.dropVol)) :
     (letI : ChananOnOtherIssurimRule := ⟨false⟩; (evalChananRestOfPot sc).floorRuling = .mutar) ∧
-    (letI : ChananOnOtherIssurimRule := ⟨true⟩;  (evalChananRestOfPot sc).floorRuling = .assur .doraisa) := by
+    (letI : ChananOnOtherIssurimRule := ⟨true⟩;  (evalChananRestOfPot sc).floorRuling = .assur .derabanan) := by
   have h_ne : (sc.dropVol == 0) = false := by simp only [beq_eq_false_iff_ne]; omega
   have h_no60_piece : hasSixtyFold sc.pieceVol sc.dropVol = false :=
     below_sixty_fold_fails_bitul sc.pieceVol sc.dropVol h_drop_pos h_piece_lt
@@ -358,7 +423,54 @@ theorem chanan_divergence_window
   · simp [evalChananRestOfPot, effectiveForbiddenVolForPot, h_other, h_ne, h_unstirred,
           h_no60_piece, h_60_drop, ScopedVerdict.floorRuling]
   · simp [evalChananRestOfPot, effectiveForbiddenVolForPot, h_other, h_ne, h_unstirred,
-          h_no_hm, h_no60_piece, h_no60_chanan, ScopedVerdict.floorRuling]
+          h_no_hm, h_no60_piece, h_60_drop, h_no60_chanan, ScopedVerdict.floorRuling]
+
+/-- **Tier-Ceiling Invariant (Shach YD 92:4):**
+When a *She'ar Issur* drop has 60× in `restOfPotVol` against the original drop
+(`restOfPotVol ≥ 60 * dropVol`), `evalChananRestOfPot` NEVER rules `.assur .doraisa`
+(under any `ChananOnOtherIssurimRule`, `stirredOrCovered`, or `hefsedMerubah`). -/
+theorem chanan_shear_issur_with_60x_against_drop_never_doraisa
+    [chananRule : ChananOnOtherIssurimRule]
+    (sc : ChananDropScenario)
+    (h_other : sc.dropKind = .otherTorahIssur)
+    (h_ge_drop : sc.restOfPotVol ≥ 60 * sc.dropVol) :
+    (evalChananRestOfPot sc).floorRuling ≠ .assur .doraisa := by
+  have h_60_rest : hasSixtyFold sc.restOfPotVol sc.dropVol = true := by
+    unfold hasSixtyFold; simp [h_ge_drop]
+  have h_60_whole : hasSixtyFold (sc.pieceVol + sc.restOfPotVol) sc.dropVol = true := by
+    unfold hasSixtyFold; simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq]
+    right; omega
+  unfold evalChananRestOfPot
+  by_cases h0 : sc.dropVol = 0
+  · simp [h0, ScopedVerdict.floorRuling]
+  · have h_ne : (sc.dropVol == 0) = false := by simp [h0]
+    cases hs : sc.stirredOrCovered
+    · cases hp : hasSixtyFold sc.pieceVol sc.dropVol
+      · cases hr : chananRule.appliesToOtherIssurim
+        · simp [effectiveForbiddenVolForPot, h_other, h_ne, hs, hp, hr, h_60_rest,
+                ScopedVerdict.floorRuling]
+        · cases hc : hasSixtyFold sc.restOfPotVol (sc.pieceVol + sc.dropVol)
+          · cases sc.hefsedMerubah <;>
+              simp [effectiveForbiddenVolForPot, h_other, h_ne, hs, hp, hr, h_60_rest, hc,
+                    ScopedVerdict.floorRuling]
+          · simp [effectiveForbiddenVolForPot, h_other, h_ne, hs, hp, hr, hc,
+                  ScopedVerdict.floorRuling]
+      · simp [h_ne, ScopedVerdict.floorRuling]
+    · simp [h_ne, h_60_whole, ScopedVerdict.floorRuling]
+
+/-- **Hit-Piece Invariant (SA YD 92:1):**
+Whenever a non-zero drop lands on an unstirred piece lacking 60× locally,
+the hit piece itself is `ASSUR (D'Oraisa)` regardless of how large `restOfPotVol` is. -/
+theorem hit_piece_assur_when_unstirred_below_60x
+    (sc : ChananDropScenario)
+    (h_drop_pos : 0 < sc.dropVol)
+    (h_unstirred : sc.stirredOrCovered = false)
+    (h_piece_lt : sc.pieceVol < 60 * sc.dropVol) :
+    (evalChananHitPiece sc).floorRuling = .assur .doraisa := by
+  have h_ne : (sc.dropVol == 0) = false := by simp only [beq_eq_false_iff_ne]; omega
+  have h_no60 : hasSixtyFold sc.pieceVol sc.dropVol = false :=
+    below_sixty_fold_fails_bitul sc.pieceVol sc.dropVol h_drop_pos h_piece_lt
+  simp [evalChananHitPiece, h_ne, h_unstirred, h_no60, ScopedVerdict.floorRuling]
 
 /-- **Theorem 3 (Stirring / Covering Prevents *Chanan* — SA YD 92:1–2):**
 Even when `pieceVol < 60 * dropVol` AND `restOfPotVol < 60 * (pieceVol + dropVol)`
@@ -390,6 +502,6 @@ theorem milk_drop_chanan_is_kuli_alma
   simp only [List.filter_eq_nil_iff, List.mem_cons, List.not_mem_nil, or_false,
              forall_eq, Bool.not_eq_true, List.any_eq_false, bne_eq_false_iff_eq]
   intro c _
-  simp [evalChananRestOfPot, effectiveForbiddenVolForPot, h_milk]
+  simp [evalChananRestOfPot, effectiveForbiddenVolForPot, PsakResult.outcomeKey, h_milk]
 
 end HalachaLib.YorehDeah.Taaruvos
