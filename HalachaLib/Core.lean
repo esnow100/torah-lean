@@ -440,19 +440,6 @@ def HalachicResolution.isKuliAlma (res : HalachicResolution) : Bool :=
   | [p] => p.assumptions.isEmpty
   | _   => false
 
-/-- Recursively expands a list of active boolean dispute axes into one
-`HalachicPosition` per assignment (1 unconditional position when `rem = []`). -/
-def expandDisputes {Cfg : Type}
-    (evalCfg : Cfg → PsakResult)
-    (rem : List (DisputeMeta × (Cfg → Bool → Cfg)))
-    (cfg : Cfg)
-    (assumps : List DisputeSide) : List HalachicPosition :=
-  match rem with
-  | [] => [⟨assumps, evalCfg cfg⟩]
-  | (dm, setter) :: rest =>
-    expandDisputes evalCfg rest (setter cfg true) (assumps ++ [⟨dm, true⟩]) ++
-    expandDisputes evalCfg rest (setter cfg false) (assumps ++ [⟨dm, false⟩])
-
 /-- Observable halachic outcome key for dispute sensitivity analysis:
 captures BOTH the formal `ruling` AND any open `posekBoundaries`, so a
 dispute that splits formal `ASSUR` vs. `needsPosek` is never misclassified
@@ -460,113 +447,412 @@ as *L'Kuli Alma*. -/
 def PsakResult.outcomeKey (res : PsakResult) : Ruling × List PosekBoundary :=
   (res.ruling, res.posekBoundaries)
 
-/-- Generic builder over an arbitrary finite list of boolean dispute axes (`axes`),
-an initial base configuration `baseCfg`, and an evaluator `evalCfg`:
-1. Detects which axes are **sensitive** across the full configuration space `allConfigs`
-   (i.e. flipping that axis changes `ruling` or `posekBoundaries` for at least one
-   assignment of the other axes).
-2. Expands ONLY the sensitive axes, producing 1 unconditional position when
-   zero axes are sensitive, or $2^k$ positions for $k$ active disputes. -/
-def buildDisputeResolution {Cfg : Type}
-    (axes : List (DisputeMeta × (Cfg → Bool → Cfg)))
-    (allConfigs : List Cfg)
-    (baseCfg : Cfg)
-    (evalCfg : Cfg → PsakResult) : HalachicResolution :=
-  let isSensitive (setter : Cfg → Bool → Cfg) : Bool :=
-    allConfigs.any (fun c =>
-      (evalCfg (setter c true)).outcomeKey != (evalCfg (setter c false)).outcomeKey)
-  let activePairs := axes.filter (fun p => isSensitive p.2)
-  { positions := expandDisputes evalCfg activePairs baseCfg [] }
+/-- Helper: `combineStep`'s `outcomeKey` depends ONLY on `acc.outcomeKey` and `v`
+(never on `receipts` or `activeIssurim`), enabling exact stepwise simplification. -/
+theorem combineStep_congr_outcomeKey
+    (acc1 acc2 : PsakResult) (v : ScopedVerdict)
+    (h : acc1.outcomeKey = acc2.outcomeKey) :
+    (combineStep acc1 v).outcomeKey = (combineStep acc2 v).outcomeKey := by
+  have hr : acc1.ruling = acc2.ruling := congrArg Prod.fst h
+  have hb : acc1.posekBoundaries = acc2.posekBoundaries := congrArg Prod.snd h
+  cases v <;> simp [combineStep, PsakResult.outcomeKey, hr, hb]
 
-/-- Helper lemma: `expandDisputes` always produces a non-empty list of positions. -/
-private theorem expandDisputes_nonempty {Cfg : Type}
-    (evalCfg : Cfg → PsakResult)
-    (rem : List (DisputeMeta × (Cfg → Bool → Cfg)))
-    (cfg : Cfg)
-    (assumps : List DisputeSide) :
-    expandDisputes evalCfg rem cfg assumps ≠ [] := by
-  induction rem generalizing cfg assumps with
-  | nil => simp [expandDisputes]
-  | cons p rest ih =>
-    rcases p with ⟨dm, setter⟩
-    simp only [expandDisputes, ne_eq, List.append_eq_nil_iff, not_and]
+/-! ### Trace-Guided `DisputeTree` Monad (Eliminates $O(N \cdot 2^N)$ `allConfigs` Scanning)
+
+Instead of pre-enumerating all $2^N$ global *shita* configurations upfront,
+evaluators in `DisputeTree α` only branch on a `DisputeMeta` when control flow
+actually consults that dispute. Unread disputes incur $O(1)$ cost, making
+multi-Siman composition scale with the number of *active* disputes $k$ in a
+given scenario rather than total library disputes $N$. -/
+
+/-- Trace-guided decision tree over halachic *machlokes* (dispute) axes. -/
+inductive DisputeTree (α : Type) where
+  | leaf (val : α)
+  | branch (dispute : DisputeMeta) (onTrue : DisputeTree α) (onFalse : DisputeTree α)
+  deriving DecidableEq, Repr
+
+/-- Query a single halachic *machlokes* axis lazily inside `DisputeTree`. -/
+def DisputeTree.ask (d : DisputeMeta) : DisputeTree Bool :=
+  .branch d (.leaf true) (.leaf false)
+
+/-- Functor map over a `DisputeTree`. -/
+def DisputeTree.map {α β : Type} (f : α → β) : DisputeTree α → DisputeTree β
+  | .leaf a => .leaf (f a)
+  | .branch d t e => .branch d (t.map f) (e.map f)
+
+/-- Monadic bind over a `DisputeTree`. -/
+def DisputeTree.bind {α β : Type} : DisputeTree α → (α → DisputeTree β) → DisputeTree β
+  | .leaf a, f => f a
+  | .branch d t e, f => .branch d (t.bind f) (e.bind f)
+
+instance : Monad DisputeTree where
+  pure := DisputeTree.leaf
+  bind := DisputeTree.bind
+
+/-- Number of internal *machlokes* decision nodes in a `DisputeTree` (`0` iff pure leaf). -/
+def DisputeTree.branchCount {α : Type} : DisputeTree α → Nat
+  | .leaf _ => 0
+  | .branch _ t e => 1 + t.branchCount + e.branchCount
+
+/-- Semantics of a `DisputeTree`: evaluate under any valuation `v : String → Bool`
+mapping each `DisputeMeta.id` to its chosen boolean setting. -/
+def DisputeTree.eval {α : Type} (v : String → Bool) : DisputeTree α → α
+  | .leaf a => a
+  | .branch d t e => if v d.id then t.eval v else e.eval v
+
+@[simp] theorem DisputeTree.eval_leaf {α : Type} (v : String → Bool) (a : α) :
+    (DisputeTree.leaf a).eval v = a := rfl
+
+@[simp] theorem DisputeTree.eval_branch {α : Type} (v : String → Bool)
+    (d : DisputeMeta) (t e : DisputeTree α) :
+    (DisputeTree.branch d t e).eval v = if v d.id then t.eval v else e.eval v := rfl
+
+@[simp] theorem DisputeTree.eval_ask (v : String → Bool) (d : DisputeMeta) :
+    (DisputeTree.ask d).eval v = v d.id := by
+  unfold DisputeTree.ask
+  cases h : v d.id <;> simp [h]
+
+@[simp] theorem DisputeTree.eval_map {α β : Type} (v : String → Bool) (f : α → β)
+    (t : DisputeTree α) :
+    (t.map f).eval v = f (t.eval v) := by
+  induction t with
+  | leaf a => rfl
+  | branch d l r ihl ihr =>
+    simp only [DisputeTree.map, DisputeTree.eval_branch]
+    cases v d.id <;> simp [ihl, ihr]
+
+@[simp] theorem DisputeTree.eval_bind {α β : Type} (v : String → Bool)
+    (t : DisputeTree α) (f : α → DisputeTree β) :
+    (t.bind f).eval v = (f (t.eval v)).eval v := by
+  induction t with
+  | leaf a => rfl
+  | branch d l r ihl ihr =>
+    simp only [DisputeTree.bind, DisputeTree.eval_branch]
+    cases v d.id <;> simp [ihl, ihr]
+
+@[simp] theorem DisputeTree.eval_pure {α : Type} (v : String → Bool) (a : α) :
+    (pure a : DisputeTree α).eval v = a := rfl
+
+/-- Lookup a previously decided dispute ID along the current tree path. -/
+def lookupDispute (id : String) : List (String × Bool) → Option Bool
+  | [] => none
+  | (k, b) :: rest => if k == id then some b else lookupDispute id rest
+
+private theorem lookupDispute_sound (v : String → Bool) (env : List (String × Bool))
+    (h_env : ∀ p, p ∈ env → v p.1 = p.2) (id : String) (b : Bool)
+    (h_lu : lookupDispute id env = some b) :
+    v id = b := by
+  induction env with
+  | nil => simp [lookupDispute] at h_lu
+  | cons hd tl ih =>
+    rcases hd with ⟨k, b0⟩
+    simp only [lookupDispute] at h_lu
+    by_cases hk : (k == id) = true
+    · simp only [hk, ↓reduceIte, Option.some.injEq] at h_lu
+      have h_eq : k = id := beq_iff_eq.mp hk
+      subst h_eq
+      subst h_lu
+      exact h_env (k, b0) (List.mem_cons_self ..)
+    · simp only [hk, Bool.false_eq_true, ↓reduceIte] at h_lu
+      exact ih (fun p hp => h_env p (List.mem_cons_of_mem _ hp)) h_lu
+
+/-- Eliminate repeated or inconsistent queries of the same `DisputeMeta.id`
+along any root-to-leaf path, tracking prior branch assignments in `env`. -/
+def DisputeTree.pruneWith {α : Type} (env : List (String × Bool)) :
+    DisputeTree α → DisputeTree α
+  | .leaf a => .leaf a
+  | .branch d t e =>
+    match lookupDispute d.id env with
+    | some true  => t.pruneWith env
+    | some false => e.pruneWith env
+    | none       =>
+      .branch d
+        (t.pruneWith ((d.id, true) :: env))
+        (e.pruneWith ((d.id, false) :: env))
+
+/-- Soundness of path-consistency pruning: for any valuation consistent with `env`,
+`pruneWith env` preserves `eval` identically. -/
+theorem DisputeTree.pruneWith_eval {α : Type} (v : String → Bool)
+    (env : List (String × Bool)) (h_env : ∀ p, p ∈ env → v p.1 = p.2)
+    (t : DisputeTree α) :
+    (t.pruneWith env).eval v = t.eval v := by
+  induction t generalizing env with
+  | leaf a => rfl
+  | branch d l r ihl ihr =>
+    unfold DisputeTree.pruneWith
+    cases h_lu : lookupDispute d.id env with
+    | some b =>
+      have hv : v d.id = b := lookupDispute_sound v env h_env d.id b h_lu
+      cases b
+      · simp [hv, ihr env h_env]
+      · simp [hv, ihl env h_env]
+    | none =>
+      simp only [DisputeTree.eval_branch]
+      cases hv : v d.id
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        apply ihr
+        intro p hp
+        cases List.mem_cons.mp hp with
+        | inl h_eq => subst h_eq; exact hv
+        | inr h_tl => exact h_env p h_tl
+      · simp only [↓reduceIte]
+        apply ihl
+        intro p hp
+        cases List.mem_cons.mp hp with
+        | inl h_eq => subst h_eq; exact hv
+        | inr h_tl => exact h_env p h_tl
+
+/-- Structural equivalence of two `DisputeTree PsakResult` trees up to
+`PsakResult.outcomeKey` (`ruling` and `posekBoundaries`). -/
+def DisputeTree.sameOutcome : DisputeTree PsakResult → DisputeTree PsakResult → Bool
+  | .leaf r1, .leaf r2 => r1.outcomeKey == r2.outcomeKey
+  | .branch d1 t1 e1, .branch d2 t2 e2 =>
+    d1.id == d2.id && t1.sameOutcome t2 && e1.sameOutcome e2
+  | _, _ => false
+
+theorem DisputeTree.sameOutcome_eval (t1 t2 : DisputeTree PsakResult)
+    (h : t1.sameOutcome t2 = true) (v : String → Bool) :
+    (t1.eval v).outcomeKey = (t2.eval v).outcomeKey := by
+  induction t1 generalizing t2 with
+  | leaf r1 =>
+    cases t2 with
+    | leaf r2 =>
+      simp only [DisputeTree.sameOutcome, beq_iff_eq] at h
+      exact h
+    | branch _ _ _ => simp [DisputeTree.sameOutcome] at h
+  | branch d1 l1 r1 ihl ihr =>
+    cases t2 with
+    | leaf _ => simp [DisputeTree.sameOutcome] at h
+    | branch d2 l2 r2 =>
+      simp only [DisputeTree.sameOutcome, Bool.and_eq_true, beq_iff_eq] at h
+      rcases h with ⟨⟨hid, hl⟩, hr⟩
+      simp only [DisputeTree.eval_branch, hid]
+      cases v d2.id
+      · exact ihr r2 hr
+      · exact ihl l2 hl
+
+/-- Bottom-up reduction collapsing any *machlokes* branch whose `true` and `false`
+subtrees yield identical `outcomeKey`s (`ruling` and `posekBoundaries`). -/
+def DisputeTree.reduce : DisputeTree PsakResult → DisputeTree PsakResult
+  | .leaf r => .leaf r
+  | .branch d t e =>
+    let t' := t.reduce
+    let e' := e.reduce
+    if t'.sameOutcome e' then t' else .branch d t' e'
+
+theorem DisputeTree.reduce_eval_outcomeKey (v : String → Bool)
+    (t : DisputeTree PsakResult) :
+    (t.reduce.eval v).outcomeKey = (t.eval v).outcomeKey := by
+  induction t with
+  | leaf r => rfl
+  | branch d l r ihl ihr =>
+    simp only [DisputeTree.reduce, DisputeTree.eval_branch]
+    cases h_same : l.reduce.sameOutcome r.reduce
+    · simp only [Bool.false_eq_true, ↓reduceIte, DisputeTree.eval_branch]
+      cases v d.id
+      · exact ihr
+      · exact ihl
+    · simp only [↓reduceIte]
+      cases v d.id
+      · rw [DisputeTree.sameOutcome_eval l.reduce r.reduce h_same v]
+        exact ihr
+      · exact ihl
+
+/-- Full trace-guided simplification: prune duplicate/contradictory dispute
+queries along each path, then collapse insensitive branches bottom-up. -/
+def DisputeTree.simplify (t : DisputeTree PsakResult) : DisputeTree PsakResult :=
+  (t.pruneWith []).reduce
+
+/-- **Exact Simplification Soundness:** `simplify` preserves `outcomeKey`
+(`ruling` and `posekBoundaries`) for EVERY possible valuation `v : String → Bool`. -/
+theorem DisputeTree.simplify_eval_outcomeKey (v : String → Bool)
+    (t : DisputeTree PsakResult) :
+    (t.simplify.eval v).outcomeKey = (t.eval v).outcomeKey := by
+  unfold DisputeTree.simplify
+  rw [DisputeTree.reduce_eval_outcomeKey]
+  rw [DisputeTree.pruneWith_eval v [] (fun _ h => by cases h)]
+
+/-- Flatten a simplified `DisputeTree PsakResult` into minimal path-sensitive
+`HalachicPosition`s (1 unconditional position when the tree is a `.leaf`). -/
+def DisputeTree.toPositions (assumps : List DisputeSide) :
+    DisputeTree PsakResult → List HalachicPosition
+  | .leaf r => [⟨assumps, r⟩]
+  | .branch d onTrue onFalse =>
+    onTrue.toPositions (assumps ++ [⟨d, true⟩]) ++
+    onFalse.toPositions (assumps ++ [⟨d, false⟩])
+
+/-- Compile any `DisputeTree PsakResult` into a uniform `HalachicResolution`. -/
+def DisputeTree.toResolution (t : DisputeTree PsakResult) : HalachicResolution :=
+  { positions := t.simplify.toPositions [] }
+
+private theorem DisputeTree.toPositions_nonempty (assumps : List DisputeSide)
+    (t : DisputeTree PsakResult) :
+    t.toPositions assumps ≠ [] := by
+  induction t generalizing assumps with
+  | leaf r => simp [DisputeTree.toPositions]
+  | branch d l r ihl _ =>
+    simp only [DisputeTree.toPositions, ne_eq, List.append_eq_nil_iff, not_and]
     intro h
-    exact absurd h (ih _ _)
+    exact absurd h (ihl _)
 
-/-- Helper lemma: `expandDisputes` produces an unconditional singleton `[⟨[], _⟩]`
-only when `rem = []` (since any non-empty `rem` produces at least 2 positions). -/
-private theorem expandDisputes_length {Cfg : Type}
-    (evalCfg : Cfg → PsakResult)
-    (rem : List (DisputeMeta × (Cfg → Bool → Cfg)))
-    (cfg : Cfg)
-    (assumps : List DisputeSide) :
-    (expandDisputes evalCfg rem cfg assumps).length = 2 ^ rem.length := by
-  induction rem generalizing cfg assumps with
-  | nil => simp [expandDisputes]
-  | cons p rest ih =>
-    rcases p with ⟨dm, setter⟩
-    simp only [expandDisputes, List.length_append, ih, List.length_cons, Nat.pow_succ]
-    omega
+private theorem DisputeTree.toPositions_length_pos (assumps : List DisputeSide)
+    (t : DisputeTree PsakResult) :
+    1 ≤ (t.toPositions assumps).length := by
+  have hne := DisputeTree.toPositions_nonempty assumps t
+  cases h : t.toPositions assumps with
+  | nil => exact absurd h hne
+  | cons _ _ => simp
 
-/-- **Non-Emptiness Theorem:** `buildDisputeResolution` ALWAYS returns at least
-one halachic position (never an empty ruling list). -/
-theorem buildDisputeResolution_nonempty {Cfg : Type}
-    (axes : List (DisputeMeta × (Cfg → Bool → Cfg)))
-    (allConfigs : List Cfg)
-    (baseCfg : Cfg)
-    (evalCfg : Cfg → PsakResult) :
-    (buildDisputeResolution axes allConfigs baseCfg evalCfg).positions ≠ [] :=
-  expandDisputes_nonempty evalCfg _ baseCfg []
+/-- **Non-Emptiness Theorem:** `toResolution` ALWAYS returns at least one
+halachic position (never an empty ruling list). -/
+theorem DisputeTree.toResolution_nonempty (t : DisputeTree PsakResult) :
+    t.toResolution.positions ≠ [] :=
+  DisputeTree.toPositions_nonempty [] t.simplify
 
-/-- **Unconditional *L'Kuli Alma* Structural Theorem:** `isKuliAlma = true`
-if and only if zero axes are sensitive, in which case `positions` is the
-unconditional singleton `[⟨[], evalCfg baseCfg⟩]`. -/
-theorem buildDisputeResolution_kuliAlma_iff_no_sensitive {Cfg : Type}
-    (axes : List (DisputeMeta × (Cfg → Bool → Cfg)))
-    (allConfigs : List Cfg)
-    (baseCfg : Cfg)
-    (evalCfg : Cfg → PsakResult) :
-    (buildDisputeResolution axes allConfigs baseCfg evalCfg).isKuliAlma = true ↔
-      axes.filter (fun p =>
-        allConfigs.any (fun c =>
-          (evalCfg (p.2 c true)).outcomeKey != (evalCfg (p.2 c false)).outcomeKey)) = [] := by
-  unfold buildDisputeResolution HalachicResolution.isKuliAlma
-  dsimp only
-  cases h_act : axes.filter (fun p =>
-    allConfigs.any (fun c =>
-      (evalCfg (p.2 c true)).outcomeKey != (evalCfg (p.2 c false)).outcomeKey)) with
-  | nil =>
-    simp [expandDisputes]
-  | cons p rest =>
+/-- **Unconditional *L'Kuli Alma* Characterization:** `t.toResolution.isKuliAlma = true`
+if and only if `t.simplify` collapses to a single `.leaf r`. -/
+theorem DisputeTree.toResolution_kuliAlma_iff_leaf (t : DisputeTree PsakResult) :
+    t.toResolution.isKuliAlma = true ↔ ∃ r, t.simplify = .leaf r := by
+  unfold DisputeTree.toResolution HalachicResolution.isKuliAlma
+  cases hs : t.simplify with
+  | leaf r =>
+    simp [DisputeTree.toPositions]
+  | branch d l r =>
     constructor
     · intro h_ka
-      have hlen : (expandDisputes evalCfg (p :: rest) baseCfg []).length = 2 ^ (rest.length + 1) := by
-        simpa [List.length_cons] using expandDisputes_length evalCfg (p :: rest) baseCfg []
-      have hge2 : 2 ≤ (expandDisputes evalCfg (p :: rest) baseCfg []).length := by
-        rw [hlen]
-        have hpos : 1 ≤ 2 ^ rest.length := Nat.one_le_pow _ _ (by omega)
-        rw [Nat.pow_succ]
+      have hl : 1 ≤ (l.toPositions [⟨d, true⟩]).length :=
+        DisputeTree.toPositions_length_pos _ l
+      have hr : 1 ≤ (r.toPositions [⟨d, false⟩]).length :=
+        DisputeTree.toPositions_length_pos _ r
+      have hge2 : 2 ≤ ((DisputeTree.branch d l r).toPositions []).length := by
+        simp only [DisputeTree.toPositions, List.length_append, List.nil_append]
         omega
-      cases h_exp : expandDisputes evalCfg (p :: rest) baseCfg [] with
-      | nil => rw [h_exp] at hge2; simp at hge2
-      | cons a l =>
-        cases l with
-        | nil => rw [h_exp] at hge2; simp at hge2
-        | cons b l' => simp [h_exp] at h_ka
-    · intro h_nil
-      cases h_nil
+      cases h_pos : (DisputeTree.branch d l r).toPositions [] with
+      | nil => rw [h_pos] at hge2; simp at hge2
+      | cons a rest =>
+        cases rest with
+        | nil => rw [h_pos] at hge2; simp at hge2
+        | cons b rest' => simp [h_pos] at h_ka
+    · intro ⟨_, h_eq⟩
+      cases h_eq
 
-theorem buildDisputeResolution_kuliAlma_singleton {Cfg : Type}
-    (axes : List (DisputeMeta × (Cfg → Bool → Cfg)))
-    (allConfigs : List Cfg)
-    (baseCfg : Cfg)
-    (evalCfg : Cfg → PsakResult)
-    (h_kuli : (buildDisputeResolution axes allConfigs baseCfg evalCfg).isKuliAlma = true) :
-    (buildDisputeResolution axes allConfigs baseCfg evalCfg).positions =
-      [⟨[], evalCfg baseCfg⟩] := by
-  have h_nil := (buildDisputeResolution_kuliAlma_iff_no_sensitive axes allConfigs baseCfg evalCfg).mp h_kuli
-  unfold buildDisputeResolution
-  simp [h_nil, expandDisputes]
+/-- **Universal *L'Kuli Alma* Outcome Theorem (Arbitrary Library Size $N$):**
+Whenever `t.toResolution.isKuliAlma = true`, BOTH `ruling` and `posekBoundaries`
+(`outcomeKey`) are mathematically guaranteed to be IDENTICAL across EVERY
+possible dispute valuation `v1, v2 : String → Bool` — without enumerating $2^N$
+configurations! -/
+theorem DisputeTree.toResolution_kuliAlma_universal_outcome
+    (t : DisputeTree PsakResult)
+    (h_kuli : t.toResolution.isKuliAlma = true)
+    (v1 v2 : String → Bool) :
+    (t.eval v1).outcomeKey = (t.eval v2).outcomeKey := by
+  rcases (DisputeTree.toResolution_kuliAlma_iff_leaf t).mp h_kuli with ⟨r, h_leaf⟩
+  rw [← DisputeTree.simplify_eval_outcomeKey v1 t,
+      ← DisputeTree.simplify_eval_outcomeKey v2 t, h_leaf]
+  rfl
+
+/-- **Singleton *L'Kuli Alma* Theorem:** When `isKuliAlma = true`, `positions` is
+an unconditional singleton `[⟨[], r⟩]` whose `outcomeKey` matches `t.eval v`
+for every valuation `v`. -/
+theorem DisputeTree.toResolution_kuliAlma_singleton
+    (t : DisputeTree PsakResult)
+    (h_kuli : t.toResolution.isKuliAlma = true) :
+    ∃ r, t.toResolution.positions = [⟨[], r⟩] ∧
+      ∀ v, r.outcomeKey = (t.eval v).outcomeKey := by
+  rcases (DisputeTree.toResolution_kuliAlma_iff_leaf t).mp h_kuli with ⟨r, h_leaf⟩
+  refine ⟨r, ?_, ?_⟩
+  · simp [DisputeTree.toResolution, h_leaf, DisputeTree.toPositions]
+  · intro v
+    rw [← DisputeTree.simplify_eval_outcomeKey v t, h_leaf]
+    rfl
+
+/-- Compose a list of independent halachic module `DisputeTree ScopedVerdict`s
+into one unified `DisputeTree PsakResult`, applying `.simplify` incrementally
+at each fold step so once a *D'Oraisa* prohibition is established (without
+new `PosekBoundary` splits), downstream irrelevant *machlokos* collapse
+immediately instead of multiplying! -/
+def combineVerdictTrees (vts : List (DisputeTree ScopedVerdict)) : DisputeTree PsakResult :=
+  vts.foldl
+    (fun accT vt => (accT.bind (fun acc => vt.map (combineStep acc))).simplify)
+    (.leaf { ruling := .mutar
+             activeIssurim := []
+             posekBoundaries := []
+             receipts := [] })
+
+private theorem foldl_combineVerdictTrees_eval_outcomeKey
+    (v : String → Bool)
+    (accT : DisputeTree PsakResult)
+    (acc0 : PsakResult)
+    (h_acc : (accT.eval v).outcomeKey = acc0.outcomeKey)
+    (vts : List (DisputeTree ScopedVerdict)) :
+    ((vts.foldl (fun t vt => (t.bind (fun acc => vt.map (combineStep acc))).simplify) accT).eval v).outcomeKey =
+    ((vts.map (·.eval v)).foldl combineStep acc0).outcomeKey := by
+  induction vts generalizing accT acc0 with
+  | nil => exact h_acc
+  | cons vt rest ih =>
+    simp only [List.foldl_cons, List.map_cons]
+    apply ih
+    rw [DisputeTree.simplify_eval_outcomeKey, DisputeTree.eval_bind, DisputeTree.eval_map]
+    exact combineStep_congr_outcomeKey (accT.eval v) acc0 (vt.eval v) h_acc
+
+/-- **Compositional Multi-Module Soundness Theorem:**
+Stepwise-simplified `combineVerdictTrees` produces the EXACT same `outcomeKey`
+(`ruling` and `posekBoundaries`) as evaluating each module under `v` and merging
+via `combineVerdicts` — for EVERY valuation `v` and ANY number of modules! -/
+theorem combineVerdictTrees_eval_outcomeKey
+    (v : String → Bool)
+    (vts : List (DisputeTree ScopedVerdict)) :
+    ((combineVerdictTrees vts).eval v).outcomeKey =
+    (combineVerdicts (vts.map (·.eval v))).outcomeKey :=
+  foldl_combineVerdictTrees_eval_outcomeKey v _ _ rfl vts
+
+/-- **Universal Multi-Module *D'Oraisa* Safety Theorem (for `DisputeTree`):**
+If ANY module in `vts` produces a `.doraisa` floor ruling under `v`, then
+`combineVerdictTrees vts` is guaranteed to rule `.assur .doraisa` under `v`. -/
+theorem combineVerdictTrees_preserves_doraisa_floor
+    (v : String → Bool)
+    (vts : List (DisputeTree ScopedVerdict))
+    (vt0 : DisputeTree ScopedVerdict)
+    (h_mem : vt0 ∈ vts)
+    (h_dor : (vt0.eval v).floorRuling = .assur .doraisa) :
+    ((combineVerdictTrees vts).eval v).ruling = .assur .doraisa := by
+  have h_key := congrArg Prod.fst (combineVerdictTrees_eval_outcomeKey v vts)
+  dsimp only [PsakResult.outcomeKey] at h_key
+  rw [h_key]
+  exact combineVerdicts_preserves_doraisa_floor (vts.map (·.eval v)) (vt0.eval v)
+    (List.mem_map_of_mem h_mem) h_dor
+
+/-- **Stepwise Lattice Short-Circuiting Theorem:**
+Once a *D'Oraisa* floor ruling is already established in a pure leaf `acc`,
+combining a downstream disputed module (`branch d (.leaf vT) (.leaf vF)`) that
+adds no `PosekBoundary` collapses IMMEDIATELY back to a pure leaf (`branchCount = 0`)
+instead of branching! -/
+theorem combineVerdictTrees_doraisa_short_circuits_branch
+    (acc : PsakResult) (h_dor : acc.ruling = .assur .doraisa)
+    (d : DisputeMeta) (vT vF : ScopedVerdict)
+    (h_noB_T : ∀ iss f q c, vT ≠ .needsPosek iss f q c)
+    (h_noB_F : ∀ iss f q c, vF ≠ .needsPosek iss f q c) :
+    (((DisputeTree.leaf acc).bind
+        (fun a => (DisputeTree.branch d (.leaf vT) (.leaf vF)).map (combineStep a))).simplify).branchCount = 0 := by
+  have h_bT : (combineStep acc vT).posekBoundaries = acc.posekBoundaries := by
+    cases vT with
+    | notApplicable _ _ => rfl
+    | applies _ _ _ => rfl
+    | needsPosek iss f q c => exact False.elim (h_noB_T iss f q c rfl)
+  have h_bF : (combineStep acc vF).posekBoundaries = acc.posekBoundaries := by
+    cases vF with
+    | notApplicable _ _ => rfl
+    | applies _ _ _ => rfl
+    | needsPosek iss f q c => exact False.elim (h_noB_F iss f q c rfl)
+  have h_rT : (combineStep acc vT).ruling = .assur .doraisa := by
+    simp [combineStep, h_dor, Ruling.combine_doraisa_left]
+  have h_rF : (combineStep acc vF).ruling = .assur .doraisa := by
+    simp [combineStep, h_dor, Ruling.combine_doraisa_left]
+  have h_eq : (combineStep acc vT).outcomeKey = (combineStep acc vF).outcomeKey := by
+    simp only [PsakResult.outcomeKey, h_rT, h_rF, h_bT, h_bF]
+  simp only [DisputeTree.bind, DisputeTree.map, DisputeTree.simplify, DisputeTree.pruneWith,
+             lookupDispute, DisputeTree.reduce, DisputeTree.sameOutcome, h_eq,
+             beq_self_eq_true, ↓reduceIte, DisputeTree.branchCount]
 
 /-! ## 3. Epistemic States & Generic *Sfek Sfeika* (Shach YD 110) -/
 

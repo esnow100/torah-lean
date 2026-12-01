@@ -29,7 +29,7 @@ lake exe AxiomAndShitaAudit
 
 Expected output starts with:
 ```text
-AXIOM AUDIT PASSED: 262 theorems and 727 definitions verified clean (0 sorry, 0 trustCompiler, 0 custom axioms).
+AXIOM AUDIT PASSED: 302 theorems and 778 definitions verified clean (0 sorry, 0 trustCompiler, 0 custom axioms).
 ```
 
 ---
@@ -42,7 +42,7 @@ flowchart TD
     O --> S87["Siman87.lean<br/>(Basar B'Chalav 87:1–11,<br/>Soundness & Completeness)"]
     O --> T["Taaruvos.lean<br/>(Multi-ingredient Pots YD 98–101,<br/>Cascading Chanan YD 92)"]
     O --> N["NatBarNat.lean<br/>(Utensil Flavor Hops YD 95–96, 103)"]
-    BK --> C["Core.lean<br/>(Ruling Lattice, ScopedVerdict,<br/>PosekBoundary, HalachicResolution)"]
+    BK --> C["Core.lean<br/>(Ruling Lattice, ScopedVerdict,<br/>DisputeTree Monad, HalachicResolution)"]
     S87 --> C
     T --> C
     N --> C
@@ -74,10 +74,10 @@ $$60d \le V < 60(p + d)$$
 
 inside which **Mechaber** rules `MUTAR` and **Rema** rules `ASSUR (D'Rabbanan)` (*Chanan b'She'ar Issurim*, Shach YD 92:4)—and proves (`stirring_saves_pot_from_chanan`) that stirring or covering the pot (`gi'es` / `kis'ah`) collapses the entire dispute back to `MUTAR` *L'Kuli Alma* whenever `p + V ≥ 60 * d`.
 
-### 3. Dispute-Driven Resolution (No 500-*Posek* Bloat)
-Polling every *Posek* in history on settled laws doesn't scale. Instead, `HalachicResolution` stores a single uniform `positions : List HalachicPosition`:
-- **0 active disputes (*L'Kuli Alma*):** returns 1 unconditional position (`assumptions = []`), with a proved universality theorem (`evalResolution_kuliAlma_universal`) guaranteeing identical rulings and `PosekBoundary` outcomes across **all** $2^k$ possible *shita* configurations.
-- **1+ active disputes:** sensitivity analysis isolates *only* the dispute(s) that actually alter the outcome (`ruling` or `posekBoundaries`)—capturing both `MUTAR` vs. `ASSUR` splits (e.g., 87:6 *chalav zachar*, 92:4 *Chanan*, 95:2 *Nat bar Nat*) and `D'Oraisa` vs. `D'Rabbanan` tier splits (e.g., 87:8 *nesiuvai* raw whey).
+### 3. Trace-Guided Dispute Resolution (`DisputeTree`, No $2^N$ Config Blowup)
+Polling every *Posek* in history—or enumerating all $2^N$ combinations of every *machlokes* in the library—doesn't scale. Instead, evaluators run in the lazy **`DisputeTree`** monad (`HalachaLib/Core.lean`), which only branches on a `DisputeMeta` when control flow actually consults it, prunes duplicate path queries, and collapses insensitive branches bottom-up (with stepwise lattice short-circuiting in `combineVerdictTrees`):
+- **0 active disputes (*L'Kuli Alma*):** returns 1 unconditional position (`assumptions = []`) with `branchCount = 0` on settled paths, backed by universal theorems (`DisputeTree.toResolution_kuliAlma_universal_outcome`, `evalResolution_kuliAlma_universal`) guaranteeing identical `ruling` and `posekBoundaries` across **every** possible valuation without enumerating $2^N$ configs.
+- **1+ active disputes:** emits minimal, path-sensitive positions naming *only* the dispute(s) that actually alter the outcome (`ruling` or `posekBoundaries`)—capturing both `MUTAR` vs. `ASSUR` splits (e.g., 87:6 *chalav zachar*, 92:4 *Chanan*, 95:2 *Nat bar Nat*) and `D'Oraisa` vs. `D'Rabbanan` tier splits (e.g., 87:8 *nesiuvai* raw whey), while short-circuiting redundant downstream branches.
 
 ### 4. First-Class *She'eilas Chacham* (`PosekBoundary`)
 Inspired by H.L.A. Hart's open texture and `LegalLean`'s `FormalisationBoundary`, open-textured halachic judgment calls (such as *Hefsed Merubah* in YD 92:4, or uncertain permitted-coagulant sufficiency in *Zeh V'Zeh Gorem*, Shach vs. Taz YD 87:11) are represented as typed `PosekBoundary` objects that fail safe (*l'chumra*) while explicitly flagging where a human *Posek* must weigh in.

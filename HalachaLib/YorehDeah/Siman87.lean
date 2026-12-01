@@ -731,110 +731,432 @@ def disputeLiquidStomachMilk : DisputeMeta :=
     falseLabel   := "Not halachic milk (mutar)"
     falseAnchors := ["Mechaber (SA 87:9)", "Rambam/Rif"] }
 
-/-- The 5 atomic boolean *machlokes* axes governing Siman 87. -/
-def disputeAxes87 : List (DisputeMeta × (Shita87 → Bool → Shita87)) :=
-  [ (disputeMarisAyinOnDerabanan, fun s b => { s with marisOnDerabanan := ⟨b⟩ }),
-    (disputeMarisAyinOnTemeah,    fun s b => { s with marisOnTemeah    := ⟨b⟩ }),
-    (disputeMaleAnimalMilk,       fun s b => { s with maleMilk         := ⟨b⟩ }),
-    (disputeRawWhey,              fun s b => { s with rawWhey          := ⟨b⟩ }),
-    (disputeLiquidStomachMilk,    fun s b => { s with stomachMilk      := ⟨b⟩ }) ]
+/-- Map a `Shita87` bundle to a dispute valuation function `String → Bool`. -/
+def Shita87.toValuation (s : Shita87) (id : String) : Bool :=
+  if id == disputeMarisAyinOnDerabanan.id then s.marisOnDerabanan.appliesOnDerabanan
+  else if id == disputeMarisAyinOnTemeah.id then s.marisOnTemeah.forbidsCookingLchatchila
+  else if id == disputeMaleAnimalMilk.id then s.maleMilk.isRabbinicMilk
+  else if id == disputeRawWhey.id then s.rawWhey.isDoraisa
+  else if id == disputeLiquidStomachMilk.id then s.stomachMilk.forbidsLiquidStomachMilk
+  else false
 
-/-- All $2^5 = 32$ combinations of the 5 Siman 87 boolean *machlokes* axes. -/
-def allShita87Configs : List Shita87 :=
-  ([false, true] : List Bool).flatMap fun b1 =>
-  ([false, true] : List Bool).flatMap fun b2 =>
-  ([false, true] : List Bool).flatMap fun b3 =>
-  ([false, true] : List Bool).flatMap fun b4 =>
-  ([false, true] : List Bool).map     fun b5 =>
-    ⟨⟨b1⟩, ⟨b2⟩, ⟨b3⟩, ⟨b4⟩, ⟨b5⟩⟩
+/-- Lazily query ONLY the single milk *machlokes* axis (0 or 1 axis!) relevant
+to `liq`, matching exhaustively over `MilkSubstance` and `AnimalKind`. -/
+def askMilkShita (liq : MilkSubstance) :
+    DisputeTree (MaleAnimalMilkRule × RawWheyRule × LiquidStomachMilkRule) :=
+  match liq with
+  | .rawWheyNesiuvai => do
+    let b ← DisputeTree.ask disputeRawWhey
+    pure (⟨true⟩, ⟨b⟩, ⟨false⟩)
+  | .maleAnimalMilk (.behemahTehorah _) => do
+    let b ← DisputeTree.ask disputeMaleAnimalMilk
+    pure (⟨b⟩, ⟨true⟩, ⟨false⟩)
+  | .stomachMilkTzalul => do
+    let b ← DisputeTree.ask disputeLiquidStomachMilk
+    pure (⟨true⟩, ⟨true⟩, ⟨b⟩)
+  | .liveAnimalMilk _ _
+  | .deadAnimalMilk _
+  | .boiledClearWheyWater
+  | .maleAnimalMilk .chayahTehorah
+  | .maleAnimalMilk .behemahTemeah
+  | .maleAnimalMilk .ofTahor
+  | .maleAnimalMilk .dagTahor
+  | .maleAnimalMilk .chagavTahor
+  | .maleAnimalMilk .human
+  | .stomachMilkKarush
+  | .pareveSubstitute =>
+    pure (⟨true⟩, ⟨true⟩, ⟨false⟩)
 
-private theorem mem_allShita87Configs (s : Shita87) : s ∈ allShita87Configs := by
-  rcases s with ⟨⟨b1⟩, ⟨b2⟩, ⟨b3⟩, ⟨b4⟩, ⟨b5⟩⟩
-  cases b1 <;> cases b2 <;> cases b3 <;> cases b4 <;> cases b5 <;>
-    simp [allShita87Configs]
+/-- Whether evaluating `resembledTorahDish mix act` actually consults
+`MarisAyinOnTemeahRule` (true only for *l'chatchila* cooking of non-kosher
+milk or non-kosher flesh with kosher milk). -/
+private def consultsMarisAyinOnTemeah (mix : FoodMixture) (act : MixtureAction) : Bool :=
+  match mix.ctx with
+  | .bdieved => false
+  | .lchatchila =>
+    match act with
+    | .eat _ | .benefit _ => false
+    | .cook _ =>
+      match mix.liquid with
+      | .liveAnimalMilk .behemahTemeah _
+      | .deadAnimalMilk .behemahTemeah
+      | .maleAnimalMilk .behemahTemeah => true
+      | .liveAnimalMilk (.behemahTehorah _) _
+      | .rawWheyNesiuvai =>
+        mix.meat.kind == .behemahTemeah && mix.meat.part == .flesh
+      | .liveAnimalMilk .chayahTehorah _
+      | .liveAnimalMilk .ofTahor _
+      | .liveAnimalMilk .dagTahor _
+      | .liveAnimalMilk .chagavTahor _
+      | .liveAnimalMilk .human _
+      | .deadAnimalMilk (.behemahTehorah _)
+      | .deadAnimalMilk .chayahTehorah
+      | .deadAnimalMilk .ofTahor
+      | .deadAnimalMilk .dagTahor
+      | .deadAnimalMilk .chagavTahor
+      | .deadAnimalMilk .human
+      | .maleAnimalMilk (.behemahTehorah _)
+      | .maleAnimalMilk .chayahTehorah
+      | .maleAnimalMilk .ofTahor
+      | .maleAnimalMilk .dagTahor
+      | .maleAnimalMilk .chagavTahor
+      | .maleAnimalMilk .human
+      | .boiledClearWheyWater
+      | .stomachMilkTzalul
+      | .stomachMilkKarush
+      | .pareveSubstitute => false
 
-/-- **Primary Dispute-Driven Query API**:
-Returns a uniform `HalachicResolution`:
-- If **no dispute** affects `(mix, act)` → `activeDisputes = []` and `positions`
-  contains **1 unconditional entry** (*L'Kuli Alma*, zero *Posek*-list bloat!).
-- If **1+ disputes** affect `(mix, act)` → `activeDisputes` names ONLY the
-  sensitive dispute(s) and `positions` returns each camp with its canonical
-  anchor *Poskim* and full se'if-level receipts! -/
-def evalResolution (mix : FoodMixture) (act : MixtureAction) : HalachicResolution :=
-  buildDisputeResolution
-    disputeAxes87
-    allShita87Configs
-    ShitaMechaber.bundle
-    (fun s => evalFullPsakWithShita s mix act)
+/-- Trace-guided `DisputeTree` evaluator for Siman 87 (*Basar B'Chalav* + *Mar'is Ayin*).
+Queries ONLY the atomic *machlokes* axis(es) actually reached by control flow:
+0 axes on settled cases (standard beef+milk, pork+milk eating/hana'ah, chicken+milk,
+fish, eggs), and 1 axis on contested cases — completely eliminating $O(2^N)$
+`allShita87Configs` enumeration! -/
+def evalBasarBeChalavVerdictTree (mix : FoodMixture) (act : MixtureAction) :
+    DisputeTree ScopedVerdict := do
+  let mws ← askMilkShita mix.liquid
+  letI := mws.1
+  letI := mws.2.1
+  letI := mws.2.2
+  let base := intrinsicBasarBeChalav mix act
+  match base with
+  | .assur tier =>
+    pure (.applies .basarBeChalav tier (intrinsicCitation mix act (.assur tier)))
+  | .mutar => do
+    let tem ←
+      if consultsMarisAyinOnTemeah mix act then do
+        let b ← DisputeTree.ask disputeMarisAyinOnTemeah
+        pure (MarisAyinOnTemeahRule.mk b)
+      else
+        pure (MarisAyinOnTemeahRule.mk false)
+    letI := tem
+    match resembledTorahDish mix act with
+    | none =>
+      pure (.notApplicable .basarBeChalav (intrinsicCitation mix act .mutar))
+    | some (resembled, hekerEff, cite) => do
+      let maRule ←
+        match resembled with
+        | .assur .derabanan => do
+          let b ← DisputeTree.ask disputeMarisAyinOnDerabanan
+          pure (MarisAyinOnDerabananRule.mk b)
+        | .assur .doraisa | .mutar =>
+          pure (MarisAyinOnDerabananRule.mk false)
+      letI := maRule
+      match applyMarisAyin .mutar (some resembled) mix.hasHeker hekerEff with
+      | .mutar =>
+        pure (.notApplicable .marisAyin
+          ⟨cite.source, "Mar'is Ayin does not prohibit here (Heker present or resembled case is not D'Oraisa)"⟩)
+      | .assur tier =>
+        pure (.applies .marisAyin tier cite)
 
-/-- Helper: if flipping a setter never changes `outcomeKey` on any config in `allShita87Configs`,
-then setting that axis to `b` preserves `outcomeKey` on every `s : Shita87`. -/
-private theorem insensitive_setter_preserves_outcome
-    (mix : FoodMixture) (act : MixtureAction)
-    (setter : Shita87 → Bool → Shita87)
-    (h_same_on_true_false :
-      ∀ c : Shita87,
-        (evalFullPsakWithShita (setter c true) mix act).outcomeKey =
-        (evalFullPsakWithShita (setter c false) mix act).outcomeKey)
-    (h_idem : ∀ c : Shita87, ∃ b : Bool, setter c b = c)
-    (s : Shita87) (b : Bool) :
-    (evalFullPsakWithShita (setter s b) mix act).outcomeKey =
+private theorem askMilkShita_eval_rawWhey (v : String → Bool) :
+    (askMilkShita .rawWheyNesiuvai).eval v = (⟨true⟩, ⟨v disputeRawWhey.id⟩, ⟨false⟩) := by
+  simp [askMilkShita, Bind.bind, Pure.pure]
+
+private theorem askMilkShita_eval_maleMilk (s : KosherLivestock) (v : String → Bool) :
+    (askMilkShita (.maleAnimalMilk (.behemahTehorah s))).eval v =
+      (⟨v disputeMaleAnimalMilk.id⟩, ⟨true⟩, ⟨false⟩) := by
+  simp [askMilkShita, Bind.bind, Pure.pure]
+
+private theorem askMilkShita_eval_stomachMilk (v : String → Bool) :
+    (askMilkShita .stomachMilkTzalul).eval v =
+      (⟨true⟩, ⟨true⟩, ⟨v disputeLiquidStomachMilk.id⟩) := by
+  simp [askMilkShita, Bind.bind, Pure.pure]
+
+private theorem classifyMilk_askMilkShita (liq : MilkSubstance) (v : String → Bool) :
+    @classifyMilk
+      ((askMilkShita liq).eval v).1
+      ((askMilkShita liq).eval v).2.1
+      ((askMilkShita liq).eval v).2.2
+      liq =
+    @classifyMilk
+      ⟨v disputeMaleAnimalMilk.id⟩
+      ⟨v disputeRawWhey.id⟩
+      ⟨v disputeLiquidStomachMilk.id⟩
+      liq := by
+  cases liq with
+  | liveAnimalMilk src _ | deadAnimalMilk src =>
+    cases src <;> rfl
+  | maleAnimalMilk src =>
+    cases src with
+    | behemahTehorah s =>
+      rw [askMilkShita_eval_maleMilk]; rfl
+    | chayahTehorah | behemahTemeah | ofTahor | dagTahor | chagavTahor | human =>
+      rfl
+  | rawWheyNesiuvai =>
+    rw [askMilkShita_eval_rawWhey]; rfl
+  | stomachMilkTzalul =>
+    rw [askMilkShita_eval_stomachMilk]; rfl
+  | boiledClearWheyWater | stomachMilkKarush | pareveSubstitute =>
+    rfl
+
+private theorem intrinsicBasarBeChalav_askMilkShita
+    (mix : FoodMixture) (act : MixtureAction) (v : String → Bool) :
+    @intrinsicBasarBeChalav
+      ((askMilkShita mix.liquid).eval v).1
+      ((askMilkShita mix.liquid).eval v).2.1
+      ((askMilkShita mix.liquid).eval v).2.2
+      mix act =
+    @intrinsicBasarBeChalav
+      ⟨v disputeMaleAnimalMilk.id⟩
+      ⟨v disputeRawWhey.id⟩
+      ⟨v disputeLiquidStomachMilk.id⟩
+      mix act := by
+  simp only [intrinsicBasarBeChalav, classifyMilk_askMilkShita]
+
+private theorem intrinsicCitation_askMilkShita
+    (mix : FoodMixture) (act : MixtureAction) (r : Ruling) (v : String → Bool) :
+    @intrinsicCitation
+      ((askMilkShita mix.liquid).eval v).1
+      ((askMilkShita mix.liquid).eval v).2.1
+      ((askMilkShita mix.liquid).eval v).2.2
+      mix act r =
+    @intrinsicCitation
+      ⟨v disputeMaleAnimalMilk.id⟩
+      ⟨v disputeRawWhey.id⟩
+      ⟨v disputeLiquidStomachMilk.id⟩
+      mix act r := by
+  cases r with
+  | assur t =>
+    cases t <;> rfl
+  | mutar =>
+    rcases mix with ⟨meat, liq, heker, ctx⟩
+    cases liq with
+    | liveAnimalMilk src _ | deadAnimalMilk src =>
+      cases src <;> rfl
+    | maleAnimalMilk src =>
+      cases src with
+      | behemahTehorah s =>
+        rw [askMilkShita_eval_maleMilk]; rfl
+      | chayahTehorah | behemahTemeah | ofTahor | dagTahor | chagavTahor | human =>
+        rfl
+    | rawWheyNesiuvai =>
+      rw [askMilkShita_eval_rawWhey]; rfl
+    | stomachMilkTzalul =>
+      rw [askMilkShita_eval_stomachMilk]; rfl
+    | boiledClearWheyWater | stomachMilkKarush | pareveSubstitute =>
+      rfl
+
+private theorem resembledTorahDish_ask
+    (mix : FoodMixture) (act : MixtureAction) (v : String → Bool) :
+    @resembledTorahDish
+      ⟨if consultsMarisAyinOnTemeah mix act then v disputeMarisAyinOnTemeah.id else false⟩
+      ((askMilkShita mix.liquid).eval v).1
+      ((askMilkShita mix.liquid).eval v).2.1
+      ((askMilkShita mix.liquid).eval v).2.2
+      mix act =
+    @resembledTorahDish
+      ⟨v disputeMarisAyinOnTemeah.id⟩
+      ⟨v disputeMaleAnimalMilk.id⟩
+      ⟨v disputeRawWhey.id⟩
+      ⟨v disputeLiquidStomachMilk.id⟩
+      mix act := by
+  rcases mix with ⟨meat, liq, heker, ctx⟩
+  cases ctx with
+  | bdieved => rfl
+  | lchatchila =>
+    cases act with
+    | benefit _ =>
+      cases liq <;> simp [resembledTorahDish]
+    | eat _ =>
+      cases liq with
+      | pareveSubstitute =>
+        simp [resembledTorahDish, intrinsicBasarBeChalav, classifyMilk]
+      | liveAnimalMilk src _ =>
+        cases src <;> simp [resembledTorahDish, intrinsicBasarBeChalav, classifyMilk]
+      | deadAnimalMilk _ | maleAnimalMilk _ | rawWheyNesiuvai
+      | boiledClearWheyWater | stomachMilkTzalul | stomachMilkKarush =>
+        simp [resembledTorahDish]
+    | cook _ =>
+      cases liq with
+      | pareveSubstitute =>
+        simp [resembledTorahDish, intrinsicBasarBeChalav, classifyMilk]
+      | rawWheyNesiuvai =>
+        rw [askMilkShita_eval_rawWhey]
+        simp only [resembledTorahDish, consultsMarisAyinOnTemeah]
+        by_cases hk : (meat.kind == .behemahTemeah) = true <;>
+        by_cases hp : (meat.part == .flesh) = true <;>
+          simp [hk, hp] <;>
+          rfl
+      | boiledClearWheyWater | stomachMilkTzalul | stomachMilkKarush =>
+        simp [resembledTorahDish]
+      | liveAnimalMilk src _ =>
+        cases src with
+        | behemahTehorah _ =>
+          simp only [resembledTorahDish, consultsMarisAyinOnTemeah]
+          by_cases hk : (meat.kind == .behemahTemeah) = true <;>
+          by_cases hp : (meat.part == .flesh) = true <;>
+            simp [hk, hp, intrinsicBasarBeChalav, classifyMilk]
+        | behemahTemeah =>
+          simp [resembledTorahDish, consultsMarisAyinOnTemeah, intrinsicBasarBeChalav, classifyMilk]
+        | human =>
+          simp [resembledTorahDish, intrinsicBasarBeChalav, classifyMilk]
+        | chayahTehorah | ofTahor | dagTahor | chagavTahor =>
+          simp [resembledTorahDish]
+      | deadAnimalMilk src | maleAnimalMilk src =>
+        cases src with
+        | behemahTemeah =>
+          simp [resembledTorahDish, consultsMarisAyinOnTemeah, intrinsicBasarBeChalav, classifyMilk]
+        | behemahTehorah _ | chayahTehorah | ofTahor | dagTahor | chagavTahor | human =>
+          simp [resembledTorahDish]
+
+private theorem resembledTorahDish_ask_false
+    (mix : FoodMixture) (act : MixtureAction) (v : String → Bool)
+    (h : consultsMarisAyinOnTemeah mix act = false) :
+    @resembledTorahDish
+      ⟨false⟩
+      ((askMilkShita mix.liquid).eval v).1
+      ((askMilkShita mix.liquid).eval v).2.1
+      ((askMilkShita mix.liquid).eval v).2.2
+      mix act =
+    @resembledTorahDish
+      ⟨v disputeMarisAyinOnTemeah.id⟩
+      ⟨v disputeMaleAnimalMilk.id⟩
+      ⟨v disputeRawWhey.id⟩
+      ⟨v disputeLiquidStomachMilk.id⟩
+      mix act := by
+  have hr := resembledTorahDish_ask mix act v
+  rw [h] at hr
+  exact hr
+
+private theorem resembledTorahDish_ask_true
+    (mix : FoodMixture) (act : MixtureAction) (v : String → Bool)
+    (h : consultsMarisAyinOnTemeah mix act = true) :
+    @resembledTorahDish
+      ⟨v disputeMarisAyinOnTemeah.id⟩
+      ((askMilkShita mix.liquid).eval v).1
+      ((askMilkShita mix.liquid).eval v).2.1
+      ((askMilkShita mix.liquid).eval v).2.2
+      mix act =
+    @resembledTorahDish
+      ⟨v disputeMarisAyinOnTemeah.id⟩
+      ⟨v disputeMaleAnimalMilk.id⟩
+      ⟨v disputeRawWhey.id⟩
+      ⟨v disputeLiquidStomachMilk.id⟩
+      mix act := by
+  have hr := resembledTorahDish_ask mix act v
+  rw [h] at hr
+  exact hr
+
+/-- **Exact Trace Equivalence Theorem (`Siman87`):**
+Evaluating `evalBasarBeChalavVerdictTree mix act` under ANY valuation `v` yields
+the EXACT same `ScopedVerdict` as `evalBasarBeChalavVerdict mix act` under the
+corresponding 5 typeclass instances! -/
+theorem evalBasarBeChalavVerdictTree_eval
+    (mix : FoodMixture) (act : MixtureAction) (v : String → Bool) :
+    (evalBasarBeChalavVerdictTree mix act).eval v =
+      @evalBasarBeChalavVerdict
+        ⟨v disputeMarisAyinOnDerabanan.id⟩
+        ⟨v disputeMarisAyinOnTemeah.id⟩
+        ⟨v disputeMaleAnimalMilk.id⟩
+        ⟨v disputeRawWhey.id⟩
+        ⟨v disputeLiquidStomachMilk.id⟩
+        mix act := by
+  unfold evalBasarBeChalavVerdictTree evalBasarBeChalavVerdict
+  simp only [Bind.bind, Pure.pure, DisputeTree.eval_bind]
+  have h_intr := intrinsicBasarBeChalav_askMilkShita mix act v
+  have h_cite := intrinsicCitation_askMilkShita mix act
+  rw [h_intr]
+  cases hbase : @intrinsicBasarBeChalav
+      ⟨v disputeMaleAnimalMilk.id⟩
+      ⟨v disputeRawWhey.id⟩
+      ⟨v disputeLiquidStomachMilk.id⟩
+      mix act with
+  | assur tier =>
+    simp only [DisputeTree.eval_leaf, h_cite (.assur tier)]
+  | mutar =>
+    cases htem : consultsMarisAyinOnTemeah mix act
+    · simp only [Bool.false_eq_true, ↓reduceIte, DisputeTree.eval_bind]
+      rw [DisputeTree.eval_leaf, resembledTorahDish_ask_false mix act v htem]
+      cases hre : @resembledTorahDish
+          ⟨v disputeMarisAyinOnTemeah.id⟩
+          ⟨v disputeMaleAnimalMilk.id⟩
+          ⟨v disputeRawWhey.id⟩
+          ⟨v disputeLiquidStomachMilk.id⟩
+          mix act with
+      | none =>
+        simp only [DisputeTree.eval_leaf, h_cite .mutar]
+      | some val =>
+        rcases val with ⟨resembled, hekerEff, cite⟩
+        cases resembled with
+        | mutar => simp [applyMarisAyin]
+        | assur t =>
+          cases t with
+          | doraisa =>
+            cases mix.hasHeker <;> cases hekerEff <;> simp [applyMarisAyin]
+          | derabanan =>
+            simp only [DisputeTree.eval_bind, DisputeTree.eval_ask]
+            rw [DisputeTree.eval_leaf]
+            cases @applyMarisAyin ⟨v disputeMarisAyinOnDerabanan.id⟩ .mutar (some (.assur .derabanan)) mix.hasHeker hekerEff <;> rfl
+    · simp only [↓reduceIte, DisputeTree.eval_bind, DisputeTree.eval_ask]
+      rw [DisputeTree.eval_leaf, resembledTorahDish_ask_true mix act v htem]
+      cases hre : @resembledTorahDish
+          ⟨v disputeMarisAyinOnTemeah.id⟩
+          ⟨v disputeMaleAnimalMilk.id⟩
+          ⟨v disputeRawWhey.id⟩
+          ⟨v disputeLiquidStomachMilk.id⟩
+          mix act with
+      | none =>
+        simp only [DisputeTree.eval_leaf, h_cite .mutar]
+      | some val =>
+        rcases val with ⟨resembled, hekerEff, cite⟩
+        cases resembled with
+        | mutar => simp [applyMarisAyin]
+        | assur t =>
+          cases t with
+          | doraisa =>
+            cases mix.hasHeker <;> cases hekerEff <;> simp [applyMarisAyin]
+          | derabanan =>
+            simp only [DisputeTree.eval_bind, DisputeTree.eval_ask]
+            rw [DisputeTree.eval_leaf]
+            cases @applyMarisAyin ⟨v disputeMarisAyinOnDerabanan.id⟩ .mutar (some (.assur .derabanan)) mix.hasHeker hekerEff <;> rfl
+
+/-- Trace-guided multi-issur `DisputeTree` combining `BasicKashrus` + `Siman87`. -/
+def evalFullPsakTree (mix : FoodMixture) (act : MixtureAction) : DisputeTree PsakResult :=
+  combineVerdictTrees
+    ((evalBasicKashrus mix act).map DisputeTree.leaf ++ [evalBasarBeChalavVerdictTree mix act])
+
+theorem evalFullPsakTree_eval_outcomeKey
+    (s : Shita87) (mix : FoodMixture) (act : MixtureAction) :
+    ((evalFullPsakTree mix act).eval s.toValuation).outcomeKey =
     (evalFullPsakWithShita s mix act).outcomeKey := by
-  rcases h_idem s with ⟨b0, hb0⟩
-  have h_eq :
-      (evalFullPsakWithShita (setter s b) mix act).outcomeKey =
-      (evalFullPsakWithShita (setter s b0) mix act).outcomeKey := by
-    cases b <;> cases b0
-    · rfl
-    · exact (h_same_on_true_false s).symm
-    · exact h_same_on_true_false s
-    · rfl
-  rwa [hb0] at h_eq
+  rcases s with ⟨⟨b1⟩, ⟨b2⟩, ⟨b3⟩, ⟨b4⟩, ⟨b5⟩⟩
+  unfold evalFullPsakTree evalFullPsakWithShita evalFullPsak
+  rw [combineVerdictTrees_eval_outcomeKey]
+  have h1 : (Shita87.mk ⟨b1⟩ ⟨b2⟩ ⟨b3⟩ ⟨b4⟩ ⟨b5⟩).toValuation disputeMarisAyinOnDerabanan.id = b1 := rfl
+  have h2 : (Shita87.mk ⟨b1⟩ ⟨b2⟩ ⟨b3⟩ ⟨b4⟩ ⟨b5⟩).toValuation disputeMarisAyinOnTemeah.id = b2 := rfl
+  have h3 : (Shita87.mk ⟨b1⟩ ⟨b2⟩ ⟨b3⟩ ⟨b4⟩ ⟨b5⟩).toValuation disputeMaleAnimalMilk.id = b3 := rfl
+  have h4 : (Shita87.mk ⟨b1⟩ ⟨b2⟩ ⟨b3⟩ ⟨b4⟩ ⟨b5⟩).toValuation disputeRawWhey.id = b4 := rfl
+  have h5 : (Shita87.mk ⟨b1⟩ ⟨b2⟩ ⟨b3⟩ ⟨b4⟩ ⟨b5⟩).toValuation disputeLiquidStomachMilk.id = b5 := rfl
+  simp only [List.map_append, List.map_map, List.map_cons, List.map_nil,
+             Function.comp_def, DisputeTree.eval_leaf, List.map_id',
+             evalBasarBeChalavVerdictTree_eval]
+  rw [h1, h2, h3, h4, h5]
+
+/-- **Primary Dispute-Driven Query API (Trace-Guided `DisputeTree`):**
+Returns a uniform `HalachicResolution` with ZERO `allConfigs` enumeration:
+- If **no dispute** affects `(mix, act)` → `activeDisputes = []` and `positions`
+  contains **1 unconditional entry** (*L'Kuli Alma*).
+- If **1+ disputes** affect `(mix, act)` → `activeDisputes` names ONLY the
+  sensitive dispute(s) reached on this path, with canonical anchor *Poskim*
+  and full se'if-level receipts! -/
+def evalResolution (mix : FoodMixture) (act : MixtureAction) : HalachicResolution :=
+  (evalFullPsakTree mix act).toResolution
 
 /-- **Universal *L'Kuli Alma* Soundness Theorem (Outcome & Boundaries):**
 Whenever `evalResolution mix act` is *L'Kuli Alma* (`isKuliAlma = true`),
 both `ruling` AND `posekBoundaries` (`outcomeKey`) are mathematically guaranteed
-to be IDENTICAL across EVERY possible *shita* configuration `s1, s2 : Shita87`! -/
+to be IDENTICAL across EVERY possible *shita* configuration `s1, s2 : Shita87`
+— proved in 3 lines via `DisputeTree` without enumerating $2^5$ configs! -/
 theorem evalResolution_kuliAlma_universal_outcome
     (mix : FoodMixture) (act : MixtureAction)
     (h_kuli : (evalResolution mix act).isKuliAlma = true)
     (s1 s2 : Shita87) :
     (evalFullPsakWithShita s1 mix act).outcomeKey =
     (evalFullPsakWithShita s2 mix act).outcomeKey := by
-  unfold evalResolution at h_kuli
-  rw [buildDisputeResolution_kuliAlma_iff_no_sensitive] at h_kuli
-  simp only [disputeAxes87, List.filter_eq_nil_iff,
-             List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq,
-             Bool.not_eq_true, List.any_eq_false, bne_eq_false_iff_eq] at h_kuli
-  rcases h_kuli with ⟨h1, h2, h3, h4, h5⟩
-  have inv1 : ∀ s b, (evalFullPsakWithShita { s with marisOnDerabanan := ⟨b⟩ } mix act).outcomeKey =
-                     (evalFullPsakWithShita s mix act).outcomeKey :=
-    insensitive_setter_preserves_outcome mix act _ (fun c => h1 c (mem_allShita87Configs c))
-      (fun ⟨⟨b⟩, _, _, _, _⟩ => ⟨b, rfl⟩)
-  have inv2 : ∀ s b, (evalFullPsakWithShita { s with marisOnTemeah := ⟨b⟩ } mix act).outcomeKey =
-                     (evalFullPsakWithShita s mix act).outcomeKey :=
-    insensitive_setter_preserves_outcome mix act _ (fun c => h2 c (mem_allShita87Configs c))
-      (fun ⟨_, ⟨b⟩, _, _, _⟩ => ⟨b, rfl⟩)
-  have inv3 : ∀ s b, (evalFullPsakWithShita { s with maleMilk := ⟨b⟩ } mix act).outcomeKey =
-                     (evalFullPsakWithShita s mix act).outcomeKey :=
-    insensitive_setter_preserves_outcome mix act _ (fun c => h3 c (mem_allShita87Configs c))
-      (fun ⟨_, _, ⟨b⟩, _, _⟩ => ⟨b, rfl⟩)
-  have inv4 : ∀ s b, (evalFullPsakWithShita { s with rawWhey := ⟨b⟩ } mix act).outcomeKey =
-                     (evalFullPsakWithShita s mix act).outcomeKey :=
-    insensitive_setter_preserves_outcome mix act _ (fun c => h4 c (mem_allShita87Configs c))
-      (fun ⟨_, _, _, ⟨b⟩, _⟩ => ⟨b, rfl⟩)
-  have inv5 : ∀ s b, (evalFullPsakWithShita { s with stomachMilk := ⟨b⟩ } mix act).outcomeKey =
-                     (evalFullPsakWithShita s mix act).outcomeKey :=
-    insensitive_setter_preserves_outcome mix act _ (fun c => h5 c (mem_allShita87Configs c))
-      (fun ⟨_, _, _, _, ⟨b⟩⟩ => ⟨b, rfl⟩)
-  rcases s2 with ⟨⟨b1⟩, ⟨b2⟩, ⟨b3⟩, ⟨b4⟩, ⟨b5⟩⟩
-  calc
-    (evalFullPsakWithShita s1 mix act).outcomeKey
-      = (evalFullPsakWithShita { s1 with marisOnDerabanan := ⟨b1⟩ } mix act).outcomeKey := (inv1 s1 b1).symm
-    _ = (evalFullPsakWithShita { s1 with marisOnDerabanan := ⟨b1⟩, marisOnTemeah := ⟨b2⟩ } mix act).outcomeKey := (inv2 _ b2).symm
-    _ = (evalFullPsakWithShita { s1 with marisOnDerabanan := ⟨b1⟩, marisOnTemeah := ⟨b2⟩, maleMilk := ⟨b3⟩ } mix act).outcomeKey := (inv3 _ b3).symm
-    _ = (evalFullPsakWithShita { s1 with marisOnDerabanan := ⟨b1⟩, marisOnTemeah := ⟨b2⟩, maleMilk := ⟨b3⟩, rawWhey := ⟨b4⟩ } mix act).outcomeKey := (inv4 _ b4).symm
-    _ = (evalFullPsakWithShita ⟨⟨b1⟩, ⟨b2⟩, ⟨b3⟩, ⟨b4⟩, ⟨b5⟩⟩ mix act).outcomeKey := (inv5 _ b5).symm
+  rw [← evalFullPsakTree_eval_outcomeKey s1 mix act,
+      ← evalFullPsakTree_eval_outcomeKey s2 mix act]
+  exact DisputeTree.toResolution_kuliAlma_universal_outcome
+    (evalFullPsakTree mix act) h_kuli s1.toValuation s2.toValuation
 
 /-- **Universal *L'Kuli Alma* Soundness Theorem:**
 Whenever `evalResolution mix act` is *L'Kuli Alma* (`isKuliAlma = true`),

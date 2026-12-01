@@ -249,26 +249,135 @@ def evalEatCookedPareveWith
         .notApplicable .basarBeChalav
           ⟨"SA YD 95:2", "No meat/dairy conflict with companion food"⟩
 
-/-- Primary dispute-driven `HalachicResolution` for the multi-hop utensil pipeline. -/
+/-- Map a `ShitaNatBarNat` bundle to a dispute valuation `String → Bool`. -/
+def ShitaNatBarNat.toValuation (s : ShitaNatBarNat) (id : String) : Bool :=
+  if id == disputeNatBarNatLchatchila.id then s.natBarNatLchatchila.permitsLchatchila
+  else if id == disputeCharifEinoBenYomo.id then s.charifEinoBenYomo.rejuvenatesStaleTaste
+  else false
+
+/-- Trace-guided `DisputeTree` evaluator for the multi-hop utensil pipeline.
+Uses exhaustive matching over `FlavorKind` and queries ONLY the single dispute
+axis actually reached by control flow (0 disputes on settled paths, at most 1
+dispute on contested paths — zero `allCfgs` enumeration!). -/
+def evalEatCookedPareveWithTree
+    (pot : Utensil)
+    (isCharif : Bool)
+    (companion : FlavorKind)
+    (ctx : RulingContext)
+    (cookedWithCompanion : Bool := false) : DisputeTree ScopedVerdict :=
+  match companion with
+  | .nonKosherIssur _ =>
+    .leaf (letI : NatBarNatLchatchilaRule := ⟨true⟩
+           letI : CharifRejuvenatesEinoBenYomoRule := ⟨false⟩
+           evalEatCookedPareveWith pot isCharif companion ctx cookedWithCompanion)
+  | .pareve | .meat | .dairy =>
+    match pot.absorbed with
+    | .pareve =>
+      .leaf (letI : NatBarNatLchatchilaRule := ⟨true⟩
+             letI : CharifRejuvenatesEinoBenYomoRule := ⟨false⟩
+             evalEatCookedPareveWith pot isCharif companion ctx cookedWithCompanion)
+    | .nonKosherIssur _ =>
+      if !pot.hasActualResidueBein && !pot.benYomo && isCharif then do
+        let rej ← DisputeTree.ask disputeCharifEinoBenYomo
+        letI : NatBarNatLchatchilaRule := ⟨true⟩
+        letI : CharifRejuvenatesEinoBenYomoRule := ⟨rej⟩
+        pure (evalEatCookedPareveWith pot isCharif companion ctx cookedWithCompanion)
+      else
+        .leaf (letI : NatBarNatLchatchilaRule := ⟨true⟩
+               letI : CharifRejuvenatesEinoBenYomoRule := ⟨false⟩
+               evalEatCookedPareveWith pot isCharif companion ctx cookedWithCompanion)
+    | .meat | .dairy =>
+      if !pot.hasActualResidueBein && !pot.benYomo && isCharif then do
+        let rej ← DisputeTree.ask disputeCharifEinoBenYomo
+        letI : NatBarNatLchatchilaRule := ⟨true⟩
+        letI : CharifRejuvenatesEinoBenYomoRule := ⟨rej⟩
+        pure (evalEatCookedPareveWith pot isCharif companion ctx cookedWithCompanion)
+      else if !pot.hasActualResidueBein && pot.benYomo && !isCharif &&
+              pot.absorbed.conflictsBasarBeChalav companion && ctx == .lchatchila then do
+        let perm ← DisputeTree.ask disputeNatBarNatLchatchila
+        letI : NatBarNatLchatchilaRule := ⟨perm⟩
+        letI : CharifRejuvenatesEinoBenYomoRule := ⟨false⟩
+        pure (evalEatCookedPareveWith pot isCharif companion ctx cookedWithCompanion)
+      else
+        .leaf (letI : NatBarNatLchatchilaRule := ⟨true⟩
+               letI : CharifRejuvenatesEinoBenYomoRule := ⟨false⟩
+               evalEatCookedPareveWith pot isCharif companion ctx cookedWithCompanion)
+
+/-- **Exact Trace Equivalence Theorem (`NatBarNat`):**
+Evaluating `evalEatCookedPareveWithTree` under ANY valuation `v` yields the
+exact same `ScopedVerdict` as `evalEatCookedPareveWith` under those two rules. -/
+theorem evalEatCookedPareveWithTree_eval
+    (pot : Utensil) (isCharif : Bool) (companion : FlavorKind)
+    (ctx : RulingContext) (cookedWithCompanion : Bool)
+    (v : String → Bool) :
+    (evalEatCookedPareveWithTree pot isCharif companion ctx cookedWithCompanion).eval v =
+      (letI : NatBarNatLchatchilaRule := ⟨v disputeNatBarNatLchatchila.id⟩
+       letI : CharifRejuvenatesEinoBenYomoRule := ⟨v disputeCharifEinoBenYomo.id⟩
+       evalEatCookedPareveWith pot isCharif companion ctx cookedWithCompanion) := by
+  rcases pot with ⟨abs, byo, dirty⟩
+  cases companion with
+  | nonKosherIssur iss =>
+    simp [evalEatCookedPareveWithTree, evalEatCookedPareveWith]
+  | pareve | meat | dairy =>
+    cases abs with
+    | pareve =>
+      simp [evalEatCookedPareveWithTree, evalEatCookedPareveWith, cookPareveInUtensil]
+    | nonKosherIssur iss =>
+      cases dirty <;> cases byo <;> cases isCharif <;> cases ctx <;>
+        cases h_cr : v disputeCharifEinoBenYomo.id <;>
+        simp [evalEatCookedPareveWithTree, evalEatCookedPareveWith, cookPareveInUtensil,
+              Bind.bind, Pure.pure, h_cr]
+    | meat | dairy =>
+      cases dirty <;> cases byo <;> cases isCharif <;> cases ctx <;>
+        cases h_cr : v disputeCharifEinoBenYomo.id <;>
+        cases h_nr : v disputeNatBarNatLchatchila.id <;>
+        simp [evalEatCookedPareveWithTree, evalEatCookedPareveWith, cookPareveInUtensil,
+              FlavorKind.conflictsBasarBeChalav, Bind.bind, Pure.pure, h_cr, h_nr]
+
+/-- Primary dispute-driven `HalachicResolution` for the multi-hop utensil pipeline
+(trace-guided via `DisputeTree`: zero `allCfgs` enumeration!). -/
 def evalNatBarNatResolution
     (pot : Utensil)
     (isCharif : Bool)
     (companion : FlavorKind)
     (ctx : RulingContext)
     (cookedWithCompanion : Bool := false) : HalachicResolution :=
-  let allCfgs : List ShitaNatBarNat :=
-    ([false, true] : List Bool).flatMap fun b1 =>
-    ([false, true] : List Bool).map     fun b2 =>
-      ⟨⟨b1⟩, ⟨b2⟩⟩
-  buildDisputeResolution
-    [ (disputeNatBarNatLchatchila, fun s b => { s with natBarNatLchatchila := ⟨b⟩ }),
-      (disputeCharifEinoBenYomo,   fun s b => { s with charifEinoBenYomo   := ⟨b⟩ }) ]
-    allCfgs
-    ⟨⟨true⟩, ⟨false⟩⟩
-    (fun s =>
-      letI := s.natBarNatLchatchila
-      letI := s.charifEinoBenYomo
-      combineVerdicts [evalEatCookedPareveWith pot isCharif companion ctx cookedWithCompanion])
+  (combineVerdictTrees
+    [evalEatCookedPareveWithTree pot isCharif companion ctx cookedWithCompanion]).toResolution
+
+/-- **Universal *L'Kuli Alma* Outcome Theorem (`NatBarNat`):**
+Whenever `evalNatBarNatResolution` is *L'Kuli Alma*, BOTH `ruling` and
+`posekBoundaries` are mathematically guaranteed identical across EVERY
+`s1, s2 : ShitaNatBarNat`! -/
+theorem evalNatBarNatResolution_kuliAlma_universal_outcome
+    (pot : Utensil) (isCharif : Bool) (companion : FlavorKind)
+    (ctx : RulingContext) (cookedWithCompanion : Bool)
+    (h_kuli : (evalNatBarNatResolution pot isCharif companion ctx cookedWithCompanion).isKuliAlma = true)
+    (s1 s2 : ShitaNatBarNat) :
+    (letI := s1.natBarNatLchatchila; letI := s1.charifEinoBenYomo
+     combineVerdicts [evalEatCookedPareveWith pot isCharif companion ctx cookedWithCompanion]).outcomeKey =
+    (letI := s2.natBarNatLchatchila; letI := s2.charifEinoBenYomo
+     combineVerdicts [evalEatCookedPareveWith pot isCharif companion ctx cookedWithCompanion]).outcomeKey := by
+  have h1 := combineVerdictTrees_eval_outcomeKey s1.toValuation
+    [evalEatCookedPareveWithTree pot isCharif companion ctx cookedWithCompanion]
+  have h2 := combineVerdictTrees_eval_outcomeKey s2.toValuation
+    [evalEatCookedPareveWithTree pot isCharif companion ctx cookedWithCompanion]
+  have hu := DisputeTree.toResolution_kuliAlma_universal_outcome
+    (combineVerdictTrees [evalEatCookedPareveWithTree pot isCharif companion ctx cookedWithCompanion])
+    h_kuli s1.toValuation s2.toValuation
+  simp only [List.map_cons, List.map_nil, evalEatCookedPareveWithTree_eval] at h1 h2
+  have hv1a : s1.toValuation disputeNatBarNatLchatchila.id = s1.natBarNatLchatchila.permitsLchatchila := by
+    simp [ShitaNatBarNat.toValuation]
+  have hv1b : s1.toValuation disputeCharifEinoBenYomo.id = s1.charifEinoBenYomo.rejuvenatesStaleTaste := by
+    simp [ShitaNatBarNat.toValuation, disputeNatBarNatLchatchila, disputeCharifEinoBenYomo]
+  have hv2a : s2.toValuation disputeNatBarNatLchatchila.id = s2.natBarNatLchatchila.permitsLchatchila := by
+    simp [ShitaNatBarNat.toValuation]
+  have hv2b : s2.toValuation disputeCharifEinoBenYomo.id = s2.charifEinoBenYomo.rejuvenatesStaleTaste := by
+    simp [ShitaNatBarNat.toValuation, disputeNatBarNatLchatchila, disputeCharifEinoBenYomo]
+  rw [hv1a, hv1b] at h1
+  rw [hv2a, hv2b] at h2
+  rw [← h1, ← h2]
+  exact hu
 
 /-! ## 4. Proved Universal, Monotonicity, Tier-Ceiling & *Machlokes* Theorems -/
 

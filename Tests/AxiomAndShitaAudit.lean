@@ -29,6 +29,40 @@ private def isProjectDecl (nm : Name) : Bool :=
   (userNm.getRoot == `HalachaLib || userNm.getRoot == `Tests) &&
     !userNm.isInternal && !userNm.isInternalDetail
 
+/-- **Trace-Guided Scalability & Short-Circuiting Verification:**
+1. Settled scenarios across Siman 87, 92, and 95 incur **0 branches** (`branchCount = 0`).
+2. Composing all 3 Simanim (8 total dispute axes) where 2 axes are active produces
+   only those 2 active disputes — never touching the 6 unrelated axes.
+3. Composing a *D'Oraisa* prohibition with 3 downstream contested modules collapses
+   stepwise to `branchCount = 0` (*L'Kuli Alma* `ASSUR (D'Oraisa)`). -/
+theorem disputeTree_scalability_and_short_circuit_audit :
+    let porkInMilk : FoodMixture :=
+      ⟨⟨.behemahTemeah, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let beefInMaleMilk : FoodMixture :=
+      ⟨⟨.behemahTehorah .shor, .flesh⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩
+    let chananSplit : ChananDropScenario :=
+      { dropKind := .otherTorahIssur, dropVol := 2, pieceVol := 50, restOfPotVol := 1000, stirredOrCovered := false }
+    let cleanDairy : Utensil := ⟨.dairy, true, false⟩
+    let compoundTwo : DisputeTree PsakResult :=
+      combineVerdictTrees
+        [ evalBasarBeChalavVerdictTree
+            ⟨⟨.ofTahor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩ (.eat (.cooked .fire)),
+          evalChananRestOfPotTree chananSplit,
+          evalEatCookedPareveWithTree cleanDairy false .meat .lchatchila ]
+    let compoundShortCircuit : DisputeTree PsakResult :=
+      combineVerdictTrees
+        ( (evalBasicKashrus porkInMilk (.eat (.cooked .fire))).map DisputeTree.leaf ++
+          [ evalBasarBeChalavVerdictTree beefInMaleMilk (.eat (.cooked .fire)),
+            evalChananRestOfPotTree chananSplit,
+            evalEatCookedPareveWithTree cleanDairy false .meat .lchatchila ] )
+    (evalFullPsakTree porkInMilk (.eat (.cooked .fire))).branchCount = 0 ∧
+    (evalChananRestOfPotTree { chananSplit with stirredOrCovered := true }).branchCount = 0 ∧
+    (evalEatCookedPareveWithTree ⟨.nonKosherIssur .maachalosAsuros, true, false⟩ false .pareve .bdieved).branchCount = 0 ∧
+    compoundTwo.toResolution.activeDisputes = [disputeChananOnOtherIssurim, disputeNatBarNatLchatchila] ∧
+    compoundShortCircuit.branchCount = 0 ∧
+    compoundShortCircuit.toResolution.isKuliAlma = true := by
+  decide
+
 #eval show MetaM Unit from do
   let env ← getEnv
   let mut thmCount : Nat := 0
@@ -123,6 +157,21 @@ def main : IO Unit := do
   let cleanEinoBenYomoDairyPot : Utensil := ⟨.dairy, false, false⟩
   let cleanBenYomoTreifPot : Utensil := ⟨.nonKosherIssur .maachalosAsuros, true, false⟩
 
+  -- 6. Multi-Siman compound composition via `combineVerdictTrees` (8 total axes across YD 87, 92, 95–96!)
+  let compoundTwoDisputes : DisputeTree PsakResult :=
+    combineVerdictTrees
+      [ evalBasarBeChalavVerdictTree
+          ⟨⟨.ofTahor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩ (.eat (.cooked .fire)),
+        evalChananRestOfPotTree chananSplit,
+        evalEatCookedPareveWithTree cleanBenYomoDairyPot false .meat .lchatchila ]
+
+  let compoundDoraisaShortCircuit : DisputeTree PsakResult :=
+    combineVerdictTrees
+      ( (evalBasicKashrus porkInMilk (.eat (.cooked .fire))).map DisputeTree.leaf ++
+        [ evalBasarBeChalavVerdictTree beefInMaleMilk (.eat (.cooked .fire)),
+          evalChananRestOfPotTree chananSplit,
+          evalEatCookedPareveWithTree cleanBenYomoDairyPot false .meat .lchatchila ] )
+
   IO.println (renderResolution "S1. Pork cooked in kosher cow milk — EATING (YD 79 + 87:3 safety guarantee)"
     (evalResolution porkInMilk (.eat (.cooked .fire))))
   IO.println (renderResolution "S2. Pork cooked in kosher cow milk — HANA'AH (YD 87:3)"
@@ -147,3 +196,7 @@ def main : IO Unit := do
     (evalNatBarNatResolution cleanEinoBenYomoDairyPot true .meat .bdieved))
   IO.println (renderResolution "A8. Pareve pasta in clean Ben Yomo Treif pot (Nat bar Nat d'Issura, YD 95:1)"
     (evalNatBarNatResolution cleanBenYomoTreifPot false .pareve .bdieved))
+  IO.println (renderResolution "C1. Multi-Siman DisputeTree (YD 87 + 92 + 95): isolates ONLY 2 active disputes out of 8 total"
+    compoundTwoDisputes.toResolution)
+  IO.println (renderResolution "C2. Multi-Siman D'Oraisa Short-Circuit (YD 79 + 87:6 + 92:4 + 95:2): collapses 3 disputes to L'Kuli Alma"
+    compoundDoraisaShortCircuit.toResolution)
