@@ -754,8 +754,20 @@ def askMilkShita (liq : MilkSubstance) :
   | .stomachMilkTzalul => do
     let b ← DisputeTree.ask disputeLiquidStomachMilk
     pure (⟨true⟩, ⟨true⟩, ⟨b⟩)
-  | .liveAnimalMilk _ _
-  | .deadAnimalMilk _
+  | .liveAnimalMilk (.behemahTehorah _) _
+  | .liveAnimalMilk .chayahTehorah _
+  | .liveAnimalMilk .behemahTemeah _
+  | .liveAnimalMilk .ofTahor _
+  | .liveAnimalMilk .dagTahor _
+  | .liveAnimalMilk .chagavTahor _
+  | .liveAnimalMilk .human _
+  | .deadAnimalMilk (.behemahTehorah _)
+  | .deadAnimalMilk .chayahTehorah
+  | .deadAnimalMilk .behemahTemeah
+  | .deadAnimalMilk .ofTahor
+  | .deadAnimalMilk .dagTahor
+  | .deadAnimalMilk .chagavTahor
+  | .deadAnimalMilk .human
   | .boiledClearWheyWater
   | .maleAnimalMilk .chayahTehorah
   | .maleAnimalMilk .behemahTemeah

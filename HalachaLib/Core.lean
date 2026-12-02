@@ -631,14 +631,44 @@ theorem DisputeTree.sameOutcome_eval (t1 t2 : DisputeTree PsakResult)
       · exact ihr r2 hr
       · exact ihl l2 hl
 
+/-- Merge two subtrees known to have identical `outcomeKey`s by retaining only
+citation receipts agreed upon by both sides at matching leaves, preventing a
+collapsed *L'Kuli Alma* or subsumed branch from displaying one-sided *shita*
+citations. -/
+def DisputeTree.mergeReceipts :
+    DisputeTree PsakResult → DisputeTree PsakResult → DisputeTree PsakResult
+  | .leaf r1, .leaf r2 =>
+    .leaf { r1 with receipts := r1.receipts.filter (fun c => r2.receipts.contains c) }
+  | .branch d1 t1 e1, .branch _ t2 e2 =>
+    .branch d1 (t1.mergeReceipts t2) (e1.mergeReceipts e2)
+  | t1, _ => t1
+
+theorem DisputeTree.mergeReceipts_eval_outcomeKey
+    (t1 t2 : DisputeTree PsakResult) (v : String → Bool) :
+    ((t1.mergeReceipts t2).eval v).outcomeKey = (t1.eval v).outcomeKey := by
+  induction t1 generalizing t2 with
+  | leaf r1 =>
+    cases t2 with
+    | leaf r2 => rfl
+    | branch _ _ _ => rfl
+  | branch d1 l1 r1 ihl ihr =>
+    cases t2 with
+    | leaf _ => rfl
+    | branch _ l2 r2 =>
+      simp only [DisputeTree.mergeReceipts, DisputeTree.eval_branch]
+      cases v d1.id
+      · exact ihr r2
+      · exact ihl l2
+
 /-- Bottom-up reduction collapsing any *machlokes* branch whose `true` and `false`
-subtrees yield identical `outcomeKey`s (`ruling` and `posekBoundaries`). -/
+subtrees yield identical `outcomeKey`s (`ruling` and `posekBoundaries`), keeping
+only shared citation receipts across both collapsed sides. -/
 def DisputeTree.reduce : DisputeTree PsakResult → DisputeTree PsakResult
   | .leaf r => .leaf r
   | .branch d t e =>
     let t' := t.reduce
     let e' := e.reduce
-    if t'.sameOutcome e' then t' else .branch d t' e'
+    if t'.sameOutcome e' then t'.mergeReceipts e' else .branch d t' e'
 
 theorem DisputeTree.reduce_eval_outcomeKey (v : String → Bool)
     (t : DisputeTree PsakResult) :
@@ -653,6 +683,7 @@ theorem DisputeTree.reduce_eval_outcomeKey (v : String → Bool)
       · exact ihr
       · exact ihl
     · simp only [↓reduceIte]
+      rw [DisputeTree.mergeReceipts_eval_outcomeKey]
       cases v d.id
       · rw [DisputeTree.sameOutcome_eval l.reduce r.reduce h_same v]
         exact ihr
@@ -852,7 +883,7 @@ theorem combineVerdictTrees_doraisa_short_circuits_branch
     simp only [PsakResult.outcomeKey, h_rT, h_rF, h_bT, h_bF]
   simp only [DisputeTree.bind, DisputeTree.map, DisputeTree.simplify, DisputeTree.pruneWith,
              lookupDispute, DisputeTree.reduce, DisputeTree.sameOutcome, h_eq,
-             beq_self_eq_true, ↓reduceIte, DisputeTree.branchCount]
+             beq_self_eq_true, ↓reduceIte, DisputeTree.mergeReceipts, DisputeTree.branchCount]
 
 /-! ## 3. Epistemic States & Generic *Sfek Sfeika* (Shach YD 110) -/
 

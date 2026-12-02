@@ -29,7 +29,7 @@ lake exe AxiomAndShitaAudit
 
 Expected output starts with:
 ```text
-AXIOM AUDIT PASSED: 302 theorems and 778 definitions verified clean (0 sorry, 0 trustCompiler, 0 custom axioms).
+AXIOM AUDIT PASSED: 305 theorems and 779 definitions verified clean (0 sorry, 0 trustCompiler, 0 custom axioms).
 ```
 
 ---

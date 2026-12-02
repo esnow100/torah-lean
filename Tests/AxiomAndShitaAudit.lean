@@ -32,10 +32,11 @@ private def isProjectDecl (nm : Name) : Bool :=
 /-- **Trace-Guided Scalability & Short-Circuiting Verification:**
 1. Settled scenarios across Siman 87, 92, and 95 incur **0 branches** (`branchCount = 0`).
 2. Composing all 3 Simanim (8 total dispute axes) where 2 axes are active produces
-   only those 2 active disputes — never touching the 6 unrelated axes.
+   only those 2 active disputes (3 minimal path-sensitive positions instead of 4).
 3. Composing a *D'Oraisa* prohibition with 3 downstream contested modules collapses
-   stepwise to `branchCount = 0` (*L'Kuli Alma* `ASSUR (D'Oraisa)`). -/
-theorem disputeTree_scalability_and_short_circuit_audit :
+   stepwise to `branchCount = 0` (*L'Kuli Alma* `ASSUR (D'Oraisa)`) and retains ONLY
+   the 2 unanimous `BasicKashrus` citation receipts (zero leaked one-sided citations). -/
+theorem Tests.disputeTree_scalability_and_short_circuit_audit :
     let porkInMilk : FoodMixture :=
       ⟨⟨.behemahTemeah, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let beefInMaleMilk : FoodMixture :=
@@ -59,8 +60,10 @@ theorem disputeTree_scalability_and_short_circuit_audit :
     (evalChananRestOfPotTree { chananSplit with stirredOrCovered := true }).branchCount = 0 ∧
     (evalEatCookedPareveWithTree ⟨.nonKosherIssur .maachalosAsuros, true, false⟩ false .pareve .bdieved).branchCount = 0 ∧
     compoundTwo.toResolution.activeDisputes = [disputeChananOnOtherIssurim, disputeNatBarNatLchatchila] ∧
+    compoundTwo.toResolution.positions.length = 3 ∧
     compoundShortCircuit.branchCount = 0 ∧
-    compoundShortCircuit.toResolution.isKuliAlma = true := by
+    compoundShortCircuit.toResolution.isKuliAlma = true ∧
+    (compoundShortCircuit.toResolution.positions.map (fun p => p.result.receipts.length)) = [2] := by
   decide
 
 #eval show MetaM Unit from do
