@@ -356,16 +356,66 @@ def evalChananRestOfPot
         ⟨if chananFired then "SA & Rema YD 92:1–4" else "SA YD 92:4",
          s!"Insufficient 60x in rest of pot ({sc.restOfPotVol}) against effective forbidden volume ({effForb})"⟩
 
+/-- Trace-guided `DisputeTree` evaluator for a YD 92:1–4 *Chanan* drop scenario.
+Only queries `disputeChananOnOtherIssurim` when `dropVol > 0`, unstirred,
+`pieceVol < 60 * dropVol`, AND `dropKind = .otherTorahIssur`; on all other
+paths (zero drop, stirred/covered, local 60×, or `.milkOnMeat`), it returns
+a `.leaf` directly with $O(1)$ zero branching! -/
+def evalChananRestOfPotTree (sc : ChananDropScenario) : DisputeTree ScopedVerdict :=
+  if sc.dropVol == 0 || sc.stirredOrCovered || hasSixtyFold sc.pieceVol sc.dropVol then
+    .leaf (letI : ChananOnOtherIssurimRule := ⟨false⟩; evalChananRestOfPot sc)
+  else
+    match sc.dropKind with
+    | .milkOnMeat =>
+      .leaf (letI : ChananOnOtherIssurimRule := ⟨false⟩; evalChananRestOfPot sc)
+    | .otherTorahIssur => do
+      let applies ← DisputeTree.ask disputeChananOnOtherIssurim
+      letI : ChananOnOtherIssurimRule := ⟨applies⟩
+      pure (evalChananRestOfPot sc)
+
+/-- **Exact Trace Equivalence Theorem (`Taaruvos`):**
+Evaluating `evalChananRestOfPotTree sc` under ANY valuation `v` yields the
+exact same `ScopedVerdict` as `evalChananRestOfPot sc` under `ChananOnOtherIssurimRule`. -/
+theorem evalChananRestOfPotTree_eval (sc : ChananDropScenario) (v : String → Bool) :
+    (evalChananRestOfPotTree sc).eval v =
+      (letI : ChananOnOtherIssurimRule := ⟨v disputeChananOnOtherIssurim.id⟩
+       evalChananRestOfPot sc) := by
+  unfold evalChananRestOfPotTree
+  cases h0 : (sc.dropVol == 0)
+  · cases hs : sc.stirredOrCovered
+    · cases hp : hasSixtyFold sc.pieceVol sc.dropVol
+      · cases hk : sc.dropKind
+        · simp [evalChananRestOfPot, effectiveForbiddenVolForPot, h0, hs, hp, hk]
+        · simp only [Bool.false_or, Bool.false_eq_true, ↓reduceIte, Bind.bind, Pure.pure,
+                     DisputeTree.eval_bind, DisputeTree.eval_leaf]
+          rw [DisputeTree.eval_ask]
+      · simp [evalChananRestOfPot, h0, hs, hp]
+    · simp [evalChananRestOfPot, h0, hs]
+  · simp [evalChananRestOfPot, h0]
+
 /-- Dispute-driven `HalachicResolution` for a YD 92:1–4 *Chanan* drop scenario
-(automatically detects whether `ChananOnOtherIssurimRule` is active or *L'Kuli Alma*!). -/
+(trace-guided via `DisputeTree`: zero `allConfigs` enumeration!). -/
 def evalChananResolution (sc : ChananDropScenario) : HalachicResolution :=
-  buildDisputeResolution
-    [(disputeChananOnOtherIssurim, fun (_ : Bool) b => b)]
-    [false, true]
-    false
-    (fun b =>
-      letI : ChananOnOtherIssurimRule := ⟨b⟩
-      combineVerdicts [evalChananRestOfPot sc])
+  (combineVerdictTrees [evalChananRestOfPotTree sc]).toResolution
+
+/-- **Universal *L'Kuli Alma* Outcome Theorem (`Chanan`):**
+Whenever `evalChananResolution sc` is *L'Kuli Alma*, BOTH `ruling` and
+`posekBoundaries` are guaranteed identical for Mechaber (`false`) and Rema (`true`). -/
+theorem evalChananResolution_kuliAlma_universal_outcome
+    (sc : ChananDropScenario)
+    (h_kuli : (evalChananResolution sc).isKuliAlma = true)
+    (b1 b2 : Bool) :
+    (letI : ChananOnOtherIssurimRule := ⟨b1⟩; combineVerdicts [evalChananRestOfPot sc]).outcomeKey =
+    (letI : ChananOnOtherIssurimRule := ⟨b2⟩; combineVerdicts [evalChananRestOfPot sc]).outcomeKey := by
+  let v1 : String → Bool := fun _ => b1
+  let v2 : String → Bool := fun _ => b2
+  have h1 := combineVerdictTrees_eval_outcomeKey v1 [evalChananRestOfPotTree sc]
+  have h2 := combineVerdictTrees_eval_outcomeKey v2 [evalChananRestOfPotTree sc]
+  have hu := DisputeTree.toResolution_kuliAlma_universal_outcome
+    (combineVerdictTrees [evalChananRestOfPotTree sc]) h_kuli v1 v2
+  simp only [List.map_cons, List.map_nil, evalChananRestOfPotTree_eval] at h1 h2
+  rw [← h1, ← h2]
+  exact hu
 
 /-! ### Non-Trivial Arithmetic, Tier-Ceiling & Divergence Theorems for *Chanan* -/
 
@@ -491,17 +541,30 @@ theorem stirring_saves_pot_from_chanan
       unfold hasSixtyFold; simp [h_60_whole]
     simp [h_ne, h_stir, h_60, ScopedVerdict.floorRuling]
 
-/-- **Theorem 4 (*Basar B'Chalav Chanan* is *L'Kuli Alma*):**
-When `dropKind = .milkOnMeat`, `ChananOnOtherIssurimRule` has zero effect —
-`evalChananResolution` is ALWAYS *L'Kuli Alma*! -/
+/-- **Theorem 4 (*Basar B'Chalav Chanan* is *L'Kuli Alma* with Zero Branching):**
+When `dropKind = .milkOnMeat`, `disputeChananOnOtherIssurim` is never even queried
+(`branchCount = 0`) and `evalChananResolution` is ALWAYS *L'Kuli Alma*! -/
+theorem milk_drop_chanan_zero_branches
+    (sc : ChananDropScenario)
+    (h_milk : sc.dropKind = .milkOnMeat) :
+    (evalChananRestOfPotTree sc).branchCount = 0 := by
+  unfold evalChananRestOfPotTree
+  by_cases h : (sc.dropVol == 0 || sc.stirredOrCovered || hasSixtyFold sc.pieceVol sc.dropVol) = true
+  · simp [h, DisputeTree.branchCount]
+  · simp [h, h_milk, DisputeTree.branchCount]
+
 theorem milk_drop_chanan_is_kuli_alma
     (sc : ChananDropScenario)
     (h_milk : sc.dropKind = .milkOnMeat) :
     (evalChananResolution sc).isKuliAlma = true := by
-  rw [evalChananResolution, buildDisputeResolution_kuliAlma_iff_no_sensitive]
-  simp only [List.filter_eq_nil_iff, List.mem_cons, List.not_mem_nil, or_false,
-             forall_eq, Bool.not_eq_true, List.any_eq_false, bne_eq_false_iff_eq]
-  intro c _
-  simp [evalChananRestOfPot, effectiveForbiddenVolForPot, PsakResult.outcomeKey, h_milk]
+  have h_leaf : evalChananRestOfPotTree sc =
+      .leaf (letI : ChananOnOtherIssurimRule := ⟨false⟩; evalChananRestOfPot sc) := by
+    unfold evalChananRestOfPotTree
+    by_cases h : (sc.dropVol == 0 || sc.stirredOrCovered || hasSixtyFold sc.pieceVol sc.dropVol) = true
+    · simp [h]
+    · simp [h, h_milk]
+  simp [evalChananResolution, combineVerdictTrees, h_leaf, DisputeTree.bind, DisputeTree.map,
+        DisputeTree.simplify, DisputeTree.pruneWith, DisputeTree.reduce,
+        DisputeTree.toResolution, DisputeTree.toPositions, HalachicResolution.isKuliAlma]
 
 end HalachaLib.YorehDeah.Taaruvos
