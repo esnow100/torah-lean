@@ -25,15 +25,15 @@ inductive MilkBasicKashrusDeriv (liq : MilkSubstance) (act : MixtureAction) : Sc
       MilkBasicKashrusDeriv liq act (.notApplicable .maachalosAsuros anchorYD81CookOrBenefit.toCitation)
   | non_kosher_animal_milk_lav
       (st : MixtureState) (h_act : act = .eat st)
-      (h_src : (∃ b, liq = .liveAnimalMilk .behemahTemeah b) ∨
-               liq = .deadAnimalMilk .behemahTemeah ∨
-               liq = .maleAnimalMilk .behemahTemeah) :
+      (src : AnimalKind)
+      (h_liq : (∃ b, liq = .liveAnimalMilk src b) ∨ liq = .deadAnimalMilk src ∨ liq = .maleAnimalMilk src)
+      (h_non_kosher : Seif01.isNonKosherMilkSource src = true) :
       MilkBasicKashrusDeriv liq act (.applies .maachalosAsuros .doraisa anchorYD81NonKosherMilk.toCitation)
   | kosher_species_milk_permitted
       (st : MixtureState) (h_act : act = .eat st)
       (src : AnimalKind)
       (h_liq : (∃ b, liq = .liveAnimalMilk src b) ∨ liq = .deadAnimalMilk src ∨ liq = .maleAnimalMilk src)
-      (h_kosher : src ≠ .behemahTemeah ∧ src ≠ .human) :
+      (h_kosher : Seif05.isKosherMilkSource src = true) :
       MilkBasicKashrusDeriv liq act (.notApplicable .maachalosAsuros anchorYD81KosherMilk.toCitation)
   | human_milk_no_baseline_issur
       (st : MixtureState) (h_act : act = .eat st)
@@ -48,7 +48,7 @@ inductive MilkBasicKashrusDeriv (liq : MilkSubstance) (act : MixtureAction) : Sc
 def MilkBasicKashrusDeriv.findings {liq : MilkSubstance} {act : MixtureAction} {v : ScopedVerdict} :
     MilkBasicKashrusDeriv liq act v → List IssurFinding
   | .non_eating_action _                          => []
-  | .non_kosher_animal_milk_lav _ _ _             => [⟨.maachalosAsuros, .doraisa .lav, anchorYD81NonKosherMilk⟩]
+  | .non_kosher_animal_milk_lav _ _ _ _ _         => [⟨.maachalosAsuros, .doraisa .lav, anchorYD81NonKosherMilk⟩]
   | .kosher_species_milk_permitted _ _ _ _ _      => []
   | .human_milk_no_baseline_issur _ _ _           => []
   | .non_animal_or_derived_liquid_permitted _ _ _ => []
@@ -60,9 +60,9 @@ def MilkBasicKashrusDeriv.toDerivationNode {liq : MilkSubstance} {act : MixtureA
       "Baseline Ma'achalos Asuros on milk does not forbid cooking or hana'ah -> Not Applicable"
       anchorYD81CookOrBenefit
       [("liquid", liq.pretty), ("action", act.pretty)] [] []
-  | .non_kosher_animal_milk_lav _ _ _ =>
+  | .non_kosher_animal_milk_lav _ _ _ _ _ =>
     .node "YD81.1.non_kosher_animal_milk_lav"
-      "Consuming milk of a non-kosher animal -> ASSUR (D'Oraisa — Lav)"
+      "Consuming milk of a non-kosher or treifah/neveilah animal (SA YD 81:1) -> ASSUR (D'Oraisa — Lav)"
       anchorYD81NonKosherMilk
       [("liquid", liq.pretty), ("action", act.pretty), ("severity", "D'Oraisa — Lav (Malkos)")] [] []
   | .kosher_species_milk_permitted _ _ _ _ _ =>
@@ -91,61 +91,34 @@ def deriveMilkBasicKashrus (liq : MilkSubstance) (act : MixtureAction) :
     match liq with
     | .liveAnimalMilk src b =>
       match src with
-      | .behemahTemeah => ⟨_, .non_kosher_animal_milk_lav st rfl (Or.inl ⟨b, rfl⟩)⟩
-      | .human => ⟨_, .human_milk_no_baseline_issur st rfl (Or.inl ⟨b, rfl⟩)⟩
-      | .behemahTehorah s =>
-        ⟨_, .kosher_species_milk_permitted st rfl (.behemahTehorah s) (Or.inl ⟨b, rfl⟩)
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
-      | .chayahTehorah =>
-        ⟨_, .kosher_species_milk_permitted st rfl .chayahTehorah (Or.inl ⟨b, rfl⟩)
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
-      | .ofTahor =>
-        ⟨_, .kosher_species_milk_permitted st rfl .ofTahor (Or.inl ⟨b, rfl⟩)
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
-      | .dagTahor =>
-        ⟨_, .kosher_species_milk_permitted st rfl .dagTahor (Or.inl ⟨b, rfl⟩)
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
-      | .chagavTahor =>
-        ⟨_, .kosher_species_milk_permitted st rfl .chagavTahor (Or.inl ⟨b, rfl⟩)
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
+      | .behemahTemeah            => ⟨_, .non_kosher_animal_milk_lav st rfl .behemahTemeah (Or.inl ⟨b, rfl⟩) rfl⟩
+      | .behemahTehorahNeveilah s => ⟨_, .non_kosher_animal_milk_lav st rfl (.behemahTehorahNeveilah s) (Or.inl ⟨b, rfl⟩) rfl⟩
+      | .human                    => ⟨_, .human_milk_no_baseline_issur st rfl (Or.inl ⟨b, rfl⟩)⟩
+      | .behemahTehorah s         => ⟨_, .kosher_species_milk_permitted st rfl (.behemahTehorah s) (Or.inl ⟨b, rfl⟩) rfl⟩
+      | .chayahTehorah            => ⟨_, .kosher_species_milk_permitted st rfl .chayahTehorah (Or.inl ⟨b, rfl⟩) rfl⟩
+      | .ofTahor                  => ⟨_, .kosher_species_milk_permitted st rfl .ofTahor (Or.inl ⟨b, rfl⟩) rfl⟩
+      | .dagTahor                 => ⟨_, .kosher_species_milk_permitted st rfl .dagTahor (Or.inl ⟨b, rfl⟩) rfl⟩
+      | .chagavTahor              => ⟨_, .kosher_species_milk_permitted st rfl .chagavTahor (Or.inl ⟨b, rfl⟩) rfl⟩
     | .deadAnimalMilk src =>
       match src with
-      | .behemahTemeah => ⟨_, .non_kosher_animal_milk_lav st rfl (Or.inr (Or.inl rfl))⟩
-      | .human => ⟨_, .human_milk_no_baseline_issur st rfl (Or.inr (Or.inl rfl))⟩
-      | .behemahTehorah s =>
-        ⟨_, .kosher_species_milk_permitted st rfl (.behemahTehorah s) (Or.inr (Or.inl rfl))
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
-      | .chayahTehorah =>
-        ⟨_, .kosher_species_milk_permitted st rfl .chayahTehorah (Or.inr (Or.inl rfl))
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
-      | .ofTahor =>
-        ⟨_, .kosher_species_milk_permitted st rfl .ofTahor (Or.inr (Or.inl rfl))
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
-      | .dagTahor =>
-        ⟨_, .kosher_species_milk_permitted st rfl .dagTahor (Or.inr (Or.inl rfl))
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
-      | .chagavTahor =>
-        ⟨_, .kosher_species_milk_permitted st rfl .chagavTahor (Or.inr (Or.inl rfl))
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
+      | .behemahTemeah            => ⟨_, .non_kosher_animal_milk_lav st rfl .behemahTemeah (Or.inr (Or.inl rfl)) rfl⟩
+      | .behemahTehorahNeveilah s => ⟨_, .non_kosher_animal_milk_lav st rfl (.behemahTehorahNeveilah s) (Or.inr (Or.inl rfl)) rfl⟩
+      | .human                    => ⟨_, .human_milk_no_baseline_issur st rfl (Or.inr (Or.inl rfl))⟩
+      | .behemahTehorah s         => ⟨_, .kosher_species_milk_permitted st rfl (.behemahTehorah s) (Or.inr (Or.inl rfl)) rfl⟩
+      | .chayahTehorah            => ⟨_, .kosher_species_milk_permitted st rfl .chayahTehorah (Or.inr (Or.inl rfl)) rfl⟩
+      | .ofTahor                  => ⟨_, .kosher_species_milk_permitted st rfl .ofTahor (Or.inr (Or.inl rfl)) rfl⟩
+      | .dagTahor                 => ⟨_, .kosher_species_milk_permitted st rfl .dagTahor (Or.inr (Or.inl rfl)) rfl⟩
+      | .chagavTahor              => ⟨_, .kosher_species_milk_permitted st rfl .chagavTahor (Or.inr (Or.inl rfl)) rfl⟩
     | .maleAnimalMilk src =>
       match src with
-      | .behemahTemeah => ⟨_, .non_kosher_animal_milk_lav st rfl (Or.inr (Or.inr rfl))⟩
-      | .human => ⟨_, .human_milk_no_baseline_issur st rfl (Or.inr (Or.inr rfl))⟩
-      | .behemahTehorah s =>
-        ⟨_, .kosher_species_milk_permitted st rfl (.behemahTehorah s) (Or.inr (Or.inr rfl))
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
-      | .chayahTehorah =>
-        ⟨_, .kosher_species_milk_permitted st rfl .chayahTehorah (Or.inr (Or.inr rfl))
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
-      | .ofTahor =>
-        ⟨_, .kosher_species_milk_permitted st rfl .ofTahor (Or.inr (Or.inr rfl))
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
-      | .dagTahor =>
-        ⟨_, .kosher_species_milk_permitted st rfl .dagTahor (Or.inr (Or.inr rfl))
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
-      | .chagavTahor =>
-        ⟨_, .kosher_species_milk_permitted st rfl .chagavTahor (Or.inr (Or.inr rfl))
-          (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
+      | .behemahTemeah            => ⟨_, .non_kosher_animal_milk_lav st rfl .behemahTemeah (Or.inr (Or.inr rfl)) rfl⟩
+      | .behemahTehorahNeveilah s => ⟨_, .non_kosher_animal_milk_lav st rfl (.behemahTehorahNeveilah s) (Or.inr (Or.inr rfl)) rfl⟩
+      | .human                    => ⟨_, .human_milk_no_baseline_issur st rfl (Or.inr (Or.inr rfl))⟩
+      | .behemahTehorah s         => ⟨_, .kosher_species_milk_permitted st rfl (.behemahTehorah s) (Or.inr (Or.inr rfl)) rfl⟩
+      | .chayahTehorah            => ⟨_, .kosher_species_milk_permitted st rfl .chayahTehorah (Or.inr (Or.inr rfl)) rfl⟩
+      | .ofTahor                  => ⟨_, .kosher_species_milk_permitted st rfl .ofTahor (Or.inr (Or.inr rfl)) rfl⟩
+      | .dagTahor                 => ⟨_, .kosher_species_milk_permitted st rfl .dagTahor (Or.inr (Or.inr rfl)) rfl⟩
+      | .chagavTahor              => ⟨_, .kosher_species_milk_permitted st rfl .chagavTahor (Or.inr (Or.inr rfl)) rfl⟩
     | .rawWheyNesiuvai =>
       ⟨_, .non_animal_or_derived_liquid_permitted st rfl (Or.inl rfl)⟩
     | .boiledClearWheyWater =>

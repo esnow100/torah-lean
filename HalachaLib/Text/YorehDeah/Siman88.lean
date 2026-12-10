@@ -75,7 +75,16 @@ def TableScenario.toScenarioFacts (sc : TableScenario) : List (String × String)
         , ("Table Heker", sc.heker.pretty) ]
   base ++ eatingRows ++ [ ("Shared Consumables (YD 88:2)", sc.shared.pretty) ]
 
-/-! ## 2. Active *Machlokes* Display Metadata (`DisputeMeta`, 2 Axes) -/
+/-! ## 2. Active *Machlokes* Display Metadata (`DisputeMeta`, 3 Axes) -/
+
+def disputeSingleDinerHeker : DisputeMeta :=
+  { id           := "YD88:1.singleDinerHeker"
+    title        := "Single Diner Alone at Table With a Valid Heker (Yachid B'Heker)"
+    source       := "Chochmas Adam (Klal 40:11) vs. Ba'er Heitev (88:2 s.k. 1) & Aruch HaShulchan (88:8)"
+    trueLabel    := "Valid Heker permits even a single diner alone at the table"
+    trueAnchors  := ["Chochmas Adam (Klal 40:11)"]
+    falseLabel   := "Heker does NOT help a lone diner (no second person to remind them)"
+    falseAnchors := ["Ba'er Heitev (88:2 s.k. 1 / Beis Hillel)", "Aruch HaShulchan (88:8)", "Hafla'ah / Sfas Emes", "Darchei Teshuvah (s.k. 18)", "Kaf HaChaim (s.k. 16)"] }
 
 def disputeStrictNonSiblingsRequireHeker : DisputeMeta :=
   { id           := "YD88:2.strictNonSiblingsRequireHeker"
@@ -97,11 +106,12 @@ def disputeUnusualDrinkingVesselHeker : DisputeMeta :=
 
 /-- Map a `Shita88` bundle to a dispute valuation `String → Bool`. -/
 def Shita88.toValuation (s : Shita88) (id : String) : Bool :=
-  if id == disputeStrictNonSiblingsRequireHeker.id then s.strictNonSiblings.requiresHeker
+  if id == disputeSingleDinerHeker.id then s.singleDinerHeker.hekerHelps
+  else if id == disputeStrictNonSiblingsRequireHeker.id then s.strictNonSiblings.requiresHeker
   else if id == disputeUnusualDrinkingVesselHeker.id then s.unusualDrinkingVessel.isValid
   else false
 
-/-! ## 3. Primary-Source Citation Anchors (`SourceAnchor`, 15 Cards by Se'if) -/
+/-! ## 3. Primary-Source Citation Anchors (`SourceAnchor`, 17 Cards by Se'if) -/
 
 def Seif01.anchorNoConflict : SourceAnchor :=
   { id        := "SA.YD.88.1.no_conflict"
@@ -121,8 +131,22 @@ def Seif01.anchorSingleDiner : SourceAnchor :=
   { id        := "SA.YD.88.1.single_diner"
     corpus    := .shulchanAruch
     division  := "YD"
-    ref       := "SA YD 88:1 & Ba'er Heitev (s.k. 1)"
-    principle := "A single diner eating meat or dairy may not have the opposite food on the eating table (Assur D'Rabbanan), even with a Heker, lest they forget and eat both together" }
+    ref       := "SA YD 88:1, Ba'er Heitev (88:2 s.k. 1) & Chochmas Adam (40:11)"
+    principle := "A single diner eating meat or dairy without a valid Heker may not have the opposite food on the eating table (Assur D'Rabbanan L'Kuli Alma), lest they forget and eat both together" }
+
+def Seif02.anchorSingleDinerHekerStrict : SourceAnchor :=
+  { id        := "BAER_HEITEV.YD.88.1.single_diner_heker_strict"
+    corpus    := .noseiKeilim
+    division  := "YD"
+    ref       := "Ba'er Heitev (88:2 s.k. 1), Aruch HaShulchan (88:8), Hafla'ah, Sfas Emes, Darchei Teshuvah (s.k. 18) & Kaf HaChaim (s.k. 16)"
+    principle := "A Table Heker does NOT permit a lone diner to have meat and dairy on the same eating table (Assur D'Rabbanan), because no second diner is present to remind them" }
+
+def Seif02.anchorSingleDinerHekerChochmasAdam : SourceAnchor :=
+  { id        := "CHOCHMAS_ADAM.YD.88.1.single_diner_heker"
+    corpus    := .noseiKeilim
+    division  := "YD"
+    ref       := "Chochmas Adam (Klal 40:11)"
+    principle := "Chochmas Adam permits even a single diner eating alone to have meat and dairy on the same table provided a valid Table Heker separates them" }
 
 def Seif02.anchorStrangers : SourceAnchor :=
   { id        := "SA.YD.88.2.strangers"
@@ -246,6 +270,7 @@ def anchorForInvalidHeker (diners : DinerSetup) (heker : TableHeker) : SourceAnc
 
 /-- Citation-bearing evaluation mapping pure `evalTableOutcome` to a `ScopedVerdict`. -/
 def evalSiman88Verdict
+    [SingleDinerHekerHelpsRule]
     [StrictNonSiblingsRequireHekerRule]
     [UnusualDrinkingVesselValidHekerRule]
     (sc : TableScenario) : ScopedVerdict :=
@@ -258,6 +283,10 @@ def evalSiman88Verdict
     .applies .basarBeChalav .derabanan Seif02.anchorSharedConsumable.toCitation
   | .singleDinerForbidden =>
     .applies .basarBeChalav .derabanan Seif01.anchorSingleDiner.toCitation
+  | .singleDinerHekerStrictForbidden =>
+    .applies .basarBeChalav .derabanan Seif02.anchorSingleDinerHekerStrict.toCitation
+  | .singleDinerHekerPermittedChochmasAdam =>
+    .notApplicable .basarBeChalav Seif02.anchorSingleDinerHekerChochmasAdam.toCitation
   | .strangersPermitted =>
     .notApplicable .basarBeChalav Seif02.anchorStrangers.toCitation
   | .strictNonSiblingsPermittedMaharshal =>

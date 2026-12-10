@@ -23,16 +23,20 @@ inductive FleshEatingDeriv (k : AnimalKind) : ScopedVerdict → Type where
   | non_kosher_mammal_flesh_lav
       (h_kind : k = .behemahTemeah) :
       FleshEatingDeriv k (.applies .maachalosAsuros .doraisa anchorYD79NonKosherFlesh.toCitation)
+  | neveilah_flesh_lav
+      (s : KosherLivestock) (h_kind : k = .behemahTehorahNeveilah s) :
+      FleshEatingDeriv k (.applies .maachalosAsuros .doraisa anchorYD79NeveilahFlesh.toCitation)
   | human_flesh_issur_aseh
       (h_kind : k = .human) :
       FleshEatingDeriv k (.applies .maachalosAsuros .doraisa anchorYD79HumanFlesh.toCitation)
   | kosher_species_permitted
-      (h_kosher : k ≠ .behemahTemeah ∧ k ≠ .human) :
+      (h_kosher : k ≠ .behemahTemeah ∧ (∀ s, k ≠ .behemahTehorahNeveilah s) ∧ k ≠ .human) :
       FleshEatingDeriv k (.notApplicable .maachalosAsuros anchorYD79KosherSpecies.toCitation)
 
 def FleshEatingDeriv.findings {k : AnimalKind} {v : ScopedVerdict} :
     FleshEatingDeriv k v → List IssurFinding
   | .non_kosher_mammal_flesh_lav _ => [⟨.maachalosAsuros, .doraisa .lav, anchorYD79NonKosherFlesh⟩]
+  | .neveilah_flesh_lav _ _        => [⟨.maachalosAsuros, .doraisa .lav, anchorYD79NeveilahFlesh⟩]
   | .human_flesh_issur_aseh _      => [⟨.maachalosAsuros, .doraisa .issurAseh, anchorYD79HumanFlesh⟩]
   | .kosher_species_permitted _    => []
 
@@ -43,6 +47,11 @@ def FleshEatingDeriv.toDerivationNode {k : AnimalKind} {v : ScopedVerdict}
     .node "YD79.1.non_kosher_mammal_flesh_lav"
       "Eating flesh/parts of a non-kosher mammal -> ASSUR (D'Oraisa — Lav)"
       anchorYD79NonKosherFlesh
+      [("meat", meatLabel), ("action", actLabel), ("severity", "D'Oraisa — Lav (Malkos)")] [] []
+  | .neveilah_flesh_lav _ _ =>
+    .node "YD79.1.neveilah_flesh_lav"
+      "Eating flesh/parts of non-kosher-slaughtered kosher livestock (neveilah/treifah) -> ASSUR (D'Oraisa — Lav, Devarim 14:21)"
+      anchorYD79NeveilahFlesh
       [("meat", meatLabel), ("action", actLabel), ("severity", "D'Oraisa — Lav (Malkos)")] [] []
   | .human_flesh_issur_aseh _ =>
     .node "YD79.1.human_flesh_issur_aseh"
@@ -58,10 +67,12 @@ def FleshEatingDeriv.toDerivationNode {k : AnimalKind} {v : ScopedVerdict}
 /-- Exhaustive constructive deriver for SA YD 79:1 flesh eating (Rule A exhaustive, zero wildcards). -/
 def deriveFleshEating (k : AnimalKind) : Σ v : ScopedVerdict, FleshEatingDeriv k v :=
   match k with
-  | .behemahTemeah => ⟨_, .non_kosher_mammal_flesh_lav rfl⟩
-  | .human         => ⟨_, .human_flesh_issur_aseh rfl⟩
+  | .behemahTemeah            => ⟨_, .non_kosher_mammal_flesh_lav rfl⟩
+  | .behemahTehorahNeveilah s => ⟨_, .neveilah_flesh_lav s rfl⟩
+  | .human                    => ⟨_, .human_flesh_issur_aseh rfl⟩
   | .behemahTehorah _ | .chayahTehorah | .ofTahor | .dagTahor | .chagavTahor =>
-    ⟨_, .kosher_species_permitted (And.intro (fun h => nomatch h) (fun h => nomatch h))⟩
+    ⟨_, .kosher_species_permitted
+      (And.intro (fun h => by cases h) (And.intro (fun _ h => by cases h) (fun h => by cases h)))⟩
 
 /-! ## 2. Kernel-Checked Soundness, Severity & Safety Theorems -/
 
@@ -74,6 +85,10 @@ theorem deriveFleshEating_eq_eval (k : AnimalKind) :
 theorem behemahTemeah_flesh_assur_doraisa :
     (evalFleshEatingVerdict .behemahTemeah).floorRuling = .assur .doraisa := rfl
 
+/-- **Adversarial Safety Invariant:** *Neveilah*/*treifah* kosher livestock flesh ALWAYS evaluates to `.assur .doraisa`. -/
+theorem behemahTehorahNeveilah_flesh_assur_doraisa (s : KosherLivestock) :
+    (evalFleshEatingVerdict (.behemahTehorahNeveilah s)).floorRuling = .assur .doraisa := rfl
+
 /-- **Adversarial Safety Invariant:** Human flesh NEVER evaluates to `.mutar`. -/
 theorem human_flesh_assur_doraisa :
     (evalFleshEatingVerdict .human).floorRuling = .assur .doraisa := rfl
@@ -83,6 +98,12 @@ records the `.doraisa .lav` rung. -/
 theorem deriveFleshEating_nonKosher_is_lav :
     (deriveFleshEating .behemahTemeah).2.findings =
       [⟨.maachalosAsuros, .doraisa .lav, anchorYD79NonKosherFlesh⟩] := rfl
+
+/-- **Fine-Grained Severity Theorem (*Neveilah* Flesh = *Lav*):** Eating *neveilah* kosher livestock
+flesh records the `.doraisa .lav` rung (`DEVARIM.14.21.neveilah`). -/
+theorem deriveFleshEating_neveilah_is_lav (s : KosherLivestock) :
+    (deriveFleshEating (.behemahTehorahNeveilah s)).2.findings =
+      [⟨.maachalosAsuros, .doraisa .lav, anchorYD79NeveilahFlesh⟩] := rfl
 
 /-- **Fine-Grained Severity Theorem (Human Flesh = *Issur Aseh*):** Eating human flesh
 records the Rambam `.doraisa .issurAseh` rung. -/

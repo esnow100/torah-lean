@@ -19,22 +19,32 @@ namespace HalachaLib.YorehDeah.Siman88
 open HalachaLib
 
 namespace ShitaMechaberRemaShach
+scoped instance instSingleDinerHeker  : SingleDinerHekerHelpsRule := ⟨false⟩
 scoped instance instStrictNonSiblings : StrictNonSiblingsRequireHekerRule := ⟨true⟩
 scoped instance instUnusualVessel     : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
 def bundle : Shita88 := NamedPosek88.mechaberRemaShach.shita88
 end ShitaMechaberRemaShach
 
 namespace ShitaMaharshal
+scoped instance instSingleDinerHeker  : SingleDinerHekerHelpsRule := ⟨false⟩
 scoped instance instStrictNonSiblings : StrictNonSiblingsRequireHekerRule := ⟨false⟩
 scoped instance instUnusualVessel     : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
 def bundle : Shita88 := NamedPosek88.maharshal.shita88
 end ShitaMaharshal
 
 namespace ShitaBach
+scoped instance instSingleDinerHeker  : SingleDinerHekerHelpsRule := ⟨false⟩
 scoped instance instStrictNonSiblings : StrictNonSiblingsRequireHekerRule := ⟨true⟩
 scoped instance instUnusualVessel     : UnusualDrinkingVesselValidHekerRule := ⟨false⟩
 def bundle : Shita88 := NamedPosek88.bach.shita88
 end ShitaBach
+
+namespace ShitaChochmasAdam
+scoped instance instSingleDinerHeker  : SingleDinerHekerHelpsRule := ⟨true⟩
+scoped instance instStrictNonSiblings : StrictNonSiblingsRequireHekerRule := ⟨true⟩
+scoped instance instUnusualVessel     : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
+def bundle : Shita88 := NamedPosek88.chochmasAdam.shita88
+end ShitaChochmasAdam
 
 /-- Whether a `ScopedVerdict` represents an open `PosekBoundary` (`needsPosek`). -/
 def isNeedsPosek88 : ScopedVerdict → Bool
@@ -59,7 +69,7 @@ inductive HekerRequirementDeriv
 def HekerRequirementDeriv.disputesUsed
     [StrictNonSiblingsRequireHekerRule] {d : DinerSetup} :
     HekerRequirementDeriv d → List DisputeSide
-  | .acquainted _              => []
+  | .acquainted _               => []
   | .strict_non_siblings_sa _ _ => [⟨disputeStrictNonSiblingsRequireHeker, true⟩]
 
 def HekerRequirementDeriv.toDerivationNode
@@ -80,6 +90,7 @@ Every `MUTAR` (`.notApplicable`) and `ASSUR` (`.applies`) constructor binds dire
 exact `SourceAnchor`, `List IssurFinding`, and consulted `DisputeSide`s—making citation drift
 structurally impossible. -/
 inductive Siman88Deriv
+    [singleRule : SingleDinerHekerHelpsRule]
     [strictRule : StrictNonSiblingsRequireHekerRule]
     [vessRule : UnusualDrinkingVesselValidHekerRule]
     (sc : TableScenario) : ScopedVerdict → Type where
@@ -95,12 +106,47 @@ inductive Siman88Deriv
       (hnsh : Seif02.hasSharedConsumable sc.shared = false)
       (hrole : sc.role = .prepOrStagingTable) :
       Siman88Deriv sc (.notApplicable .basarBeChalav Seif01.anchorPrepTable.toCitation)
-  | single_diner_forbidden
+  | single_diner_no_valid_heker
       (hconf : Seif01.hasMeatDairyConflict sc.meat sc.dairy = true)
       (hnsh : Seif02.hasSharedConsumable sc.shared = false)
       (hrole : sc.role = .eatingTable)
-      (hd : sc.diners = .singleDiner) :
+      (hd : sc.diners = .singleDiner)
+      (hcand : Seif02.hasCandidateHeker sc.heker = false) :
       Siman88Deriv sc (.applies .basarBeChalav .derabanan Seif01.anchorSingleDiner.toCitation)
+  | single_diner_heker_strict_forbidden
+      (hconf : Seif01.hasMeatDairyConflict sc.meat sc.dairy = true)
+      (hnsh : Seif02.hasSharedConsumable sc.shared = false)
+      (hrole : sc.role = .eatingTable)
+      (hd : sc.diners = .singleDiner)
+      (hcand : Seif02.hasCandidateHeker sc.heker = true)
+      (hsingle : singleRule.hekerHelps = false) :
+      Siman88Deriv sc (.applies .basarBeChalav .derabanan Seif02.anchorSingleDinerHekerStrict.toCitation)
+  | single_diner_heker_chochmas_adam_standard
+      (hconf : Seif01.hasMeatDairyConflict sc.meat sc.dairy = true)
+      (hnsh : Seif02.hasSharedConsumable sc.shared = false)
+      (hrole : sc.role = .eatingTable)
+      (hd : sc.diners = .singleDiner)
+      (hsingle : singleRule.hekerHelps = true)
+      (hh : sc.heker = .separateTablecloths ∨ sc.heker = .dedicatedUnusedBread ∨ sc.heker = .objectNotNormallyThere) :
+      Siman88Deriv sc (.notApplicable .basarBeChalav Seif02.anchorSingleDinerHekerChochmasAdam.toCitation)
+  | single_diner_heker_chochmas_adam_vessel_rema
+      (hconf : Seif01.hasMeatDairyConflict sc.meat sc.dairy = true)
+      (hnsh : Seif02.hasSharedConsumable sc.shared = false)
+      (hrole : sc.role = .eatingTable)
+      (hd : sc.diners = .singleDiner)
+      (hsingle : singleRule.hekerHelps = true)
+      (hh : sc.heker = .unusualDrinkingVesselUsed)
+      (hv : vessRule.isValid = true) :
+      Siman88Deriv sc (.notApplicable .basarBeChalav Seif02.anchorSingleDinerHekerChochmasAdam.toCitation)
+  | single_diner_heker_chochmas_adam_vessel_bach
+      (hconf : Seif01.hasMeatDairyConflict sc.meat sc.dairy = true)
+      (hnsh : Seif02.hasSharedConsumable sc.shared = false)
+      (hrole : sc.role = .eatingTable)
+      (hd : sc.diners = .singleDiner)
+      (hsingle : singleRule.hekerHelps = true)
+      (hh : sc.heker = .unusualDrinkingVesselUsed)
+      (hv : vessRule.isValid = false) :
+      Siman88Deriv sc (.applies .basarBeChalav .derabanan Seif02.anchorDrinkingVesselNotHeker.toCitation)
   | strangers_permitted
       (hconf : Seif01.hasMeatDairyConflict sc.meat sc.dairy = true)
       (hnsh : Seif02.hasSharedConsumable sc.shared = false)
@@ -168,24 +214,30 @@ inductive Siman88Deriv
       Siman88Deriv sc (.applies .basarBeChalav .derabanan Seif02.anchorStrictNonSiblingsSA.toCitation)
 
 def Siman88Deriv.findings
+    [SingleDinerHekerHelpsRule]
     [StrictNonSiblingsRequireHekerRule] [UnusualDrinkingVesselValidHekerRule]
     {sc : TableScenario} {v : ScopedVerdict} :
     Siman88Deriv sc v → List IssurFinding
-  | .no_conflict _                                       => []
-  | .shared_consumable_forbidden _ _                     => [⟨.basarBeChalav, .derabanan, Seif02.anchorSharedConsumable⟩]
-  | .prep_table_permitted _ _ _                          => []
-  | .single_diner_forbidden _ _ _ _                      => [⟨.basarBeChalav, .derabanan, Seif01.anchorSingleDiner⟩]
-  | .strangers_permitted _ _ _ _                         => []
-  | .strict_non_siblings_maharshal_permitted _ _ _ _ _   => []
-  | .heker_valid_standard _ _ _ _ _                      => []
-  | .heker_valid_drinking_vessel_rema _ _ _ _ _ _        => []
-  | .heker_invalid_drinking_vessel_bach _ _ _ _ _ _      => [⟨.basarBeChalav, .derabanan, Seif02.anchorDrinkingVesselNotHeker⟩]
-  | .heker_invalid_bread_eaten _ _ _ _ _                 => [⟨.basarBeChalav, .derabanan, Seif02.anchorBreadEatenNotHeker⟩]
-  | .heker_invalid_usual_object _ _ _ _ _                => [⟨.basarBeChalav, .derabanan, Seif02.anchorUsualObjectNotHeker⟩]
-  | .heker_missing_acquainted _ _ _ _ _                  => [⟨.basarBeChalav, .derabanan, Seif02.anchorNoHeker⟩]
-  | .heker_missing_strict_non_siblings_sa _ _ _ _ _ _    => [⟨.basarBeChalav, .derabanan, Seif02.anchorStrictNonSiblingsSA⟩]
+  | .no_conflict _                                          => []
+  | .shared_consumable_forbidden _ _                        => [⟨.basarBeChalav, .derabanan, Seif02.anchorSharedConsumable⟩]
+  | .prep_table_permitted _ _ _                             => []
+  | .single_diner_no_valid_heker _ _ _ _ _                  => [⟨.basarBeChalav, .derabanan, Seif01.anchorSingleDiner⟩]
+  | .single_diner_heker_strict_forbidden _ _ _ _ _ _        => [⟨.basarBeChalav, .derabanan, Seif02.anchorSingleDinerHekerStrict⟩]
+  | .single_diner_heker_chochmas_adam_standard _ _ _ _ _ _  => []
+  | .single_diner_heker_chochmas_adam_vessel_rema _ _ _ _ _ _ _ => []
+  | .single_diner_heker_chochmas_adam_vessel_bach _ _ _ _ _ _ _ => [⟨.basarBeChalav, .derabanan, Seif02.anchorDrinkingVesselNotHeker⟩]
+  | .strangers_permitted _ _ _ _                            => []
+  | .strict_non_siblings_maharshal_permitted _ _ _ _ _      => []
+  | .heker_valid_standard _ _ _ _ _                         => []
+  | .heker_valid_drinking_vessel_rema _ _ _ _ _ _           => []
+  | .heker_invalid_drinking_vessel_bach _ _ _ _ _ _         => [⟨.basarBeChalav, .derabanan, Seif02.anchorDrinkingVesselNotHeker⟩]
+  | .heker_invalid_bread_eaten _ _ _ _ _                    => [⟨.basarBeChalav, .derabanan, Seif02.anchorBreadEatenNotHeker⟩]
+  | .heker_invalid_usual_object _ _ _ _ _                   => [⟨.basarBeChalav, .derabanan, Seif02.anchorUsualObjectNotHeker⟩]
+  | .heker_missing_acquainted _ _ _ _ _                     => [⟨.basarBeChalav, .derabanan, Seif02.anchorNoHeker⟩]
+  | .heker_missing_strict_non_siblings_sa _ _ _ _ _ _       => [⟨.basarBeChalav, .derabanan, Seif02.anchorStrictNonSiblingsSA⟩]
 
 def Siman88Deriv.toDerivationNode
+    [SingleDinerHekerHelpsRule]
     [StrictNonSiblingsRequireHekerRule] [UnusualDrinkingVesselValidHekerRule]
     {sc : TableScenario} {v : ScopedVerdict} :
     Siman88Deriv sc v → DerivationNode
@@ -201,10 +253,30 @@ def Siman88Deriv.toDerivationNode
     .node "YD88.1.prep_table_permitted"
       "SA YD 88:1: Prep/staging table (shulchan she'soder alav ha'tavshil) permits meat and dairy side by side"
       Seif01.anchorPrepTable [("role", sc.role.pretty)] [] []
-  | .single_diner_forbidden _ _ _ _ =>
-    .node "YD88.1.single_diner_forbidden"
-      "SA YD 88:1 & Ba'er Heitev (s.k. 1): Single diner at an eating table -> ASSUR (D'Rabbanan) even with a Heker"
+  | .single_diner_no_valid_heker _ _ _ _ _ =>
+    .node "YD88.1.single_diner_no_valid_heker"
+      "SA YD 88:1, Ba'er Heitev (88:2 s.k. 1) & Chochmas Adam (40:11): Single diner without a valid Heker -> ASSUR (D'Rabbanan) L'Kuli Alma"
       Seif01.anchorSingleDiner [("diners", sc.diners.pretty), ("heker", sc.heker.pretty)] [] []
+  | .single_diner_heker_strict_forbidden _ _ _ _ _ _ =>
+    .node "YD88.1.single_diner_heker_strict"
+      "Ba'er Heitev (88:2 s.k. 1), Aruch HaShulchan (88:8), Hafla'ah, Sfas Emes, Darchei Teshuvah & Kaf HaChaim: Heker does NOT help a lone diner -> ASSUR (D'Rabbanan)"
+      Seif02.anchorSingleDinerHekerStrict [("diners", sc.diners.pretty), ("heker", sc.heker.pretty)]
+      [⟨disputeSingleDinerHeker, false⟩] []
+  | .single_diner_heker_chochmas_adam_standard _ _ _ _ _ _ =>
+    .node "YD88.1.single_diner_heker_chochmas_adam"
+      "Chochmas Adam (Klal 40:11): Valid Table Heker permits even a single diner eating alone"
+      Seif02.anchorSingleDinerHekerChochmasAdam [("diners", sc.diners.pretty), ("heker", sc.heker.pretty)]
+      [⟨disputeSingleDinerHeker, true⟩] []
+  | .single_diner_heker_chochmas_adam_vessel_rema _ _ _ _ _ _ _ =>
+    .node "YD88.1.single_diner_heker_chochmas_adam_vessel"
+      "Chochmas Adam (Klal 40:11) + Rema/Shach (YD 88:2 s.k. 6): Unusual drinking vessel is a valid Heker permitting a single diner"
+      Seif02.anchorSingleDinerHekerChochmasAdam [("diners", sc.diners.pretty), ("heker", sc.heker.pretty)]
+      [⟨disputeSingleDinerHeker, true⟩, ⟨disputeUnusualDrinkingVesselHeker, true⟩] []
+  | .single_diner_heker_chochmas_adam_vessel_bach _ _ _ _ _ _ _ =>
+    .node "YD88.1.single_diner_heker_vessel_bach"
+      "Chochmas Adam (40:11) allows Heker for a lone diner, but Bach (YD 88:2 s.k. 6) invalidates a used drinking vessel -> ASSUR (D'Rabbanan)"
+      Seif02.anchorDrinkingVesselNotHeker [("diners", sc.diners.pretty), ("heker", sc.heker.pretty)]
+      [⟨disputeSingleDinerHeker, true⟩, ⟨disputeUnusualDrinkingVesselHeker, false⟩] []
   | .strangers_permitted _ _ _ _ =>
     .node "YD88.2.strangers_permitted"
       "SA YD 88:2: Two strangers (achsanai'im) without shared consumables may eat at the same table without a Heker"
@@ -252,6 +324,7 @@ def Siman88Deriv.toDerivationNode
 /-- Helper deriving the *Heker* evaluation once `HekerRequirementDeriv sc.diners` is established
 (Rule A exhaustive over `TableHeker`, zero wildcards). -/
 private def deriveHekerCheck
+    [SingleDinerHekerHelpsRule]
     [strictRule : StrictNonSiblingsRequireHekerRule]
     [vessRule : UnusualDrinkingVesselValidHekerRule]
     (sc : TableScenario)
@@ -278,6 +351,7 @@ private def deriveHekerCheck
 
 /-- Exhaustive constructive deriver for SA & Rema YD 88:1–2 (Rule A exhaustive, zero wildcards). -/
 def deriveSiman88
+    [singleRule : SingleDinerHekerHelpsRule]
     [strictRule : StrictNonSiblingsRequireHekerRule]
     [vessRule : UnusualDrinkingVesselValidHekerRule]
     (sc : TableScenario) : Σ v : ScopedVerdict, Siman88Deriv sc v :=
@@ -291,7 +365,27 @@ def deriveSiman88
       | .prepOrStagingTable => ⟨_, .prep_table_permitted hconf hsh hrole⟩
       | .eatingTable =>
         match hd : sc.diners with
-        | .singleDiner  => ⟨_, .single_diner_forbidden hconf hsh hrole hd⟩
+        | .singleDiner =>
+          match hcand : Seif02.hasCandidateHeker sc.heker with
+          | false => ⟨_, .single_diner_no_valid_heker hconf hsh hrole hd hcand⟩
+          | true =>
+            match hsingle : singleRule.hekerHelps with
+            | false => ⟨_, .single_diner_heker_strict_forbidden hconf hsh hrole hd hcand hsingle⟩
+            | true =>
+              match hh : sc.heker with
+              | .separateTablecloths =>
+                ⟨_, .single_diner_heker_chochmas_adam_standard hconf hsh hrole hd hsingle (Or.inl hh)⟩
+              | .dedicatedUnusedBread =>
+                ⟨_, .single_diner_heker_chochmas_adam_standard hconf hsh hrole hd hsingle (Or.inr (Or.inl hh))⟩
+              | .objectNotNormallyThere =>
+                ⟨_, .single_diner_heker_chochmas_adam_standard hconf hsh hrole hd hsingle (Or.inr (Or.inr hh))⟩
+              | .unusualDrinkingVesselUsed =>
+                match hv : vessRule.isValid with
+                | true  => ⟨_, .single_diner_heker_chochmas_adam_vessel_rema hconf hsh hrole hd hsingle hh hv⟩
+                | false => ⟨_, .single_diner_heker_chochmas_adam_vessel_bach hconf hsh hrole hd hsingle hh hv⟩
+              | .none => by simp [Seif02.hasCandidateHeker, hh] at hcand
+              | .breadBeingEaten => by simp [Seif02.hasCandidateHeker, hh] at hcand
+              | .objectNormallyThere => by simp [Seif02.hasCandidateHeker, hh] at hcand
         | .twoStrangers => ⟨_, .strangers_permitted hconf hsh hrole hd⟩
         | .twoAcquainted =>
           deriveHekerCheck sc hconf hsh hrole (.acquainted hd)
@@ -304,6 +398,7 @@ def deriveSiman88
 
 /-- Package a `Siman88Deriv` into a proof-carrying `CertifiedStep`. -/
 def mkSiman88CertifiedStep
+    [SingleDinerHekerHelpsRule]
     [StrictNonSiblingsRequireHekerRule] [UnusualDrinkingVesselValidHekerRule]
     {sc : TableScenario} {v : ScopedVerdict}
     (d : Siman88Deriv sc v) : CertifiedStep :=
@@ -311,26 +406,58 @@ def mkSiman88CertifiedStep
 
 /-- Trace-guided `DisputeTree CertifiedStep` for SA & Rema YD 88:1–2.
 Queries ONLY the dispute axes actually reached by control flow (0 branches on settled paths;
-Maharshal's lenient branch does not consult `disputeUnusualDrinkingVesselHeker`; *M'Mah Nafshach*
-paths like strict non-siblings with separate tablecloths collapse automatically in `simplifyCertified`). -/
+single diner without a candidate Heker never consults `disputeSingleDinerHeker`; strict poskim
+never consult Bach vs. Rema for a lone diner; Maharshal's lenient branch does not consult
+`disputeUnusualDrinkingVesselHeker`; *M'Mah Nafshach* paths collapse automatically in `simplifyCertified`). -/
 def deriveSiman88StepTree (sc : TableScenario) : DisputeTree CertifiedStep :=
   if !Seif01.hasMeatDairyConflict sc.meat sc.dairy then
+    letI : SingleDinerHekerHelpsRule := ⟨false⟩
     letI : StrictNonSiblingsRequireHekerRule := ⟨true⟩
     letI : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
     .leaf (mkSiman88CertifiedStep (deriveSiman88 sc).2)
   else if Seif02.hasSharedConsumable sc.shared then
+    letI : SingleDinerHekerHelpsRule := ⟨false⟩
     letI : StrictNonSiblingsRequireHekerRule := ⟨true⟩
     letI : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
     .leaf (mkSiman88CertifiedStep (deriveSiman88 sc).2)
   else
     match sc.role with
     | .prepOrStagingTable =>
+      letI : SingleDinerHekerHelpsRule := ⟨false⟩
       letI : StrictNonSiblingsRequireHekerRule := ⟨true⟩
       letI : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
       .leaf (mkSiman88CertifiedStep (deriveSiman88 sc).2)
     | .eatingTable =>
       match sc.diners with
-      | .singleDiner | .twoStrangers =>
+      | .singleDiner =>
+        if !Seif02.hasCandidateHeker sc.heker then
+          letI : SingleDinerHekerHelpsRule := ⟨false⟩
+          letI : StrictNonSiblingsRequireHekerRule := ⟨true⟩
+          letI : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
+          .leaf (mkSiman88CertifiedStep (deriveSiman88 sc).2)
+        else do
+          let singleOk ← DisputeTree.ask disputeSingleDinerHeker
+          if !singleOk then
+            letI : SingleDinerHekerHelpsRule := ⟨false⟩
+            letI : StrictNonSiblingsRequireHekerRule := ⟨true⟩
+            letI : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
+            pure (mkSiman88CertifiedStep (deriveSiman88 sc).2)
+          else
+            match sc.heker with
+            | .unusualDrinkingVesselUsed => do
+              let vessOk ← DisputeTree.ask disputeUnusualDrinkingVesselHeker
+              letI : SingleDinerHekerHelpsRule := ⟨true⟩
+              letI : StrictNonSiblingsRequireHekerRule := ⟨true⟩
+              letI : UnusualDrinkingVesselValidHekerRule := ⟨vessOk⟩
+              pure (mkSiman88CertifiedStep (deriveSiman88 sc).2)
+            | .none | .separateTablecloths | .dedicatedUnusedBread
+            | .breadBeingEaten | .objectNotNormallyThere | .objectNormallyThere =>
+              letI : SingleDinerHekerHelpsRule := ⟨true⟩
+              letI : StrictNonSiblingsRequireHekerRule := ⟨true⟩
+              letI : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
+              pure (mkSiman88CertifiedStep (deriveSiman88 sc).2)
+      | .twoStrangers =>
+        letI : SingleDinerHekerHelpsRule := ⟨false⟩
         letI : StrictNonSiblingsRequireHekerRule := ⟨true⟩
         letI : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
         .leaf (mkSiman88CertifiedStep (deriveSiman88 sc).2)
@@ -338,17 +465,20 @@ def deriveSiman88StepTree (sc : TableScenario) : DisputeTree CertifiedStep :=
         match sc.heker with
         | .unusualDrinkingVesselUsed => do
           let vessOk ← DisputeTree.ask disputeUnusualDrinkingVesselHeker
+          letI : SingleDinerHekerHelpsRule := ⟨false⟩
           letI : StrictNonSiblingsRequireHekerRule := ⟨true⟩
           letI : UnusualDrinkingVesselValidHekerRule := ⟨vessOk⟩
           pure (mkSiman88CertifiedStep (deriveSiman88 sc).2)
         | .none | .separateTablecloths | .dedicatedUnusedBread
         | .breadBeingEaten | .objectNotNormallyThere | .objectNormallyThere =>
+          letI : SingleDinerHekerHelpsRule := ⟨false⟩
           letI : StrictNonSiblingsRequireHekerRule := ⟨true⟩
           letI : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
           .leaf (mkSiman88CertifiedStep (deriveSiman88 sc).2)
       | .twoAcquaintedStrictNonSiblings => do
         let reqHeker ← DisputeTree.ask disputeStrictNonSiblingsRequireHeker
         if !reqHeker then
+          letI : SingleDinerHekerHelpsRule := ⟨false⟩
           letI : StrictNonSiblingsRequireHekerRule := ⟨false⟩
           letI : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
           pure (mkSiman88CertifiedStep (deriveSiman88 sc).2)
@@ -356,11 +486,13 @@ def deriveSiman88StepTree (sc : TableScenario) : DisputeTree CertifiedStep :=
           match sc.heker with
           | .unusualDrinkingVesselUsed => do
             let vessOk ← DisputeTree.ask disputeUnusualDrinkingVesselHeker
+            letI : SingleDinerHekerHelpsRule := ⟨false⟩
             letI : StrictNonSiblingsRequireHekerRule := ⟨true⟩
             letI : UnusualDrinkingVesselValidHekerRule := ⟨vessOk⟩
             pure (mkSiman88CertifiedStep (deriveSiman88 sc).2)
           | .none | .separateTablecloths | .dedicatedUnusedBread
           | .breadBeingEaten | .objectNotNormallyThere | .objectNormallyThere =>
+            letI : SingleDinerHekerHelpsRule := ⟨false⟩
             letI : StrictNonSiblingsRequireHekerRule := ⟨true⟩
             letI : UnusualDrinkingVesselValidHekerRule := ⟨true⟩
             pure (mkSiman88CertifiedStep (deriveSiman88 sc).2)
@@ -390,6 +522,7 @@ Sharing a drinking cup, bread loaf, or salt dish whenever meat and dairy are pre
 `ASSUR (D'Rabbanan)` across ALL `TableRole`, `DinerSetup`, `TableHeker`, and *shitos*—even on
 separate/prep tables and even for two strangers! -/
 theorem shared_consumable_always_assur_kuli_alma
+    [SingleDinerHekerHelpsRule]
     [StrictNonSiblingsRequireHekerRule]
     [UnusualDrinkingVesselValidHekerRule]
     (sc : TableScenario)
@@ -398,24 +531,45 @@ theorem shared_consumable_always_assur_kuli_alma
     (evalSiman88Verdict sc).floorRuling = .assur .derabanan := by
   simp [evalSiman88Verdict, evalTableOutcome, hconf, hsh, ScopedVerdict.floorRuling]
 
-/-- **Class 1 (Adversarial Safety Invariant — Single Diner, SA YD 88:1 & Ba'er Heitev s.k. 1):**
-A single diner with both meat and dairy on an eating table is ALWAYS `ASSUR (D'Rabbanan)` for
-EVERY `TableHeker` (even separate tablecloths or dedicated bread!) and EVERY *shita*. -/
-theorem single_diner_always_assur_even_with_heker
+/-- **Class 1 (Adversarial Safety Invariant — Single Diner Without Valid Heker, *L'Kuli Alma*):**
+A single diner with both meat and dairy on an eating table WITHOUT a valid candidate *Heker*
+(`.none`, `.breadBeingEaten`, `.objectNormallyThere`) is ALWAYS `ASSUR (D'Rabbanan)` across
+EVERY *shita* (including Chochmas Adam 40:11!). -/
+theorem single_diner_without_valid_heker_always_assur_kuli_alma
+    [SingleDinerHekerHelpsRule]
     [StrictNonSiblingsRequireHekerRule]
     [UnusualDrinkingVesselValidHekerRule]
+    (mp : TableMeatPresence) (dp : TableDairyPresence)
+    (heker : TableHeker) (shared : SharedConsumables)
+    (hconf : Seif01.hasMeatDairyConflict mp dp = true)
+    (hno : Seif02.hasCandidateHeker heker = false) :
+    (evalSiman88Verdict ⟨.eatingTable, mp, dp, .singleDiner, heker, shared⟩).floorRuling =
+      .assur .derabanan := by
+  cases hsh : Seif02.hasSharedConsumable shared <;>
+    simp [evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface,
+          hconf, hsh, hno, ScopedVerdict.floorRuling]
+
+/-- **Class 1 (Strict Poskim Invariant — Single Diner Even With Heker, Ba'er Heitev / Aruch HaShulchan):**
+Under the strict *shita* (`singleRule.hekerHelps = false`), a single diner with meat and dairy on
+an eating table is ALWAYS `ASSUR (D'Rabbanan)` for EVERY `TableHeker` (even separate tablecloths!). -/
+theorem single_diner_always_assur_even_with_heker_strict
+    [singleRule : SingleDinerHekerHelpsRule]
+    [StrictNonSiblingsRequireHekerRule]
+    [UnusualDrinkingVesselValidHekerRule]
+    (hstrict : singleRule.hekerHelps = false)
     (mp : TableMeatPresence) (dp : TableDairyPresence)
     (heker : TableHeker) (shared : SharedConsumables)
     (hconf : Seif01.hasMeatDairyConflict mp dp = true) :
     (evalSiman88Verdict ⟨.eatingTable, mp, dp, .singleDiner, heker, shared⟩).floorRuling =
       .assur .derabanan := by
-  cases hsh : Seif02.hasSharedConsumable shared <;>
+  cases hsh : Seif02.hasSharedConsumable shared <;> cases hcand : Seif02.hasCandidateHeker heker <;>
     simp [evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface,
-          hconf, hsh, ScopedVerdict.floorRuling]
+          hconf, hsh, hcand, hstrict, ScopedVerdict.floorRuling]
 
 /-- **Class 2 (Monotonicity / No-Downgrade Invariant — Adding Shared Consumables):**
 Adding a shared cup, bread, or salt dish can NEVER weaken `floorRuling.severity`. -/
 theorem shared_consumable_never_weakens_ruling
+    [SingleDinerHekerHelpsRule]
     [StrictNonSiblingsRequireHekerRule]
     [UnusualDrinkingVesselValidHekerRule]
     (role : TableRole) (mp : TableMeatPresence) (dp : TableDairyPresence)
@@ -440,33 +594,38 @@ theorem shared_consumable_never_weakens_ruling
 /-- **Class 2 (Monotonicity / No-Downgrade Invariant — Removing a *Heker*):**
 Removing any `TableHeker` (setting `heker := .none`) can NEVER weaken `floorRuling.severity`. -/
 theorem removing_heker_never_weakens_ruling
+    [singleRule : SingleDinerHekerHelpsRule]
     [strictRule : StrictNonSiblingsRequireHekerRule]
     [vessRule : UnusualDrinkingVesselValidHekerRule]
     (sc : TableScenario) :
     (evalSiman88Verdict sc).floorRuling.severity ≤
     (evalSiman88Verdict { sc with heker := .none }).floorRuling.severity := by
   rcases sc with ⟨role, mp, dp, diners, heker, shared⟩
+  rcases singleRule with ⟨sng⟩
   rcases strictRule with ⟨req⟩
   rcases vessRule with ⟨vok⟩
   cases hconf : Seif01.hasMeatDairyConflict mp dp
   · simp [evalSiman88Verdict, evalTableOutcome, hconf]
   · cases hsh : Seif02.hasSharedConsumable shared
-    · cases role <;> cases diners <;> cases heker <;> cases req <;> cases vok <;>
+    · cases role <;> cases diners <;> cases heker <;> cases sng <;> cases req <;> cases vok <;>
         simp [evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface,
-              Seif02.isValidHeker, hconf, hsh, ScopedVerdict.floorRuling, Ruling.severity]
+              Seif02.hasCandidateHeker, Seif02.isValidHeker, hconf, hsh,
+              ScopedVerdict.floorRuling, Ruling.severity]
     · simp [evalSiman88Verdict, evalTableOutcome, hconf, hsh]
 
 /-- **Class 3 (Tier-Ceiling Invariant — Purely *D'Rabbanan* Decree, Taz YD 88:1):**
 Table separation (`evalSiman88Verdict`) NEVER emits `.assur .doraisa` across ALL inputs and *shitos*! -/
 theorem siman88_never_doraisa
-    [strictRule : StrictNonSiblingsRequireHekerRule]
-    [vessRule : UnusualDrinkingVesselValidHekerRule]
+    [SingleDinerHekerHelpsRule]
+    [StrictNonSiblingsRequireHekerRule]
+    [UnusualDrinkingVesselValidHekerRule]
     (sc : TableScenario) :
     (evalSiman88Verdict sc).floorRuling ≠ .assur .doraisa := by
   unfold evalSiman88Verdict
   cases evalTableOutcome sc <;> simp [ScopedVerdict.floorRuling]
 
 private theorem deriveHekerCheck_fst
+    [SingleDinerHekerHelpsRule]
     [strictRule : StrictNonSiblingsRequireHekerRule]
     [vessRule : UnusualDrinkingVesselValidHekerRule]
     (sc : TableScenario)
@@ -502,6 +661,7 @@ private theorem deriveHekerCheck_fst
 `deriveSiman88 sc` produces the EXACT same `ScopedVerdict` (including exact `SourceAnchor` citation!)
 as `evalSiman88Verdict sc` universally across all scenarios and *shitos*. -/
 theorem deriveSiman88_verdict_eq_eval
+    [singleRule : SingleDinerHekerHelpsRule]
     [strictRule : StrictNonSiblingsRequireHekerRule]
     [vessRule : UnusualDrinkingVesselValidHekerRule]
     (sc : TableScenario) :
@@ -514,7 +674,26 @@ theorem deriveSiman88_verdict_eq_eval
     · split <;> rename_i hrole
       · simp [evalSiman88Verdict, evalTableOutcome, hconf, hsh, hrole]
       · split <;> rename_i hd
-        · simp [evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface, hconf, hsh, hrole, hd]
+        · split <;> rename_i hcand
+          · simp [evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface,
+                  hconf, hsh, hrole, hd, hcand]
+          · split <;> rename_i hsingle
+            · simp [evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface,
+                    hconf, hsh, hrole, hd, hcand, hsingle]
+            · split <;> rename_i hh
+              · simp [evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface,
+                      Seif02.hasCandidateHeker, Seif02.isValidHeker, hconf, hsh, hrole, hd, hsingle, hh]
+              · simp [evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface,
+                      Seif02.hasCandidateHeker, Seif02.isValidHeker, hconf, hsh, hrole, hd, hsingle, hh]
+              · simp [evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface,
+                      Seif02.hasCandidateHeker, Seif02.isValidHeker, hconf, hsh, hrole, hd, hsingle, hh]
+              · split <;> rename_i hv <;>
+                  simp [evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface,
+                        Seif02.hasCandidateHeker, Seif02.isValidHeker, anchorForInvalidHeker,
+                        hconf, hsh, hrole, hd, hsingle, hh, hv]
+              · simp [Seif02.hasCandidateHeker, hh] at hcand
+              · simp [Seif02.hasCandidateHeker, hh] at hcand
+              · simp [Seif02.hasCandidateHeker, hh] at hcand
         · simp [evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface, hconf, hsh, hrole, hd]
         · exact deriveHekerCheck_fst sc hconf hsh hrole (.acquainted hd)
         · split <;> rename_i hreq
@@ -525,6 +704,7 @@ theorem deriveSiman88_verdict_eq_eval
 /-- **Class 4 (Strong Soundness — `floorRuling` AND `isNeedsPosek88`):**
 `deriveSiman88` agrees with `evalSiman88Verdict` on BOTH `floorRuling` and `isNeedsPosek88`. -/
 theorem deriveSiman88_eq_eval
+    [SingleDinerHekerHelpsRule]
     [StrictNonSiblingsRequireHekerRule]
     [UnusualDrinkingVesselValidHekerRule]
     (sc : TableScenario) :
@@ -536,11 +716,12 @@ theorem deriveSiman88_eq_eval
 /-- **Class 4 (Exact Trace-Equivalence Theorem for `deriveSiman88StepTree`):**
 Evaluating `deriveSiman88StepTree sc` under ANY dispute valuation `v : String → Bool` yields
 the EXACT same `ScopedVerdict` (hence identical `floorRuling` AND `isNeedsPosek88`) as
-`evalSiman88Verdict sc` under those two rules! -/
+`evalSiman88Verdict sc` under those three rules! -/
 theorem deriveSiman88StepTree_eval_verdict
     (sc : TableScenario) (v : String → Bool) :
     ((deriveSiman88StepTree sc).eval v).verdict =
-      (letI : StrictNonSiblingsRequireHekerRule := ⟨v disputeStrictNonSiblingsRequireHeker.id⟩
+      (letI : SingleDinerHekerHelpsRule := ⟨v disputeSingleDinerHeker.id⟩
+       letI : StrictNonSiblingsRequireHekerRule := ⟨v disputeStrictNonSiblingsRequireHeker.id⟩
        letI : UnusualDrinkingVesselValidHekerRule := ⟨v disputeUnusualDrinkingVesselHeker.id⟩
        evalSiman88Verdict sc) := by
   rcases sc with ⟨role, mp, dp, diners, heker, shared⟩
@@ -550,8 +731,12 @@ theorem deriveSiman88StepTree_eval_verdict
   · cases hsh : Seif02.hasSharedConsumable shared
     · cases role
       · cases diners
-        · simp [deriveSiman88StepTree, mkSiman88CertifiedStep, deriveSiman88_verdict_eq_eval,
-                evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface, hconf, hsh]
+        · cases heker <;> cases hs : v disputeSingleDinerHeker.id <;>
+            cases hv : v disputeUnusualDrinkingVesselHeker.id <;>
+            simp [deriveSiman88StepTree, mkSiman88CertifiedStep, deriveSiman88_verdict_eq_eval,
+                  evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface,
+                  Seif02.hasCandidateHeker, Seif02.isValidHeker, anchorForInvalidHeker,
+                  Bind.bind, Pure.pure, hconf, hsh, hs, hv]
         · simp [deriveSiman88StepTree, mkSiman88CertifiedStep, deriveSiman88_verdict_eq_eval,
                 evalSiman88Verdict, evalTableOutcome, Seif02.evalTableOnEatingSurface, hconf, hsh]
         · cases heker <;> cases hv : v disputeUnusualDrinkingVesselHeker.id <;>
@@ -576,11 +761,13 @@ Evaluating `deriveSiman88StepTree sc` under ANY valuation `v` agrees identically
 theorem deriveSiman88StepTree_eval_floorRuling
     (sc : TableScenario) (v : String → Bool) :
     ((deriveSiman88StepTree sc).eval v).verdict.floorRuling =
-      (letI : StrictNonSiblingsRequireHekerRule := ⟨v disputeStrictNonSiblingsRequireHeker.id⟩
+      (letI : SingleDinerHekerHelpsRule := ⟨v disputeSingleDinerHeker.id⟩
+       letI : StrictNonSiblingsRequireHekerRule := ⟨v disputeStrictNonSiblingsRequireHeker.id⟩
        letI : UnusualDrinkingVesselValidHekerRule := ⟨v disputeUnusualDrinkingVesselHeker.id⟩
        (evalSiman88Verdict sc).floorRuling) ∧
     isNeedsPosek88 ((deriveSiman88StepTree sc).eval v).verdict =
-      (letI : StrictNonSiblingsRequireHekerRule := ⟨v disputeStrictNonSiblingsRequireHeker.id⟩
+      (letI : SingleDinerHekerHelpsRule := ⟨v disputeSingleDinerHeker.id⟩
+       letI : StrictNonSiblingsRequireHekerRule := ⟨v disputeStrictNonSiblingsRequireHeker.id⟩
        letI : UnusualDrinkingVesselValidHekerRule := ⟨v disputeUnusualDrinkingVesselHeker.id⟩
        isNeedsPosek88 (evalSiman88Verdict sc)) := by
   rw [deriveSiman88StepTree_eval_verdict sc v]
@@ -593,9 +780,9 @@ theorem evalSiman88Resolution_kuliAlma_universal_outcome
     (sc : TableScenario)
     (h_kuli : (evalSiman88Resolution sc).isKuliAlma = true)
     (s1 s2 : Shita88) :
-    (letI := s1.strictNonSiblings; letI := s1.unusualDrinkingVessel
+    (letI := s1.singleDinerHeker; letI := s1.strictNonSiblings; letI := s1.unusualDrinkingVessel
      combineVerdicts [evalSiman88Verdict sc]).outcomeKey =
-    (letI := s2.strictNonSiblings; letI := s2.unusualDrinkingVessel
+    (letI := s2.singleDinerHeker; letI := s2.strictNonSiblings; letI := s2.unusualDrinkingVessel
      combineVerdicts [evalSiman88Verdict sc]).outcomeKey := by
   have h1 := combineVerdictTrees_eval_outcomeKey s1.toValuation [evalSiman88VerdictTree sc]
   have h2 := combineVerdictTrees_eval_outcomeKey s2.toValuation [evalSiman88VerdictTree sc]
@@ -603,16 +790,20 @@ theorem evalSiman88Resolution_kuliAlma_universal_outcome
     (combineVerdictTrees [evalSiman88VerdictTree sc]) h_kuli s1.toValuation s2.toValuation
   simp only [List.map_cons, List.map_nil, evalSiman88VerdictTree, DisputeTree.eval_map,
              deriveSiman88StepTree_eval_verdict] at h1 h2
+  have hv1s : s1.toValuation disputeSingleDinerHeker.id = s1.singleDinerHeker.hekerHelps := by
+    simp [Shita88.toValuation]
   have hv1a : s1.toValuation disputeStrictNonSiblingsRequireHeker.id = s1.strictNonSiblings.requiresHeker := by
-    simp [Shita88.toValuation]
+    simp [Shita88.toValuation, disputeSingleDinerHeker, disputeStrictNonSiblingsRequireHeker]
   have hv1b : s1.toValuation disputeUnusualDrinkingVesselHeker.id = s1.unusualDrinkingVessel.isValid := by
-    simp [Shita88.toValuation, disputeStrictNonSiblingsRequireHeker, disputeUnusualDrinkingVesselHeker]
-  have hv2a : s2.toValuation disputeStrictNonSiblingsRequireHeker.id = s2.strictNonSiblings.requiresHeker := by
+    simp [Shita88.toValuation, disputeSingleDinerHeker, disputeStrictNonSiblingsRequireHeker, disputeUnusualDrinkingVesselHeker]
+  have hv2s : s2.toValuation disputeSingleDinerHeker.id = s2.singleDinerHeker.hekerHelps := by
     simp [Shita88.toValuation]
+  have hv2a : s2.toValuation disputeStrictNonSiblingsRequireHeker.id = s2.strictNonSiblings.requiresHeker := by
+    simp [Shita88.toValuation, disputeSingleDinerHeker, disputeStrictNonSiblingsRequireHeker]
   have hv2b : s2.toValuation disputeUnusualDrinkingVesselHeker.id = s2.unusualDrinkingVessel.isValid := by
-    simp [Shita88.toValuation, disputeStrictNonSiblingsRequireHeker, disputeUnusualDrinkingVesselHeker]
-  rw [hv1a, hv1b] at h1
-  rw [hv2a, hv2b] at h2
+    simp [Shita88.toValuation, disputeSingleDinerHeker, disputeStrictNonSiblingsRequireHeker, disputeUnusualDrinkingVesselHeker]
+  rw [hv1s, hv1a, hv1b] at h1
+  rw [hv2s, hv2a, hv2b] at h2
   rw [← h1, ← h2]
   exact hu
 
@@ -650,10 +841,12 @@ theorem seif_88_2_drinking_vessel_rema_vs_bach :
     let sc : TableScenario :=
       ⟨.eatingTable, .kosherLivestock, .dairy, .twoAcquainted, .unusualDrinkingVesselUsed, {}⟩
     let r := evalSiman88Receipt "YD 88:2 Unusual Drinking Vessel" sc
-    (letI := ShitaMechaberRemaShach.instStrictNonSiblings
+    (letI := ShitaMechaberRemaShach.instSingleDinerHeker
+     letI := ShitaMechaberRemaShach.instStrictNonSiblings
      letI := ShitaMechaberRemaShach.instUnusualVessel
      (evalSiman88Verdict sc).floorRuling = .mutar) ∧
-    (letI := ShitaBach.instStrictNonSiblings
+    (letI := ShitaBach.instSingleDinerHeker
+     letI := ShitaBach.instStrictNonSiblings
      letI := ShitaBach.instUnusualVessel
      (evalSiman88Verdict sc).floorRuling = .assur .derabanan) ∧
     r.isKuliAlma = false ∧
@@ -672,10 +865,12 @@ theorem seif_88_2_strict_non_siblings_sa_vs_maharshal :
     let sc : TableScenario :=
       ⟨.eatingTable, .chayahOrOf, .dairy, .twoAcquaintedStrictNonSiblings, .none, {}⟩
     let r := evalSiman88Receipt "YD 88:2 Strict Non-Siblings Without Heker" sc
-    (letI := ShitaMechaberRemaShach.instStrictNonSiblings
+    (letI := ShitaMechaberRemaShach.instSingleDinerHeker
+     letI := ShitaMechaberRemaShach.instStrictNonSiblings
      letI := ShitaMechaberRemaShach.instUnusualVessel
      (evalSiman88Verdict sc).floorRuling = .assur .derabanan) ∧
-    (letI := ShitaMaharshal.instStrictNonSiblings
+    (letI := ShitaMaharshal.instSingleDinerHeker
+     letI := ShitaMaharshal.instStrictNonSiblings
      letI := ShitaMaharshal.instUnusualVessel
      (evalSiman88Verdict sc).floorRuling = .mutar) ∧
     r.isKuliAlma = false ∧
@@ -683,7 +878,27 @@ theorem seif_88_2_strict_non_siblings_sa_vs_maharshal :
     (r.positions.map (·.status)) = [.assurFloor .derabanan, .mutarScoped] ∧
     (r.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
       ["SA.YD.88.2.strict_non_siblings_sa"] := by
-  decide
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- **Chochmas Adam (Klal 40:11) vs. Ba'er Heitev / Aruch HaShulchan *Machlokes* (Single Diner With Heker):**
+- Single diner WITHOUT a valid Heker (`none`) is *L'Kuli Alma* `ASSUR [FLOOR: D'Rabbanan]` (`SA.YD.88.1.single_diner`, 0 disputes).
+- Single diner WITH separate tablecloths (`separateTablecloths`) splits cleanly on `disputeSingleDinerHeker`:
+  Chochmas Adam (`true`) → `MUTAR [SCOPED]`; Ba'er Heitev / Aruch HaShulchan (`false`) → `ASSUR [FLOOR: D'Rabbanan]`. -/
+theorem seif_88_1_single_diner_heker_chochmas_adam_vs_strict :
+    let scNoHeker : TableScenario :=
+      ⟨.eatingTable, .kosherLivestock, .dairy, .singleDiner, .none, {}⟩
+    let scHeker : TableScenario :=
+      ⟨.eatingTable, .kosherLivestock, .dairy, .singleDiner, .separateTablecloths, {}⟩
+    let rNoHeker := evalSiman88Receipt "YD 88:1 Single Diner No Heker" scNoHeker
+    let rHeker   := evalSiman88Receipt "YD 88:1 Single Diner Separate Tablecloths" scHeker
+    rNoHeker.isKuliAlma = true ∧
+    (rNoHeker.positions.map (·.status)) = [.assurFloor .derabanan] ∧
+    rHeker.isKuliAlma = false ∧
+    rHeker.activeDisputes = [disputeSingleDinerHeker] ∧
+    (rHeker.positions.map (·.status)) = [.mutarScoped, .assurFloor .derabanan] ∧
+    (rHeker.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["BAER_HEITEV.YD.88.1.single_diner_heker_strict"] := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- ***M'Mah Nafshach* Convergence Regression (Strict Non-Siblings WITH Separate Tablecloths):**
 When two strict non-siblings ALSO use separate tablecloths, both SA/Shach (valid *Heker*) and

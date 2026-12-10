@@ -255,16 +255,20 @@ private structure Siman87Opts where
 
 private def parseMeatKind (val : String) : Except String AnimalKind :=
   match val with
-  | "cow"       => .ok (.behemahTehorah .shor)
-  | "sheep"     => .ok (.behemahTehorah .seh)
-  | "goat"      => .ok (.behemahTehorah .ez)
-  | "nonkosher" => .ok .behemahTemeah
-  | "chayah"    => .ok .chayahTehorah
-  | "poultry"   => .ok .ofTahor
-  | "fish"      => .ok .dagTahor
-  | "locust"    => .ok .chagavTahor
-  | "human"     => .ok .human
-  | other       => .error s!"Invalid --meat-kind '{other}' (expected: cow | sheep | goat | nonkosher | chayah | poultry | fish | locust | human)"
+  | "cow"                            => .ok (.behemahTehorah .shor)
+  | "sheep"                          => .ok (.behemahTehorah .seh)
+  | "goat"                           => .ok (.behemahTehorah .ez)
+  | "cow_neveilah" | "beef_neveilah" => .ok (.behemahTehorahNeveilah .shor)
+  | "sheep_neveilah"                 => .ok (.behemahTehorahNeveilah .seh)
+  | "goat_neveilah"                  => .ok (.behemahTehorahNeveilah .ez)
+  | "nonkosher"                      => .ok .behemahTemeah
+  | "chayah"                         => .ok .chayahTehorah
+  | "poultry"                        => .ok .ofTahor
+  | "fish"                           => .ok .dagTahor
+  | "locust"                         => .ok .chagavTahor
+  | "human"                          => .ok .human
+  | other =>
+    .error s!"Invalid --meat-kind '{other}' (expected: cow | sheep | goat | cow_neveilah | sheep_neveilah | goat_neveilah | nonkosher | chayah | poultry | fish | locust | human)"
 
 private def validateMeatPartTag (val : String) : Except String String :=
   match val with
@@ -367,7 +371,7 @@ private def runSiman87 (args : List String) : Except String String := do
   if opts.meatPartTag == "egg_unlaid" || opts.meatPartTag == "egg_yolk_only" then
     match opts.meatKind with
     | .ofTahor | .behemahTemeah => pure ()
-    | .behemahTehorah _ | .chayahTehorah | .human | .dagTahor | .chagavTahor =>
+    | .behemahTehorah _ | .behemahTehorahNeveilah _ | .chayahTehorah | .human | .dagTahor | .chagavTahor =>
       throw "Unlaid poultry egg (YD 87:5) is incompatible with non-poultry species; pass --meat-kind poultry (or nonkosher)"
   let mix : FoodMixture :=
     { meat := ⟨opts.meatKind, buildAnimalPart opts⟩
@@ -715,7 +719,7 @@ private def usageText : String :=
     , "STRUCTURED QUERY FLAGS:"
     , "  siman87 (Basar B'Chalav + YD 66/79/81):"
     , "    --title <str>"
-    , "    --meat-kind <cow|sheep|goat|nonkosher|chayah|poultry|fish|locust|human>"
+    , "    --meat-kind <cow|sheep|goat|cow_neveilah|sheep_neveilah|goat_neveilah|nonkosher|chayah|poultry|fish|locust|human>"
     , "    --meat-part <flesh|shalil|structural|blood|egg_finished|egg_yolk_only|egg_unlaid>"
     , "    --has-white <true|false>  --has-hard-shell <true|false>  --attached-to-gidin <true|false>"
     , "    --milk <cow|sheep|goat|chayah|nonkosher|human|dead_cow|male_cow|raw_whey|boiled_whey|stomach_tzalul|stomach_karush|pareve_sub>"

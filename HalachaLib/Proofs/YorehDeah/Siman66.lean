@@ -57,13 +57,14 @@ def BloodEatingDeriv.toDerivationNode {k : AnimalKind} {v : ScopedVerdict}
 /-- Exhaustive constructive deriver for SA YD 66 blood eating (Rule A exhaustive, zero wildcards). -/
 def deriveBloodEating (k : AnimalKind) : Σ v : ScopedVerdict, BloodEatingDeriv k v :=
   match k with
-  | .behemahTehorah _ => ⟨_, .torah_blood_kares rfl⟩
-  | .behemahTemeah    => ⟨_, .torah_blood_kares rfl⟩
-  | .chayahTehorah    => ⟨_, .torah_blood_kares rfl⟩
-  | .ofTahor          => ⟨_, .torah_blood_kares rfl⟩
-  | .human            => ⟨_, .human_blood_maris_ayin rfl⟩
-  | .dagTahor         => ⟨_, .fish_or_locust_blood_excluded (Or.inl rfl)⟩
-  | .chagavTahor      => ⟨_, .fish_or_locust_blood_excluded (Or.inr rfl)⟩
+  | .behemahTehorah _         => ⟨_, .torah_blood_kares rfl⟩
+  | .behemahTehorahNeveilah _ => ⟨_, .torah_blood_kares rfl⟩
+  | .behemahTemeah            => ⟨_, .torah_blood_kares rfl⟩
+  | .chayahTehorah            => ⟨_, .torah_blood_kares rfl⟩
+  | .ofTahor                  => ⟨_, .torah_blood_kares rfl⟩
+  | .human                    => ⟨_, .human_blood_maris_ayin rfl⟩
+  | .dagTahor                 => ⟨_, .fish_or_locust_blood_excluded (Or.inl rfl)⟩
+  | .chagavTahor              => ⟨_, .fish_or_locust_blood_excluded (Or.inr rfl)⟩
 
 /-! ## 2. Kernel-Checked Soundness, Severity & Safety Theorems -/
 

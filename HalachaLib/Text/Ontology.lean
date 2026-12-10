@@ -16,13 +16,14 @@ def KosherLivestock.pretty : KosherLivestock → String
   | .ez   => "goat (ez)"
 
 def AnimalKind.pretty : AnimalKind → String
-  | .behemahTehorah s => s!"kosher domesticated livestock — {s.pretty}"
-  | .behemahTemeah    => "non-kosher mammal (behemah temeah)"
-  | .chayahTehorah    => "kosher wild game (chayah tehorah)"
-  | .ofTahor          => "kosher poultry (of tahor)"
-  | .dagTahor         => "kosher fish (dag tahor)"
-  | .chagavTahor      => "kosher locust (chagav tahor)"
-  | .human            => "human"
+  | .behemahTehorah s         => s!"kosher domesticated livestock — {s.pretty}"
+  | .behemahTehorahNeveilah s => s!"non-kosher-slaughtered (neveilah/treifah) kosher livestock — {s.pretty}"
+  | .behemahTemeah            => "non-kosher mammal (behemah temeah)"
+  | .chayahTehorah            => "kosher wild game (chayah tehorah)"
+  | .ofTahor                  => "kosher poultry (of tahor)"
+  | .dagTahor                 => "kosher fish (dag tahor)"
+  | .chagavTahor              => "kosher locust (chagav tahor)"
+  | .human                    => "human"
 
 def UnlaidEggState.pretty (st : UnlaidEggState) : String :=
   let stage :=

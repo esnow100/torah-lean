@@ -20,13 +20,14 @@ inductive KosherLivestock where
 
 /-- Biological / halachic species category of an animal source. -/
 inductive AnimalKind where
-  | behemahTehorah (species : KosherLivestock) -- Kosher domesticated livestock
-  | behemahTemeah                              -- Non-kosher mammal (pig, camel, etc.)
-  | chayahTehorah                              -- Kosher wild game (deer, etc.)
-  | ofTahor                                    -- Kosher poultry (chicken, turkey, etc.)
-  | dagTahor                                   -- Kosher fish
-  | chagavTahor                                -- Kosher locusts
-  | human                                      -- Human (*chalav ishah*, YD 87:4)
+  | behemahTehorah (species : KosherLivestock)         -- Kosher-slaughtered domesticated livestock
+  | behemahTehorahNeveilah (species : KosherLivestock) -- Non-kosher-slaughtered (neveilah/treifah) kosher livestock
+  | behemahTemeah                                      -- Non-kosher mammal (pig, camel, etc.)
+  | chayahTehorah                                      -- Kosher wild game (deer, etc.)
+  | ofTahor                                            -- Kosher poultry (chicken, turkey, etc.)
+  | dagTahor                                           -- Kosher fish
+  | chagavTahor                                        -- Kosher locusts
+  | human                                              -- Human (*chalav ishah*, YD 87:4)
   deriving DecidableEq, Repr
 
 /-- SA & Rema YD 87:5 *gadarim* for an unlaid egg found inside a slaughtered hen:

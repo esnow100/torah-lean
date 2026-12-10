@@ -30,7 +30,7 @@ namespace Seif01
 
 /-- Does SA YD 81:1 non-kosher animal milk prohibition apply to this `AnimalKind`? -/
 def isNonKosherMilkSource : AnimalKind → Bool
-  | .behemahTemeah => true
+  | .behemahTemeah | .behemahTehorahNeveilah _ => true
   | .behemahTehorah _ | .chayahTehorah | .ofTahor
   | .dagTahor | .chagavTahor | .human => false
 
@@ -44,7 +44,7 @@ namespace Seif05
 def isKosherMilkSource : AnimalKind → Bool
   | .behemahTehorah _ | .chayahTehorah | .ofTahor
   | .dagTahor | .chagavTahor => true
-  | .behemahTemeah | .human => false
+  | .behemahTemeah | .behemahTehorahNeveilah _ | .human => false
 
 end Seif05
 
@@ -55,7 +55,7 @@ namespace Seif07
 /-- Does SA YD 81:7 expressed human milk rule apply to this `AnimalKind`? -/
 def isHumanMilkSource : AnimalKind → Bool
   | .human => true
-  | .behemahTehorah _ | .behemahTemeah | .chayahTehorah | .ofTahor
+  | .behemahTehorah _ | .behemahTehorahNeveilah _ | .behemahTemeah | .chayahTehorah | .ofTahor
   | .dagTahor | .chagavTahor => false
 
 end Seif07
@@ -66,7 +66,7 @@ end Seif07
 def evalMilkEating : MilkSubstance → MilkBasicOutcome
   | .liveAnimalMilk src _ | .deadAnimalMilk src | .maleAnimalMilk src =>
     match src with
-    | .behemahTemeah => .nonKosherMilk .doraisa
+    | .behemahTemeah | .behemahTehorahNeveilah _ => .nonKosherMilk .doraisa
     | .behemahTehorah _ | .chayahTehorah | .ofTahor | .dagTahor | .chagavTahor => .kosherMilkExcluded
     | .human => .humanMilkExcluded
   | .rawWheyNesiuvai | .boiledClearWheyWater | .stomachMilkTzalul

@@ -76,7 +76,7 @@ DOMAIN_CONSTRUCTORS: Set[str] = {
     # KosherLivestock
     "shor", "seh", "ez",
     # AnimalKind
-    "behemahTehorah", "behemahTemeah", "chayahTehorah", "ofTahor",
+    "behemahTehorah", "behemahTehorahNeveilah", "behemahTemeah", "chayahTehorah", "ofTahor",
     "dagTahor", "chagavTahor", "human",
     # AnimalPart
     "flesh", "shalilFetus", "nonFleshStructural", "blood",
