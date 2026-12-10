@@ -12,6 +12,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Run static audit & boundary guardrails (self-test + repo check)
+        run: |
+          chmod +x ./ci/audit_guards.sh
+          ./ci/audit_guards.sh --self-test
+          ./ci/audit_guards.sh
+
       - name: Install elan and pinned Lean 4 toolchain
         run: |
           curl -sSf https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
@@ -21,3 +27,13 @@ jobs:
         run: |
           lake build
           lake exe AxiomAndShitaAudit
+
+      - name: Run AskPsak CLI smoke check & Schema v1 JSON validation (if target exists)
+        run: |
+          if grep -q 'name = "AskPsak"' lakefile.toml; then
+            lake exe AskPsak --smoke
+            lake exe AskPsak --preset egg-meorah-bgidin --format json | jq -e '.schema_version == 1 and .is_kuli_alma == false and (.positions | length) == 2 and .positions[0].status == "assur_floor:derabanan" and .positions[1].status == "mutar_scoped"' > /dev/null
+            lake exe AskPsak --preset compound-kitchen --format json | jq -e '.schema_version == 1 and (.metzius_mappings | length) >= 1' > /dev/null
+          else
+            echo "AskPsak target not yet defined in lakefile.toml — skipping smoke check."
+          fi

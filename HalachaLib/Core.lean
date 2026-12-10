@@ -1806,21 +1806,215 @@ def DisputeTree.toCertifiedPositions (assumps : List DisputeSide) :
     onTrue.toCertifiedPositions (assumps ++ [⟨d, true⟩]) ++
     onFalse.toCertifiedPositions (assumps ++ [⟨d, false⟩])
 
+/-- Classification confidence of one *Metzius* → *Geder* intake mapping:
+- `exactGeder`: direct physical match to an explicit Shulchan Aruch *geder* (e.g., `מעורה בגידין`).
+- `justifiedAbstraction`: real-world modern *metzius* mapped to a finite SA *geder* with explicit rationale
+  (e.g., `"oat milk" ↦ pareveSubstitute` under Rema YD 87:3).
+- `contestedSafek`: mapping is disputed among contemporary *poskim* and must surface a `PosekBoundary`
+  or `Safek` flag rather than silent assumption. -/
+inductive MetziusMappingStatus where
+  | exactGeder
+  | justifiedAbstraction
+  | contestedSafek
+  deriving DecidableEq, Repr
+
+def MetziusMappingStatus.pretty : MetziusMappingStatus → String
+  | .exactGeder           => "Exact SA Geder"
+  | .justifiedAbstraction => "Justified Metzius→Geder Abstraction"
+  | .contestedSafek       => "Contested / Safek Mapping (Requires Posek Review)"
+
+def MetziusMappingStatus.jsonTag : MetziusMappingStatus → String
+  | .exactGeder           => "exact_geder"
+  | .justifiedAbstraction => "justified_abstraction"
+  | .contestedSafek       => "contested_safek"
+
+/-- One auditable entry in the *Metzius* → *Geder* intake bridge explaining how a concrete
+user detail was mapped into a finite formal Se'if input predicate. -/
+structure MetziusMapping where
+  userDetail : String
+  mappedGeder : String
+  status : MetziusMappingStatus
+  justification : String
+  deriving DecidableEq, Repr
+
 /-- 4-Part Anneal-style Human-Readable & Machine-Checkable *Psak* Receipt:
 1. Proven Ruling, Active *Shemos Issur* & Constructive Derivations (`positions`)
-2. Scenario Facts (`scenarioFacts`)
+2. Scenario Facts (`scenarioFacts`) & *Metzius* → *Geder* Bridge (`metziusMappings`)
 3. Explicit Scope Boundary (`checkedDomains` vs. `uncheckedDomains`)
 4. TCB Assumptions & Taint (`assumedMetzius`, `taintReasons`) -/
 structure PsakReceipt where
   schemaVersion : Nat := 1
   title : String
   scenarioFacts : List (String × String)
+  metziusMappings : List MetziusMapping := []
   checkedDomains : List String
   uncheckedDomains : List String
   assumedMetzius : List String
   taintReasons : List String := []
   positions : List CertifiedPosition
   deriving Repr
+
+/-- Attach explicit *Metzius* → *Geder* intake mappings to a `PsakReceipt`.
+Any `.contestedSafek` mapping automatically:
+1. Records a visible receipt-level taint flag in `taintReasons`, AND
+2. Appends an explicit `PosekBoundary` to every position and recomputes `status` via
+   `deriveStatusTier` so a contested mapping NEVER silently emits `.mutarScoped`! -/
+def PsakReceipt.withMetziusMappings (r : PsakReceipt) (ms : List MetziusMapping) : PsakReceipt :=
+  let contestedFlags :=
+    ms.filterMap fun m =>
+      match m.status with
+      | .contestedSafek =>
+        some s!"Contested Metzius→Geder mapping '{m.userDetail}' -> '{m.mappedGeder}' ({m.justification})"
+      | .exactGeder | .justifiedAbstraction => none
+  let contestedBoundaries : List PosekBoundary :=
+    ms.filterMap fun m =>
+      match m.status with
+      | .contestedSafek =>
+        some
+          { issur := .custom "Metzius→Geder Intake Bridge"
+            question := s!"Contested Metzius→Geder mapping '{m.userDetail}' -> '{m.mappedGeder}': {m.justification}"
+            citation := ⟨"Metzius→Geder Intake Bridge", s!"Poskim / human Posek must validate mapping '{m.userDetail}' -> '{m.mappedGeder}'"⟩ }
+      | .exactGeder | .justifiedAbstraction => none
+  let updatedPositions :=
+    if contestedBoundaries.isEmpty then r.positions
+    else
+      r.positions.map fun pos =>
+        let nextRes := { pos.result with posekBoundaries := pos.result.posekBoundaries ++ contestedBoundaries }
+        { pos with
+            result := nextRes
+            status := deriveStatusTier nextRes pos.activeFindings }
+  { r with
+      metziusMappings := r.metziusMappings ++ ms
+      taintReasons := (r.taintReasons ++ contestedFlags).eraseDups
+      positions := updatedPositions }
+
+private theorem filterMap_contested_nonempty
+    (ms : List MetziusMapping) (m : MetziusMapping)
+    (hm : m ∈ ms) (hstat : m.status = .contestedSafek)
+    (f : MetziusMapping → Option α)
+    (hf : ∀ x, x.status = .contestedSafek → (f x).isSome = true) :
+    (ms.filterMap f).isEmpty = false := by
+  induction ms with
+  | nil => cases hm
+  | cons hd tl ih =>
+    simp only [List.filterMap_cons]
+    cases List.mem_cons.mp hm with
+    | inl heq =>
+      subst heq
+      have hs := hf m hstat
+      cases hfx : f m with
+      | none => simp [hfx] at hs
+      | some _ => rfl
+    | inr htl =>
+      have hne := ih htl
+      cases f hd with
+      | none => exact hne
+      | some _ => rfl
+
+/-- **H3 Anti-Overclaiming Theorem:** Whenever ANY `.contestedSafek` mapping is attached via
+`withMetziusMappings`, NO position in the resulting receipt can have `status = .mutarScoped` —
+every position is guaranteed to surface `.needsPosek`! -/
+theorem withMetziusMappings_contested_never_mutarScoped
+    (r : PsakReceipt) (ms : List MetziusMapping) (m : MetziusMapping)
+    (hm : m ∈ ms) (hstat : m.status = .contestedSafek) :
+    ∀ pos, pos ∈ (r.withMetziusMappings ms).positions → pos.status ≠ .mutarScoped := by
+  intro pos hpos
+  unfold PsakReceipt.withMetziusMappings at hpos
+  dsimp only at hpos
+  have hcb_ne :
+      (ms.filterMap (fun m =>
+        match m.status with
+        | .contestedSafek =>
+          some ({ issur := .custom "Metzius→Geder Intake Bridge"
+                  question := s!"Contested Metzius→Geder mapping '{m.userDetail}' -> '{m.mappedGeder}': {m.justification}"
+                  citation := ⟨"Metzius→Geder Intake Bridge", s!"Poskim / human Posek must validate mapping '{m.userDetail}' -> '{m.mappedGeder}'"⟩ } : PosekBoundary)
+        | .exactGeder | .justifiedAbstraction => none)).isEmpty = false :=
+    filterMap_contested_nonempty ms m hm hstat _ (fun x hx => by simp [hx])
+  rw [hcb_ne] at hpos
+  simp only [Bool.false_eq_true, ↓reduceIte, List.mem_map] at hpos
+  rcases hpos with ⟨p0, _, rfl⟩
+  dsimp only
+  have hne : p0.result.posekBoundaries ++
+      ms.filterMap (fun m =>
+        match m.status with
+        | .contestedSafek =>
+          some ({ issur := .custom "Metzius→Geder Intake Bridge"
+                  question := s!"Contested Metzius→Geder mapping '{m.userDetail}' -> '{m.mappedGeder}': {m.justification}"
+                  citation := ⟨"Metzius→Geder Intake Bridge", s!"Poskim / human Posek must validate mapping '{m.userDetail}' -> '{m.mappedGeder}'"⟩ } : PosekBoundary)
+        | .exactGeder | .justifiedAbstraction => none) ≠ [] := by
+    intro heq
+    have h2 : (ms.filterMap (fun m =>
+        match m.status with
+        | .contestedSafek =>
+          some ({ issur := .custom "Metzius→Geder Intake Bridge"
+                  question := s!"Contested Metzius→Geder mapping '{m.userDetail}' -> '{m.mappedGeder}': {m.justification}"
+                  citation := ⟨"Metzius→Geder Intake Bridge", s!"Poskim / human Posek must validate mapping '{m.userDetail}' -> '{m.mappedGeder}'"⟩ } : PosekBoundary)
+        | .exactGeder | .justifiedAbstraction => none)) = [] := (List.append_eq_nil_iff.mp heq).2
+    rw [h2] at hcb_ne
+    cases hcb_ne
+  rw [deriveStatusTier_never_mutar_when_posek_open _ _ hne]
+  intro hc; cases hc
+
+/-- Compose multiple module `DisputeTree CertifiedStep`s into a unified multi-Siman
+`PsakReceipt`, preserving all active *shemos issur*, fine-grained `DoraisaRung`s,
+*machlokos*, *M'Mah Nafshach* collapses, and explicit TCB/scope boundaries.
+Never emits `.mutarScoped` when `moduleTrees` or `checkedDomains` is empty (H4 guard). -/
+def composeCompoundReceipt
+    (title : String)
+    (scenarioFacts : List (String × String))
+    (moduleTrees : List (DisputeTree CertifiedStep))
+    (checkedDomains : List String)
+    (uncheckedDomains : List String)
+    (assumedMetzius : List String)
+    (metziusMappings : List MetziusMapping := [])
+    (taintReasons : List String := []) : PsakReceipt :=
+  let checkedClean := checkedDomains.eraseDups
+  let uncheckedClean := (uncheckedDomains.eraseDups).filter (fun u => !checkedClean.contains u)
+  let tree := (combineCertifiedTrees moduleTrees).simplifyCertified
+  let rawPositions := tree.toCertifiedPositions []
+  let emptyScope := moduleTrees.isEmpty || checkedClean.isEmpty
+  let emptyBoundary : PosekBoundary :=
+    { issur := .custom "Audit Scope"
+      question := "No halachic modules or checked domains were evaluated — cannot certify MUTAR [SCOPED]."
+      citation := ⟨"Audit Scope Boundary", "Empty evaluation scope requires domain selection or Posek review"⟩ }
+  let positions :=
+    if emptyScope then
+      rawPositions.map fun pos =>
+        let nextRes := { pos.result with posekBoundaries := pos.result.posekBoundaries ++ [emptyBoundary] }
+        { pos with
+            result := nextRes
+            status := deriveStatusTier nextRes pos.activeFindings }
+    else rawPositions
+  let extraTaint :=
+    if emptyScope then ["No halachic modules/domains were evaluated"] else []
+  let base : PsakReceipt :=
+    { schemaVersion := 1
+      title := title
+      scenarioFacts := scenarioFacts
+      checkedDomains := checkedClean
+      uncheckedDomains := uncheckedClean
+      assumedMetzius := assumedMetzius.eraseDups
+      taintReasons := (taintReasons ++ extraTaint).eraseDups
+      positions := positions }
+  base.withMetziusMappings metziusMappings
+
+/-- **H4 Anti-Overclaiming Theorem:** Composing an empty `moduleTrees` (or empty `checkedDomains`)
+NEVER emits `.mutarScoped` — every position surfaces `.needsPosek` and `taintReasons ≠ []`! -/
+theorem composeCompoundReceipt_empty_never_mutarScoped
+    (title : String) (unchecked assumed : List String) (sf : List (String × String)) :
+    let r := composeCompoundReceipt title sf [] [] unchecked assumed
+    (∀ pos, pos ∈ r.positions → pos.status ≠ .mutarScoped) ∧ r.taintReasons ≠ [] := by
+  unfold composeCompoundReceipt PsakReceipt.withMetziusMappings
+  simp only [List.eraseDups_nil, List.isEmpty_nil, Bool.or_self, ↓reduceIte,
+             combineCertifiedTrees, List.foldl_nil, DisputeTree.simplifyCertified,
+             DisputeTree.pruneWith, DisputeTree.reduceCertified,
+             DisputeTree.toCertifiedPositions, List.map_cons, List.map_nil,
+             List.filterMap_nil, List.append_nil, List.nil_append, List.mem_singleton]
+  refine ⟨?_, ?_⟩
+  · intro pos hpos
+    subst hpos
+    decide
+  · decide
 
 def PsakReceipt.activeDisputes (r : PsakReceipt) : List DisputeMeta :=
   (r.positions.flatMap (fun p => p.assumptions.map (fun s => s.dispute))).eraseDups
@@ -1859,12 +2053,18 @@ where
     | x :: xs => renderDerivationNodeMd depth x ++ "\n" ++ renderDerivationNodeListMd depth xs
 
 /-- Render a `PsakReceipt` as a deterministic, human-readable Markdown *Teshuvah*
-containing Scenario Facts, Ruling/Active *Shemos Issur*, Step-by-Step Proof Tree,
-and Audit Boundary (TCB). -/
+containing Scenario Facts, *Metzius* → *Geder* Bridge, Ruling/Active *Shemos Issur*,
+Step-by-Step Proof Tree, and Audit Boundary (TCB). -/
 def PsakReceipt.renderMarkdown (r : PsakReceipt) : String :=
   let factsBlock :=
     if r.scenarioFacts.isEmpty then "- _(none)_"
     else String.intercalate "\n" (r.scenarioFacts.map (fun kv => s!"- **{kv.1}:** {kv.2}"))
+  let mappingsSection : List String :=
+    if r.metziusMappings.isEmpty then []
+    else
+      let rows := r.metziusMappings.map fun m =>
+        s!"- `{m.userDetail}` → `{m.mappedGeder}` **[{m.status.pretty}]** — {m.justification}"
+      [ "", "#### *Metzius* → *Geder* Intake Bridge" ] ++ rows
   let disputes := r.activeDisputes
   let disputeLine :=
     if disputes.isEmpty then "None (*L'Kuli Alma* across all modeled *shitos*)"
@@ -1911,23 +2111,24 @@ def PsakReceipt.renderMarkdown (r : PsakReceipt) : String :=
       "No receipt-level taint flags (run `lake exe AxiomAndShitaAudit` / CI for full-environment 0-`sorry` / 0-custom-axiom check)"
     else "TAINTED: " ++ String.intercalate "; " r.taintReasons
   String.intercalate "\n"
-    [ s!"## Teshuvah Receipt: {r.title}"
-    , s!"_Schema v{r.schemaVersion} | Active Machlokos: {disputeLine}_"
-    , ""
-    , "### 1. Scenario (*Metzius*)"
-    , factsBlock
-    , ""
-    , "### 2. Verified Ruling & Proof Tree"
-    , String.intercalate "\n\n" posBlocks
-    , ""
-    , "### 3. Audit Boundary (TCB & Scope)"
-    , s!"- **Checked Domains:** {checkedLine}"
-    , "- **Unchecked Domains** _(cannot weaken an `ASSUR`, but may add stricter D'Oraisa rungs or additional shemos issur with practical nafkah minahs; a `MUTAR [SCOPED]` holds ONLY within checked domains)_:"
-    , uncheckedBlock
-    , "- **Assumed *Metzius* & Model TCB:**"
-    , metziusBlock
-    , s!"- **Receipt Taint Status:** {taintLine}"
-    ]
+    ([ s!"## Teshuvah Receipt: {r.title}"
+     , s!"_Schema v{r.schemaVersion} | Active Machlokos: {disputeLine}_"
+     , ""
+     , "### 1. Scenario (*Metzius*)"
+     , factsBlock ] ++
+     mappingsSection ++
+     [ ""
+     , "### 2. Verified Ruling & Proof Tree"
+     , String.intercalate "\n\n" posBlocks
+     , ""
+     , "### 3. Audit Boundary (TCB & Scope)"
+     , s!"- **Checked Domains:** {checkedLine}"
+     , "- **Unchecked Domains** _(cannot weaken an `ASSUR`, but may add stricter D'Oraisa rungs or additional shemos issur with practical nafkah minahs; a `MUTAR [SCOPED]` holds ONLY within checked domains)_:"
+     , uncheckedBlock
+     , "- **Assumed *Metzius* & Model TCB:**"
+     , metziusBlock
+     , s!"- **Receipt Taint Status:** {taintLine}"
+     ])
 
 /-! ### Canonical Zero-Dependency RFC 8259 JSON Renderer -/
 
@@ -1965,6 +2166,14 @@ private def jsonObj (fields : List (String × String)) : String :=
 
 private def jsonKvList (kvs : List (String × String)) : String :=
   jsonArr (kvs.map (fun kv => jsonObj [("key", jsonStr kv.1), ("value", jsonStr kv.2)]))
+
+private def MetziusMapping.renderJson (m : MetziusMapping) : String :=
+  jsonObj
+    [ ("user_detail", jsonStr m.userDetail)
+    , ("mapped_geder", jsonStr m.mappedGeder)
+    , ("status", jsonStr m.status.jsonTag)
+    , ("status_label", jsonStr m.status.pretty)
+    , ("justification", jsonStr m.justification) ]
 
 private def SourceAnchor.renderJson (a : SourceAnchor) : String :=
   jsonObj
@@ -2029,6 +2238,7 @@ def PsakReceipt.renderJson (r : PsakReceipt) : String :=
     , ("title", jsonStr r.title)
     , ("is_kuli_alma", if r.isKuliAlma then "true" else "false")
     , ("scenario_facts", jsonKvList r.scenarioFacts)
+    , ("metzius_mappings", jsonArr (r.metziusMappings.map MetziusMapping.renderJson))
     , ("checked_domains", jsonArr (r.checkedDomains.map jsonStr))
     , ("unchecked_domains", jsonArr (r.uncheckedDomains.map jsonStr))
     , ("assumed_metzius", jsonArr (r.assumedMetzius.map jsonStr))
@@ -2040,7 +2250,7 @@ def PsakReceipt.renderJson (r : PsakReceipt) : String :=
 
 /-- Structural diff between two `PsakReceipt`s (`base` vs. `head`), covering
 per-position status/finding swaps, disputes, full `PosekBoundary` metadata,
-TCB/scope changes, taint changes, and derivation divergences. -/
+TCB/scope changes, *Metzius*→*Geder* mapping changes, taint changes, and derivation divergences. -/
 structure ReceiptDiff where
   baseTitle : String
   headTitle : String
@@ -2083,7 +2293,7 @@ private def formatBoundarySummary (posKey : String) (b : PosekBoundary) : String
 
 /-- Compare two `PsakReceipt`s structurally across per-position status tiers,
 per-position active *shemos issur*, active *machlokos*, full `PosekBoundary`s,
-TCB/scope lists, taint flags, and derivation rule sequences. -/
+TCB/scope/mapping lists, taint flags, and derivation rule sequences. -/
 def diffReceipts (base head : PsakReceipt) : ReceiptDiff :=
   let baseStatuses := base.positions.map formatPositionStatus
   let headStatuses := head.positions.map formatPositionStatus
@@ -2117,7 +2327,9 @@ def diffReceipts (base head : PsakReceipt) : ReceiptDiff :=
     (if base.uncheckedDomains == head.uncheckedDomains then []
      else [s!"uncheckedDomains changed"]) ++
     (if base.assumedMetzius == head.assumedMetzius then []
-     else [s!"assumedMetzius changed"])
+     else [s!"assumedMetzius changed"]) ++
+    (if base.metziusMappings == head.metziusMappings then []
+     else [s!"metziusMappings changed"])
   let taintChanges : List String :=
     if base.taintReasons == head.taintReasons then []
     else [s!"base=[{String.intercalate ", " base.taintReasons}] -> head=[{String.intercalate ", " head.taintReasons}]"]

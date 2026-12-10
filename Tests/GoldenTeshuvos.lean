@@ -1,0 +1,331 @@
+import HalachaLib.Core
+import HalachaLib.Ontology
+import HalachaLib.YorehDeah.Siman87
+import HalachaLib.YorehDeah.Taaruvos
+import HalachaLib.YorehDeah.NatBarNat
+import HalachaLib.YorehDeah.CompoundPsak
+
+/-!
+# `Tests.GoldenTeshuvos` — Compile-Time Audited Golden *She'eilos* Benchmark (14 Theorems, G1–G14)
+
+Externally grounded regression suite verifying proof-carrying 4-part `PsakReceipt`s
+across Yoreh De'ah Simanim 66, 79, 81, 87, 92, 95–96, 98–101, 103, and Multi-Siman
+compound kitchen scenarios (`CompoundPsak`).
+
+Every theorem in this module is reduced directly in Lean 4's kernel via `decide`
+(ZERO `native_decide`, ZERO `sorry`, ZERO custom axioms) and audited automatically
+by `Tests.AxiomAndShitaAudit` via `Lean.collectAxioms`.
+-/
+
+namespace Tests.GoldenTeshuvos
+
+open HalachaLib
+open HalachaLib.Issurim
+open HalachaLib.YorehDeah.Siman87
+open HalachaLib.YorehDeah.Taaruvos
+open HalachaLib.YorehDeah.NatBarNat
+open HalachaLib.YorehDeah.CompoundPsak
+
+/-- **G1 (SA YD 87:5 vs. Shach s.k. 10 & Taz/Maharshal s.k. 6 `מעורה בגידין` + Yolk-Only *L'Kuli Alma*):**
+1. An unlaid egg with complete white + yolk still attached to the hen's sinews (`attachedToGidin = true`)
+   eaten with cow milk splits cleanly on `disputeUnlaidEggMeorahBgidin`:
+   - **Shach (s.k. 10) & Taz/Maharshal (s.k. 6):** `ASSUR [FLOOR: D'Rabbanan]`, citing `SHACH_TAZ.YD.87.5.meorah_bgidin`.
+   - **Mechaber (SA YD 87:5):** `MUTAR [SCOPED]` (`"אף על פי שהיא מעורה בגידים -- הרי זה גמורה ומותר לאכלה בחלב"`).
+2. An unlaid egg with yolk only (`hasWhite = false`) is `ASSUR [FLOOR: D'Rabbanan]` *L'Kuli Alma*,
+   citing `SA.YD.87.5.unfinished_egg` (and neither requires waiting before dairy). -/
+theorem golden_01_meorah_bgidin_machlokes_and_yolk_only_kuli_alma :
+    let eggMeorah : UnlaidEggState := { hasWhite := true, hasHardShell := true, attachedToGidin := true }
+    let eggYolk   : UnlaidEggState := { hasWhite := false, hasHardShell := false, attachedToGidin := true }
+    let mixMeorah : FoodMixture :=
+      ⟨⟨.ofTahor, .eggUnlaid eggMeorah⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let mixYolk : FoodMixture :=
+      ⟨⟨.ofTahor, .eggUnlaid eggYolk⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let rMeorah := evalSiman87Receipt "G1a: YD 87:5 Me'orah B'Gidin" mixMeorah (.eat .cold)
+    let rYolk   := evalSiman87Receipt "G1b: YD 87:5 Yolk-Only Unlaid Egg" mixYolk (.eat .cold)
+    rMeorah.isKuliAlma = false ∧
+    rMeorah.activeDisputes = [disputeUnlaidEggMeorahBgidin] ∧
+    (rMeorah.positions.map (·.status)) = [.assurFloor .derabanan, .mutarScoped] ∧
+    (rMeorah.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["SHACH_TAZ.YD.87.5.meorah_bgidin"] ∧
+    requiresWaitBeforeDairy mixMeorah.meat = false ∧
+    rYolk.isKuliAlma = true ∧
+    (rYolk.positions.map (·.status)) = [.assurFloor .derabanan] ∧
+    (rYolk.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["SA.YD.87.5.unfinished_egg"] ∧
+    requiresWaitBeforeDairy mixYolk.meat = false := by
+  decide
+
+/-- **G2 (SA YD 87:5 vs. Shach s.k. 10 Detached Soft-Shelled Unlaid Egg — *L'Chatchila* vs. *B'Dieved*):**
+A detached unlaid egg with white and yolk but no hard shell (`hasWhite = true,
+hasHardShell = false, attachedToGidin = false`) eaten with cow milk:
+- *L'Chatchila*: splits on `disputeUnlaidEggSoftShell` (Shach `ASSUR [FLOOR: D'Rabbanan]`
+  vs. Mechaber `MUTAR [SCOPED]`).
+- *B'Dieved*: collapses *L'Kuli Alma* to `MUTAR [SCOPED]`. -/
+theorem golden_02_soft_shell_unlaid_egg_lchatchila_vs_bdieved :
+    let softEgg : UnlaidEggState := { hasWhite := true, hasHardShell := false, attachedToGidin := false }
+    let mixLch : FoodMixture :=
+      ⟨⟨.ofTahor, .eggUnlaid softEgg⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let mixBdi : FoodMixture := { mixLch with ctx := .bdieved }
+    let rLch := evalSiman87Receipt "G2a: Soft-shell L'Chatchila" mixLch (.eat .cold)
+    let rBdi := evalSiman87Receipt "G2b: Soft-shell B'Dieved" mixBdi (.eat .cold)
+    rLch.isKuliAlma = false ∧
+    rLch.activeDisputes = [disputeUnlaidEggSoftShell] ∧
+    (rLch.positions.map (·.status)) = [.assurFloor .derabanan, .mutarScoped] ∧
+    rBdi.isKuliAlma = true ∧
+    (rBdi.positions.map (·.status)) = [.mutarScoped] := by
+  decide
+
+/-- **G3 (SA & Rema YD 87:5 Detached Hard-Shelled Unlaid Egg):**
+A detached unlaid egg with complete white, yolk, and hard shell (`hasWhite = true,
+hasHardShell = true, attachedToGidin = false`) eaten with cow milk is `MUTAR [SCOPED]`
+*L'Kuli Alma* even *l'chatchila*. -/
+theorem golden_03_detached_hard_shell_unlaid_egg_mutar_kuli_alma :
+    let hardEgg : UnlaidEggState := { hasWhite := true, hasHardShell := true, attachedToGidin := false }
+    let mix : FoodMixture :=
+      ⟨⟨.ofTahor, .eggUnlaid hardEgg⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let r := evalSiman87Receipt "G3: Detached Hard-Shell Unlaid Egg" mix (.eat .cold)
+    r.isKuliAlma = true ∧
+    (r.positions.map (·.status)) = [.mutarScoped] := by
+  decide
+
+/-- **G4 (SA YD 66:1 + 87:6 Cow Blood in Cow Milk vs. SA YD 79 Pork in Cow Milk):**
+Cow blood cooked in cow milk (eating) surfaces `ASSUR [FLOOR: D'Oraisa — Kares]`
+under *shem issur* `.dam` (`SA.YD.66.1`), whose severity rank strictly outranks pork's
+`ASSUR [FLOOR: D'Oraisa — Lav (Malkos)]` (`SA.YD.79.1`). -/
+theorem golden_04_blood_kares_strictly_outranks_pork_lav :
+    let bloodInMilk : FoodMixture :=
+      ⟨⟨.behemahTehorah .shor, .blood⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let porkInMilk : FoodMixture :=
+      ⟨⟨.behemahTemeah, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let rBlood := evalSiman87Receipt "G4a: Cow Blood in Cow Milk" bloodInMilk (.eat (.cooked .fire))
+    let rPork  := evalSiman87Receipt "G4b: Pork in Cow Milk" porkInMilk (.eat (.cooked .fire))
+    rBlood.isKuliAlma = true ∧
+    (rBlood.positions.map (·.status)) = [.assurFloor (.doraisa .kares)] ∧
+    (rBlood.positions.flatMap (fun p => p.activeFindings.map (fun f => f.issur))) = [.dam] ∧
+    (rPork.positions.map (·.status)) = [.assurFloor (.doraisa .lav)] ∧
+    (ProhibitionSeverity.doraisa .lav).rank < (ProhibitionSeverity.doraisa .kares).rank := by
+  decide
+
+/-- **G5 (SA & Rema YD 87:6 *Chalav Zachar* Machlokes):**
+Beef cooked in male cow milk (`maleAnimalMilk`) splits cleanly on `disputeMaleAnimalMilk`:
+Mechaber (`true`) rules `ASSUR [FLOOR: D'Rabbanan]`, Rema (`false`) rules `MUTAR [SCOPED]`. -/
+theorem golden_05_chalav_zachar_mechaber_vs_rema :
+    let mix : FoodMixture :=
+      ⟨⟨.behemahTehorah .shor, .flesh⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩
+    let r := evalSiman87Receipt "G5: Chalav Zachar (YD 87:6)" mix (.eat (.cooked .fire))
+    r.isKuliAlma = false ∧
+    r.activeDisputes = [disputeMaleAnimalMilk] ∧
+    (r.positions.map (·.status)) = [.assurFloor .derabanan, .mutarScoped] := by
+  decide
+
+/-- **G6 (Rema YD 87:3 Almond Milk *Heker* *Nafkah Minah* Diff):**
+Beef cooked in almond milk (`pareveSubstitute`) without vs. with visible almonds (*Heker*)
+flips status from `ASSUR [FLOOR: D'Rabbanan]` to `MUTAR [SCOPED]`, and `diffReceipts`
+captures both the status flip and the removed `Mar'is Ayin` finding (`REMA.YD.87.3.almond`). -/
+theorem golden_06_almond_milk_heker_nafkah_minah_diff :
+    let almondNo  : FoodMixture := ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, false, .lchatchila⟩
+    let almondYes : FoodMixture := { almondNo with hasHeker := true }
+    let rNo  := evalSiman87Receipt "G6a: Almond Milk (No Heker)" almondNo (.eat (.cooked .fire))
+    let rYes := evalSiman87Receipt "G6b: Almond Milk (With Heker)" almondYes (.eat (.cooked .fire))
+    let d := diffReceipts rNo rYes
+    (rNo.positions.map (·.status)) = [.assurFloor .derabanan] ∧
+    (rYes.positions.map (·.status)) = [.mutarScoped] ∧
+    d.hasChanges = true ∧
+    d.statusChanges.isEmpty = false ∧
+    d.removedFindings = ["[L'Kuli Alma] Mar'is Ayin [D'Rabbanan] (REMA.YD.87.3.almond)"] := by
+  decide
+
+/-- **G7 (SA, Rema, Shach & Taz YD 87:11 *Neveilah* Rennet *Zeh V'Zeh Gorem* `.safek`):**
+Cheese set with *neveilah* stomach skin plus a permitted coagulant whose independent
+sufficiency is uncertain (`.safek`), with 60× milk met (`1000 >= 60 * 10`), surfaces
+`POSEK BOUNDARY [Formal Floor: ASSUR (D'Oraisa — Lav (Malkos))]`. -/
+theorem golden_07_neveilah_rennet_zvzg_safek_posek_boundary :
+    let r := evalSiman87RennetReceipt "G7: Neveilah Rennet Safek (YD 87:11)"
+      .forbiddenStomachSkinNeveilah 1000 10 true .safek
+    r.isKuliAlma = true ∧
+    (r.positions.map (·.status)) = [.needsPosek (some (.doraisa .lav))] ∧
+    (r.positions.flatMap (fun p => p.result.posekBoundaries.map (fun b => b.citation.source))) =
+      ["Shach & Taz YD 87:11"] := by
+  decide
+
+/-- **G8 (SA & Rema YD 92:4 *Chanan* Divergence Window + Arithmetic Witnesses):**
+A 2mL *She'ar Issur* drop on a 50mL piece in a 1000mL unstirred pot sits strictly inside
+the Mechaber/Rema divergence window (`60 * 2 = 120 <= 1000 < 60 * 52 = 3120`):
+- Rema (`true`): `ASSUR [FLOOR: D'Rabbanan]` with derivation witnesses `effectiveVol=52` and `120 <= 1000 < 3120`.
+- Mechaber (`false`): `MUTAR [SCOPED]` with derivation witnesses `effectiveVol=2` and `1050 >= 120` (`pieceVol + restOfPotVol`). -/
+theorem golden_08_chanan_divergence_window_with_witnesses :
+    let sc : ChananDropScenario :=
+      { dropKind := .otherTorahIssur, dropVol := 2, pieceVol := 50,
+        restOfPotVol := 1000, stirredOrCovered := false, hefsedMerubah := false }
+    let r := evalChananReceipt "G8: Chanan Divergence Window (YD 92:4)" sc
+    let allWitnesses := r.positions.map (fun p => p.derivations.flatMap DerivationNode.witnesses)
+    r.isKuliAlma = false ∧
+    r.activeDisputes = [disputeChananOnOtherIssurim] ∧
+    (r.positions.map (·.status)) = [.assurFloor .derabanan, .mutarScoped] ∧
+    (("effectiveVol", "52") ∈ (allWitnesses.getD 0 [])) ∧
+    (("witness", "120 <= 1000 < 3120") ∈ (allWitnesses.getD 0 [])) ∧
+    (("effectiveVol", "2") ∈ (allWitnesses.getD 1 [])) ∧
+    (("witness", "1050 >= 120") ∈ (allWitnesses.getD 1 [])) := by
+  decide
+
+/-- **G9 (Rema & Shach YD 92:4 *Chanan* + *Hefsed Merubah*):**
+Adding `hefsedMerubah := true` to the YD 92:4 *Chanan* divergence window surfaces a
+`POSEK BOUNDARY [Formal Floor: ASSUR (D'Rabbanan)]` on the Rema branch, while the
+Mechaber branch stays `MUTAR [SCOPED]`. -/
+theorem golden_09_chanan_hefsed_merubah_posek_boundary :
+    let sc : ChananDropScenario :=
+      { dropKind := .otherTorahIssur, dropVol := 2, pieceVol := 50,
+        restOfPotVol := 1000, stirredOrCovered := false, hefsedMerubah := true }
+    let r := evalChananReceipt "G9: Chanan + Hefsed Merubah (YD 92:4)" sc
+    r.activeDisputes = [disputeChananOnOtherIssurim] ∧
+    (r.positions.map (·.status)) = [.needsPosek (some .derabanan), .mutarScoped] := by
+  decide
+
+/-- **G10 (SA YD 100:1 *Beryah* in 100,000× Pot):**
+A whole forbidden insect (`isBeryah := true`, 1mL) in a 100,000mL permitted broth pot
+is NEVER nullified — `ASSUR [FLOOR: D'Oraisa — Lav (Malkos)]` *L'Kuli Alma*, citing
+`SA.YD.100.1.beryah`. -/
+theorem golden_10_beryah_in_100000x_pot_assur_doraisa :
+    let pot : List PotIngredient :=
+      [ ⟨"vegetable broth", .permitted, 100000, false, false, false⟩,
+        ⟨"whole insect", .forbidden .maachalosAsuros .doraisa, 1, true, false, false⟩ ]
+    let r := evalPotBitulReceipt "G10: Beryah in 100,000x Pot (YD 100:1)" pot .bdieved false
+    r.isKuliAlma = true ∧
+    (r.positions.map (·.status)) = [.assurFloor (.doraisa .lav)] ∧
+    (r.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["SA.YD.100.1.beryah"] := by
+  decide
+
+/-- **G11 (SA & Rema YD 95:1–2 *Nat bar Nat d'Heteira* vs. *d'Issura* vs. YD 96 *Charif*):**
+1. Clean `benYomo` dairy pot + mild potato eaten with meat *l'chatchila* splits
+   Mechaber (`MUTAR [SCOPED]`) vs. Rema (`ASSUR [FLOOR: D'Rabbanan]`).
+2. Replacing potato with *Charif* (onion) collapses *L'Kuli Alma* to `ASSUR [FLOOR: D'Rabbanan]`.
+3. Clean `benYomo` non-kosher pot (*Nat bar Nat d'Issura*) collapses *L'Kuli Alma* to
+   `ASSUR [FLOOR: D'Oraisa — Lav (Malkos)]`. -/
+theorem golden_11_nat_bar_nat_vs_dissura_vs_charif :
+    let cleanDairyPot : Utensil := ⟨.dairy, true, false⟩
+    let cleanTreifPot : Utensil := ⟨.nonKosherIssur .maachalosAsuros, true, false⟩
+    let rMild    := evalNatBarNatReceipt "G11a: Mild Nat bar Nat L'Chatchila" cleanDairyPot false .meat .lchatchila
+    let rCharif  := evalNatBarNatReceipt "G11b: Charif in Ben Yomo Dairy Pot" cleanDairyPot true .meat .lchatchila
+    let rDissura := evalNatBarNatReceipt "G11c: Nat bar Nat d'Issura" cleanTreifPot false .pareve .bdieved
+    rMild.activeDisputes = [disputeNatBarNatLchatchila] ∧
+    (rMild.positions.map (·.status)) = [.mutarScoped, .assurFloor .derabanan] ∧
+    rCharif.isKuliAlma = true ∧
+    (rCharif.positions.map (·.status)) = [.assurFloor .derabanan] ∧
+    rDissura.isKuliAlma = true ∧
+    (rDissura.positions.map (·.status)) = [.assurFloor (.doraisa .lav)] := by
+  decide
+
+/-- **G12 (Compound Multi-Siman Kitchen + *Metzius*→*Geder* Bridge & Taint Preservation):**
+Composing Siman 87 (beef + oat milk with visible *Heker*) with `NatBarNat` (mild pareve food
+from a clean `benYomo` dairy pot eaten with meat *b'dieved*) plus a `.justifiedAbstraction`
+mapping ("oat milk") stays untainted (`taintReasons = []`) and moves both domains from
+`uncheckedDomains` into `checkedDomains`. Adding a `.contestedSafek` mapping ("microwave" →
+`derech bishul`) forces non-empty `taintReasons`. -/
+theorem golden_12_compound_kitchen_and_metzius_taint :
+    let beefOatHeker : FoodMixture :=
+      ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩
+    let cleanDairyPot : Utensil := ⟨.dairy, true, false⟩
+    let oatMap : MetziusMapping :=
+      { userDetail := "oat milk"
+        mappedGeder := "MilkSubstance.pareveSubstitute (Rema YD 87:3 almond milk)"
+        status := .justifiedAbstraction
+        justification := "Plant-derived milk substitute treated analogously to Rema YD 87:3 almond milk" }
+    let microwaveMap : MetziusMapping :=
+      { userDetail := "microwave heating"
+        mappedGeder := "CookingMethod.fire (derech bishul)"
+        status := .contestedSafek
+        justification := "Contemporary poskim dispute whether microwave radiation constitutes Torah derech bishul" }
+    let scClean : KitchenScenario :=
+      { siman87 := some (beefOatHeker, .eat (.cooked .fire))
+        natBarNat := some (cleanDairyPot, false, .meat, .bdieved)
+        metziusMappings := [oatMap] }
+    let scContested : KitchenScenario :=
+      { scClean with metziusMappings := [oatMap, microwaveMap] }
+    let rClean := evalCompoundKitchenReceipt "G12a: Clean Compound Kitchen" scClean
+    let rContested := evalCompoundKitchenReceipt "G12b: Contested Microwave Mapping" scContested
+    rClean.isKuliAlma = true ∧
+    (rClean.positions.map (·.status)) = [.mutarScoped] ∧
+    rClean.taintReasons = [] ∧
+    "Basar B'Chalav & Mar'is Ayin (SA & Rema YD 87:1–9)" ∈ rClean.checkedDomains ∧
+    "Utensil Bliyos & Nat bar Nat (SA YD 95–96, 103)" ∈ rClean.checkedDomains ∧
+    "Basar B'Chalav & Mar'is Ayin (SA & Rema YD 87:1–9)" ∉ rClean.uncheckedDomains ∧
+    "Utensil Bliyos & Nat bar Nat (SA YD 95–96, 103)" ∉ rClean.uncheckedDomains ∧
+    rContested.taintReasons.isEmpty = false ∧
+    rContested.positions.all (fun p => p.status != .mutarScoped) = true ∧
+    rContested.positions.all (fun p => !p.result.posekBoundaries.isEmpty) = true := by
+  decide
+
+/-- **G13 (Compound Kitchen *Metzius*→*Geder* Contested Taint Caught by `diffReceipts`):**
+Adding a `.contestedSafek` *Metzius*→*Geder* mapping onto a clean compound receipt is
+always flagged by `diffReceipts` (`hasChanges = true`, non-empty `taintChanges`, and
+`scopeChanges = ["metziusMappings changed"]`). -/
+theorem golden_13_compound_kitchen_taint_caught_by_diff :
+    let beefOatHeker : FoodMixture :=
+      ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩
+    let cleanDairyPot : Utensil := ⟨.dairy, true, false⟩
+    let oatMap : MetziusMapping :=
+      { userDetail := "oat milk"
+        mappedGeder := "MilkSubstance.pareveSubstitute (Rema YD 87:3 almond milk)"
+        status := .justifiedAbstraction
+        justification := "Plant-derived milk substitute treated analogously to Rema YD 87:3 almond milk" }
+    let microwaveMap : MetziusMapping :=
+      { userDetail := "microwave heating"
+        mappedGeder := "CookingMethod.fire (derech bishul)"
+        status := .contestedSafek
+        justification := "Contemporary poskim dispute whether microwave radiation constitutes Torah derech bishul" }
+    let scClean : KitchenScenario :=
+      { siman87 := some (beefOatHeker, .eat (.cooked .fire))
+        natBarNat := some (cleanDairyPot, false, .meat, .bdieved)
+        metziusMappings := [oatMap] }
+    let rClean := evalCompoundKitchenReceipt "G13a: Clean Compound Kitchen" scClean
+    let rContested := rClean.withMetziusMappings [microwaveMap]
+    let d := diffReceipts rClean rContested
+    d.hasChanges = true ∧
+    d.taintChanges.isEmpty = false ∧
+    d.scopeChanges = ["metziusMappings changed"] := by
+  intro beefOatHeker cleanDairyPot oatMap microwaveMap scClean rClean rContested d
+  have ht : d.taintChanges.isEmpty = false := by decide
+  have hs : d.scopeChanges = ["metziusMappings changed"] := by
+    simp only [d, diffReceipts, rContested, PsakReceipt.withMetziusMappings, beq_self_eq_true, ↓reduceIte, List.nil_append]
+    decide
+  refine ⟨?_, ht, hs⟩
+  simp [ReceiptDiff.hasChanges, ht]
+
+/-- **G14 (Phase 3 Blind-Audit Regressions — H4 Empty Scope, H1 *Kares* & Lock Attribution, M1 *Ein Chanan* Whole-Pot):**
+1. **H4:** `evalCompoundKitchenReceipt "Empty" {}` NEVER emits `.mutarScoped` and sets `taintReasons ≠ []`.
+2. **H1a:** `[broth 50, pork 1, blood 1]` preserves `.assurFloor (.doraisa .kares)` and BOTH `.dam` and `.maachalosAsuros`.
+3. **H1b:** `[broth 1000, blood 1, rabbinic_beryah 1]` yields `.assurFloor .derabanan` strictly for `.maachalosAsuros` (NOT `.dam`).
+4. **M1 & L2:** `ChananDropScenario` (`dropVol=2, pieceVol=50, restOfPotVol=100, unstirred, .otherTorahIssur`)
+   permits under Mechaber (`50 + 100 = 150 ≥ 120`), forbids `D'Oraisa — Lav` under Rema (`100 < 120`),
+   and explicitly surfaces `"Hit Piece Status (YD 92:1)"` as `ASSUR (D'Oraisa — must be removed)`! -/
+theorem golden_14_audit_regressions_h1_h4_m1 :
+    let rEmpty := evalCompoundKitchenReceipt "Empty" {}
+    let potPorkBlood : List PotIngredient :=
+      [ ⟨"broth", .permitted, 50, false, false, false⟩,
+        ⟨"pork",  .forbidden .maachalosAsuros .doraisa, 1, false, false, false⟩,
+        ⟨"blood", .forbidden .dam .doraisa, 1, false, false, false⟩ ]
+    let potBloodBeryah : List PotIngredient :=
+      [ ⟨"broth", .permitted, 1000, false, false, false⟩,
+        ⟨"blood", .forbidden .dam .doraisa, 1, false, false, false⟩,
+        ⟨"rabbinic_beryah", .forbidden .maachalosAsuros .derabanan, 1, true, false, false⟩ ]
+    let rPorkBlood := evalPotBitulReceipt "G14b: Pork + Blood (<60x)" potPorkBlood .bdieved false
+    let rBloodBeryah := evalPotBitulReceipt "G14c: Nullified Blood + Rabbinic Beryah" potBloodBeryah .bdieved false
+    let scM1 : ChananDropScenario :=
+      { dropKind := .otherTorahIssur, dropVol := 2, pieceVol := 50,
+        restOfPotVol := 100, stirredOrCovered := false, hefsedMerubah := false }
+    let rChananM1 := evalChananReceipt "G14d: Mechaber Whole-Pot Bitul (YD 92:4)" scM1
+    let porkBloodIssurs := rPorkBlood.positions.flatMap (fun p => p.activeFindings.map (fun f => f.issur))
+    let bloodBeryahIssurs := rBloodBeryah.positions.flatMap (fun p => p.activeFindings.map (fun f => f.issur))
+    rEmpty.positions.all (fun p => p.status != .mutarScoped) = true ∧
+    rEmpty.taintReasons.isEmpty = false ∧
+    (rPorkBlood.positions.map (·.status)) = [.assurFloor (.doraisa .kares)] ∧
+    .dam ∈ porkBloodIssurs ∧
+    .maachalosAsuros ∈ porkBloodIssurs ∧
+    (rBloodBeryah.positions.map (·.status)) = [.assurFloor .derabanan] ∧
+    bloodBeryahIssurs = [.maachalosAsuros] ∧
+    (rChananM1.positions.map (·.status)) = [.assurFloor (.doraisa .lav), .mutarScoped] ∧
+    ("Hit Piece Status (YD 92:1)", "ASSUR (D'Oraisa — must be removed)") ∈ rChananM1.scenarioFacts := by
+  decide
+
+end Tests.GoldenTeshuvos

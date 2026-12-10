@@ -1,168 +1,149 @@
 # `torah-lean` — Formalizing Halacha & *Lomdus* in Lean 4
 
-> **Can AI + Lean 4 do for Halacha and Talmudic *Lomdus* what AlphaProof and Mathlib are doing for mathematics?**
+> **Can AI + Lean 4 do for Halacha and Talmudic *Lomdus* what AlphaProof and Mathlib are doing for mathematics — with Anneal-grade auditability and proof-carrying *Teshuvos*?**
 
-`torah-lean` is an experimental, zero-Mathlib Lean 4 library formalizing **Shulchan Aruch & Rema (*Yoreh De'ah*)** with machine-checked proofs, exact se'if-level assumption receipts, automatic *machlokes* (dispute) detection, and explicit *Posek* judgment boundaries (*Asei Lecha Rav*).
+`torah-lean` is an experimental, zero-Mathlib Lean 4 library formalizing **Shulchan Aruch & Rema (*Yoreh De'ah*)** with:
+- **Small, human-auditable per-Se'if specifications** (`Spec/`) with verbatim Hebrew *Shulchan Aruch* & *Rema* directly above ~10–25 lines of pure Lean law,
+- **Deterministic, zero-LLM proof-carrying *Teshuvos*** (`PsakReceipt` — Markdown + RFC 8259 Schema v1 JSON + structural *Nafkah Minah* diffs),
+- **Trace-guided *machlokes* resolution** (`DisputeTree` — zero $O(2^N)$ blowup, *M'Mah Nafshach* convergence),
+- **Explicit *Posek* judgment boundaries** (*Asei Lecha Rav*) and honest TCB scope declarations (`ASSUR [FLOOR: ...]`, `MUTAR [SCOPED]`, `POSEK BOUNDARY`), and
+- **Compile-time full-environment verification** (`780 theorems`, `1,872 definitions`, `0 sorry`, `0 trustCompiler`, `0 custom axioms`, `-DwarningAsError=true`).
 
 > [!IMPORTANT]
 > **Halachic Disclaimer:** This is a formal-methods and Torah-research project, **NOT** a tool for practical *psak* (*Halacha L'Ma'aseh*). Real-world halachic questions involve physical *metzius*, *minhag hamakom*, *hefsed merubah*, and rabbinic judgment that cannot be delegated to software. Always consult a qualified *Rav* / *Posek*.
 
 ---
 
-## Why Lean 4 for Halacha?
-
-LLMs answering halachic questions routinely hallucinate citations, conflate *shitot* (opinions), or drop critical edge conditions. Lean 4 gives us two capabilities in one language:
-
-1. **Executable Scenario Evaluation:** Feed in a concrete kitchen scenario and get a deterministic ruling with exact se'if citations and active *machlokos*.
-2. **Kernel-Checked Proofs & *Lomdus*:** Prove universal invariants across *all* mixtures, volumes, and *Poskim*—and enforce at compile time that every theorem has **0 `sorry`**, **0 `trustCompiler`**, and **0 custom axioms** (`Lean.collectAxioms`).
-
----
-
-## Quickstart (Builds in ~5 Seconds, Zero Mathlib)
+## Quickstart (Zero Mathlib)
 
 Requires [Lean 4 via `elan`](https://github.com/leanprover/elan) (`lean-toolchain` is pinned to `leanprover/lean4:v4.36.0`).
 
 ```bash
+# 1. Static TCB, import-boundary, Rule A wildcard, and per-Seif hash guards
+./ci/audit_guards.sh --self-test && ./ci/audit_guards.sh
+
+# 2. Build everything with warnings-as-error + compile-time full-environment axiom audit
 lake build
+
+# 3. Run the axiom audit & multi-Siman showcase
 lake exe AxiomAndShitaAudit
+
+# 4. Run the deterministic Psak CLI (8 presets + structured queries in Markdown or JSON)
+lake exe AskPsak --smoke
+lake exe AskPsak --preset egg-meorah-bgidin --format md
+lake exe AskPsak --preset egg-meorah-bgidin --format json | jq .
 ```
 
-Expected output starts with:
+Expected verification banner:
 ```text
-AXIOM AUDIT PASSED: 305 theorems and 779 definitions verified clean (0 sorry, 0 trustCompiler, 0 custom axioms).
+AXIOM AUDIT PASSED: 780 theorems and 1872 definitions verified clean (0 sorry, 0 trustCompiler, 0 custom axioms).
+ALL AUDIT GUARDS PASSED.
+ASKPSAK SMOKE PASSED: 8/8 presets rendered valid Markdown and JSON.
 ```
 
 ---
 
-## Architecture Highlights
+## 3-Tier Audit Architecture (Inspired by Anneal)
+
+Every Siman cleanly separates **Halachic Law**, **Human Text / Citations**, and **Machine Proofs** so each tier has a tiny, dedicated audit surface:
+
+| Tier | Files | What Lives Here | Who Audits It |
+|---|---|---|---|
+| **1. Pure Law (`Spec/` + `Ontology.lean`)** | `HalachaLib/Ontology.lean` (97 lines), `HalachaLib/Spec/YorehDeah/Siman87.lean` (368 lines — 6–22 lines/Se'if) | Shared physical vocabulary (`Ontology.lean`), Siman-local halachic classifications, verbatim Hebrew SA & Rema, and pure exhaustive rule functions per `namespace SeifNN`. **Zero prose strings, zero citation cards, zero proofs.** | ***Talmid Chacham*** — *"Does this 15-line Lean function match the Hebrew Shulchan Aruch right above it?"* |
+| **2. Text & Citations (`Text/`)** | `HalachaLib/Text/Ontology.lean` (87 lines), `HalachaLib/Text/YorehDeah/Siman87.lean` (242 lines) | `.pretty` formatters, `DisputeMeta` display labels, `SourceAnchor` citation cards (synced 100% verbatim with `docs/sources/YD_anchors.md`), and TCB scope lists. | **LLM / Engineer** — *"Do these English labels and citations match the Lean constructors and primary-source catalog?"* |
+| **3. Proofs & Receipts (`Proofs/`)** | `HalachaLib/Proofs/YorehDeah/Siman87.lean`, `Taaruvos.lean`, `NatBarNat.lean`, `BasicKashrus.lean` | Constructive `Type`-valued derivations (`*Deriv`), soundness & trace-equivalence theorems, safety/monotonicity/tier-ceiling invariants, and `PsakReceipt` builders. | **Lean 4 Kernel ONLY** — as long as `AxiomAndShitaAudit` reports `0 sorry` and `0 custom axioms`, nobody needs to manually audit tactic proofs. |
 
 ```mermaid
 flowchart TD
-    O["Ontology.lean<br/>(Orthogonal AnimalKind x AnimalPart,<br/>unrepresentable illegal states)"] --> BK["BasicKashrus.lean<br/>(Ma'achalos Asuros YD 79/81,<br/>Dam YD 66)"]
-    O --> S87["Siman87.lean<br/>(Basar B'Chalav 87:1–11,<br/>Soundness & Completeness)"]
-    O --> T["Taaruvos.lean<br/>(Multi-ingredient Pots YD 98–101,<br/>Cascading Chanan YD 92)"]
-    O --> N["NatBarNat.lean<br/>(Utensil Flavor Hops YD 95–96, 103)"]
-    BK --> C["Core.lean<br/>(Ruling Lattice, ScopedVerdict,<br/>DisputeTree Monad, HalachicResolution)"]
-    S87 --> C
-    T --> C
-    N --> C
-    C --> A["AxiomAndShitaAudit.lean<br/>(Compile-time collectAxioms + CLI)"]
+    Core["Core.lean<br/>(Normative Lattice, DoraisaRung, DisputeTree,<br/>PsakReceipt, MetziusMapping, diffReceipts)"]
+    Ont["Ontology.lean<br/>(Shared physical Cheftza types:<br/>AnimalKind x AnimalPart, MilkSubstance, Action)"]
+    Spec["Spec/ (Tier 1 — Talmid Chacham Audit)<br/>Verbatim Hebrew SA/Rema + isolated namespace SeifNN<br/>(Siman87, BasicKashrus, Taaruvos, NatBarNat)"]
+    Text["Text/ (Tier 2 — Text-Drift Audit)<br/>SourceAnchor cards, DisputeMeta labels, .pretty<br/>(synced with docs/sources/YD_anchors.md)"]
+    Proofs["Proofs/ (Tier 3 — Lean Kernel Only)<br/>Constructive Type-valued derivations,<br/>Soundness theorems, PsakReceipt builders"]
+    Comp["CompoundPsak.lean & Cli/AskPsak<br/>(Multi-Siman Receipts, Metzius->Geder Bridge, CLI)"]
+    Audit["AxiomAndShitaAudit + GoldenTeshuvos + ci/audit_guards.sh<br/>(780 theorems, 0 sorry, Rule A lint, Seif SHA-256 manifest)"]
+
+    Core --> Spec
+    Ont --> Spec
+    Spec --> Text
+    Text --> Proofs
+    Spec --> Proofs
+    Proofs --> Comp
+    Comp --> Audit
 ```
 
-### 1. Multi-*Issur* Composition ("The Pork-in-Milk Safety Guarantee")
-In YD 87:3, pork is exempt from *Basar B'Chalav* (so it is permitted in *hana'ah*). A naive single-chapter formalization accidentally rules *"eating pork cooked in milk is `MUTAR`."*
-
-In `torah-lean`, every module returns a **`ScopedVerdict`** (`.notApplicable`, `.applies`, or `.needsPosek`)—never global permissibility. `combineVerdicts` merges all active *issur* modules via a monotonic ruling lattice, backed by a universal safety theorem:
-
-```lean
-theorem combineVerdicts_preserves_doraisa
-    (vs : List ScopedVerdict) (issur : IssurId) (c : Citation)
-    (h_mem : ScopedVerdict.applies issur .doraisa c ∈ vs) :
-    (combineVerdicts vs).ruling = .assur .doraisa
-```
-
-As a corollary, eating pork cooked in milk is proved `ASSUR (D'Oraisa)` (from *Ma'achalos Asuros*, YD 79) across every *shita*, while deriving *hana'ah* from it is `MUTAR` (YD 87:3).
-
-### 2. Exact Arithmetic Window for a 500-Year-Old *Machlokes* (*Chanan*, YD 92:4)
-When a forbidden drop of volume `d` lands on an unstirred piece of volume `p` inside a pot of remaining volume `V`:
-- **Mechaber (YD 92:4):** *Chatichah Na'asis Neveilah (Chanan)* applies only to *Basar B'Chalav*, so for *She'ar Issurim* you only need `60 * d`.
-- **Rema (YD 92:4):** *Chanan* applies to all *issurim*, amplifying the forbidden volume from `d` to `p + d`!
-
-`Taaruvos.lean` proves the exact closed-form divergence window (`chanan_divergence_window`):
-
-$$60d \le V < 60(p + d)$$
-
-inside which **Mechaber** rules `MUTAR` and **Rema** rules `ASSUR (D'Rabbanan)` (*Chanan b'She'ar Issurim*, Shach YD 92:4)—and proves (`stirring_saves_pot_from_chanan`) that stirring or covering the pot (`gi'es` / `kis'ah`) collapses the entire dispute back to `MUTAR` *L'Kuli Alma* whenever `p + V ≥ 60 * d`.
-
-### 3. Trace-Guided Dispute Resolution (`DisputeTree`, No $2^N$ Config Blowup)
-Polling every *Posek* in history—or enumerating all $2^N$ combinations of every *machlokes* in the library—doesn't scale. Instead, evaluators run in the lazy **`DisputeTree`** monad (`HalachaLib/Core.lean`), which only branches on a `DisputeMeta` when control flow actually consults it, prunes duplicate path queries, and collapses insensitive branches bottom-up (with stepwise lattice short-circuiting in `combineVerdictTrees`):
-- **0 active disputes (*L'Kuli Alma*):** returns 1 unconditional position (`assumptions = []`) with `branchCount = 0` on settled paths, backed by universal theorems (`DisputeTree.toResolution_kuliAlma_universal_outcome`, `evalResolution_kuliAlma_universal`) guaranteeing identical `ruling` and `posekBoundaries` across **every** possible valuation without enumerating $2^N$ configs.
-- **1+ active disputes:** emits minimal, path-sensitive positions naming *only* the dispute(s) that actually alter the outcome (`ruling` or `posekBoundaries`)—capturing both `MUTAR` vs. `ASSUR` splits (e.g., 87:6 *chalav zachar*, 92:4 *Chanan*, 95:2 *Nat bar Nat*) and `D'Oraisa` vs. `D'Rabbanan` tier splits (e.g., 87:8 *nesiuvai* raw whey), while short-circuiting redundant downstream branches.
-
-### 4. First-Class *She'eilas Chacham* (`PosekBoundary`)
-Inspired by H.L.A. Hart's open texture and `LegalLean`'s `FormalisationBoundary`, open-textured halachic judgment calls (such as *Hefsed Merubah* in YD 92:4, or uncertain permitted-coagulant sufficiency in *Zeh V'Zeh Gorem*, Shach vs. Taz YD 87:11) are represented as typed `PosekBoundary` objects that fail safe (*l'chumra*) while explicitly flagging where a human *Posek* must weigh in.
-
-### 5. Declarative Inductive Proofs + Soundness & Completeness (`Siman87.lean`)
-Rather than relying on `rfl` unit tests over lookup tables, `Siman87.lean` defines Siman 87:1–9 as an inductive inference system `BasarBeChalavProhibits : ... → NormTier → Prop` and proves exact equivalence (`evalBasarBeChalav_iff_prohibits`):
-
-```lean
-theorem evalBasarBeChalav_iff_prohibits ... :
-    evalBasarBeChalavRuling mix act = .assur t ↔ BasarBeChalavProhibits mix act t
-```
+### `Ontology.lean` vs. Siman-Local Types
+- **`HalachaLib/Ontology.lean`** describes **what is physically on the kitchen counter** (shared across many *simanim* — e.g., `MeatPortion`, `UnlaidEggState`, `MilkSubstance`, `CookingMethod`, `MixtureAction`).
+- **Siman-local types** inside `Spec/YorehDeah/SimanXX.lean` (e.g., `MeatBasarClass` and `MilkTier` in `Spec/YorehDeah/Siman87.lean`) describe **how that specific Siman classifies the object** (e.g., pork and cow blood are both `.excluded` under Siman 87 *Basar B'Chalav*, while Siman 79 and Siman 66 classify them as `D'Oraisa — Lav` and `D'Oraisa — Kares` respectively).
 
 ---
 
-## Sample CLI Output (`lake exe AxiomAndShitaAudit`)
+## Key Capabilities
 
-```text
-=== S1. Pork cooked in kosher cow milk — EATING (YD 79 + 87:3 safety guarantee) ===
-  Active Disputes: None (L'Kuli Alma)
-  * [Unconditional — L'Kuli Alma] -> ASSUR (D'Oraisa)
-      - Vayikra 11 / SA YD 79: Flesh/parts of a non-kosher animal are Assur D'Oraisa to eat
-      - SA YD 81: Milk from kosher species has no baseline Ma'achalos Asuros prohibition
-      - SA YD 87:3: Non-kosher animal (behemah temeah) is excluded from Basar B'Chalav (Ma'achalos Asuros evaluated separately)
+### 1. Proof-Carrying 4-Part `PsakReceipt` (Zero LLM)
+Every receipt emitted by `evalSiman87Receipt`, `evalPotBitulReceipt`, `evalChananReceipt`, `evalNatBarNatReceipt`, and `evalCompoundKitchenReceipt` is constructed directly from kernel-checked `Type`-valued derivations (eliminating citation drift by construction) and contains:
+1. **Scenario (*Metzius*) + *Metzius* → *Geder* Intake Bridge (`MetziusMapping`):** Maps infinite real-world objects (e.g., `"oat milk"`, `"microwave"`, `"egg attached to sinews"`) to finite Shulchan Aruch *gadarim* tagged `.exactGeder`, `.justifiedAbstraction`, or `.contestedSafek` (which automatically sets a taint flag AND adds a `PosekBoundary`, proved by `withMetziusMappings_contested_never_mutarScoped`).
+2. **Verified Ruling, Fine-Grained `DoraisaRung` & Constructive *Shakla v'Tarya* Proof Tree:** Preserves every active *shem issur* (`IssurFinding`) and Torah severity rung (`unspecified < issurAseh < lav < kares < misahBiyedeiShamayim < chenek < hereg < sereifah < sekilah`), using anti-overclaiming status tiers (`ASSUR [FLOOR: ...]`, `MUTAR [SCOPED — checked domains only]`, `POSEK BOUNDARY [Formal Floor: ...]`).
+3. **Audit Boundary (TCB & Scope):** Explicit `checkedDomains`, `uncheckedDomains`, and `assumedMetzius` (empty evaluation scope is mathematically barred from emitting `MUTAR [SCOPED]` via `composeCompoundReceipt_empty_never_mutarScoped`).
+4. **Receipt Taint Status & Structural `diffReceipts`:** Canonical RFC 8259 JSON (`schema_version: 1`) plus `diffReceipts` for *Nafkah Minah* exploration and CI regression gating.
 
-=== A1. Non-kosher fat drop (2mL) on 50mL piece in 1000mL unstirred pot (YD 92:4) ===
-  Active Disputes: Chatichah Na'asis Neveilah (Chanan) on She'ar Issurim [SA & Rema YD 92:4]
-  * [Rema (YD 92:4), Tosafos/Rosh, Ashkenaz practice (...)] -> ASSUR (D'Rabbanan)
-      - Rema & Shach YD 92:4: Chanan b'She'ar Issurim (D'Rabbanan): rest of pot (1000) >= 60 * drop (2) but < 60 * Chanan volume (52)
-  * [Mechaber (SA 92:4), Rambam/Rashba, Sefard practice (...)] -> MUTAR
-      - SA YD 92:4 (Mechaber): Rest of pot (1000) >= 60 * effective forbidden volume (2) -> rest of pot is permitted
+### 2. Live Example — `lake exe AskPsak --preset egg-meorah-bgidin` (SA YD 87:5 vs. Shach & Taz)
 
-=== A2. Same drop, but pot was stirred/covered (YD 92:1–2) ===
-  Active Disputes: None (L'Kuli Alma)
-  * [Unconditional — L'Kuli Alma] -> MUTAR
-      - SA YD 92:1–2: Pot was stirred/covered (gi'es/kis'ah): whole pot (1050) >= 60 * drop (2) -> permitted
-
-=== A3. Same unstirred drop with Hefsed Merubah (YD 92:4 Posek Boundary) ===
-  Active Disputes: Chatichah Na'asis Neveilah (Chanan) on She'ar Issurim [SA & Rema YD 92:4]
-  * [Rema (YD 92:4), ...] -> ASSUR (D'Rabbanan)
-      [POSEK BOUNDARY] (Rema & Shach YD 92:4): Rema YD 92:4 applies Chanan to She'ar Issurim (D'Rabbanan per Shach), forbidding the pot;
-      however, 60x exists against the original drop and Hefsed Merubah is present — consult a Posek whether to rely on Mechaber/lenient views.
-  * [Mechaber (SA 92:4), ...] -> MUTAR
-
-=== A5. Pareve pasta in clean Ben Yomo dairy pot, eaten with meat L'Chatchila (YD 95:2) ===
-  Active Disputes: Nat bar Nat d'Heteira L'Chatchila (Clean Ben Yomo Pot) [SA & Rema YD 95:1–2]
-  * [Mechaber (SA 95:1–2), ...] -> MUTAR
-  * [Rema (YD 95:2), ...] -> ASSUR (D'Rabbanan)
-
-=== A6. Onions (Charif) in clean Ben Yomo dairy pot, eaten cold with meat B'Dieved (YD 95:2 / 96:4) ===
-  Active Disputes: None (L'Kuli Alma)
-  * [Unconditional — L'Kuli Alma] -> ASSUR (D'Rabbanan)
-      - Rema YD 95:2 / YD 96:4: Davar Charif cooked in a Ben Yomo pot acquires full meat/dairy status (no Nat bar Nat leniency); eating with opposite food -> Assur D'Rabbanan
+```bash
+lake exe AskPsak siman87 \
+  --meat-kind poultry --meat-part egg_unlaid \
+  --has-white true --has-hard-shell true --attached-to-gidin true \
+  --milk cow --action eat_cold --ctx lchatchila \
+  --map "unlaid egg still attached to sinews (מעורה בגידין)|UnlaidEggState.attachedToGidin=true|exact|Explicit SA YD 87:5 geder"
 ```
+
+```markdown
+## Teshuvah Receipt: YD 87:5 — Unlaid Egg Attached to Sinews (Me'orah B'Gidin) Eaten Cold with Cow Milk
+_Schema v1 | Active Machlokos: Unlaid Egg Attached to Sinews (Me'orah B'Gidin, White+Yolk) [SA YD 87:5 vs. Shach (s.k. 10) & Taz (s.k. 6)]_
+
+### 2. Verified Ruling & Proof Tree
+#### Position: Shach (YD 87:5 s.k. 10), Taz/Maharshal (s.k. 6), Ashkenaz Poskim (...) — `ASSUR [FLOOR: D'Rabbanan]`
+- Active Prohibitions: `Basar B'Chalav` — **D'Rabbanan** (`SHACH_TAZ.YD.87.5.meorah_bgidin`)
+
+#### Position: Mechaber (SA YD 87:5), Rambam/Rif, Tosafos/Rosh (...) — `MUTAR [SCOPED — checked domains only]`
+- Constructive Derivation: `[YD87.meat.of_unlaid_meorah_bgidin_mechaber]` (`SA.YD.87.5.meorah_bgidin_mechaber`)
+```
+
+### 3. Trace-Guided `DisputeTree` & *M'Mah Nafshach* Convergence
+- Evaluators branch **only** on disputes consulted on that path ($O(2^k)$ in active disputes, independent of total library size).
+- When two sides of a dispute converge to the same outcome via different proofs (e.g., chicken + raw whey under Mechaber vs. Rambam), `mergeDerivationLists` wraps them in a `Core.kuli_alma_convergence` (*M'Mah Nafshach*) node so no module proof is silently dropped and no one-sided *shita* leaks.
+
+### 4. Exact Arithmetic & Safety Theorems
+- **Pork-in-Milk Safety (`combineVerdicts_preserves_doraisa`):** Eating pork cooked in milk is `ASSUR [FLOOR: D'Oraisa — Lav]` (*Ma'achalos Asuros*, YD 79); cow blood in milk is `ASSUR [FLOOR: D'Oraisa — Kares]` (*Dam*, YD 66:1); pork-in-milk *hana'ah* is `MUTAR [SCOPED]` (YD 87:3).
+- ***Chanan* Divergence Window (`chanan_divergence_window` & `chanan_mechaber_piece_joins_rest_of_pot`):** Exact `Nat` witnesses for SA & Rema YD 92:4, including Rema's *Hefsed Merubah* `PosekBoundary` and `stirring_saves_pot_from_chanan`.
+- ***Nat bar Nat* & *Davar Charif* (`NatBarNat`):** Utensil flavor hops across YD 95–96 & 103 (*ben yomo*, *eino ben yomo*, tangible residue *be'ein*, *d'heteira* vs. *d'issura*, *charif*).
 
 ---
 
 ## Repository Structure
 
-| File | Scope |
+| Path | Role |
 |---|---|
-| `HalachaLib/Core.lean` | Normative lattice, `ScopedVerdict`, `PsakResult`, `PosekBoundary`, `HalachicResolution`, generic `SfekSfeikaWitness` + 2×2 *Rov* model, exact `Nat` 60× *bitul* & *ma'amid*. |
-| `HalachaLib/Ontology.lean` | Orthogonal `AnimalKind` × `AnimalPart`, `MilkSubstance`, and `MixtureAction` (illegal states unrepresentable). |
-| `HalachaLib/Issurim/BasicKashrus.lean` | Exhaustive baseline *Ma'achalos Asuros* (YD 79/81), *Dam* (YD 66:1, 66:10), and YD 66:9 fish blood sharing `applyMarisAyin`. |
-| `HalachaLib/YorehDeah/Siman87.lean` | Complete YD 87:1–11 (Mechaber + Rema), 4 atomic *machlokes* typeclasses, inductive `BasarBeChalavProhibits` soundness/completeness, exact-volume rennet & *Zeh V'Zeh Gorem*. |
-| `HalachaLib/YorehDeah/Taaruvos.lean` | Multi-ingredient `CookedPot`, *Beryah* / *Davar Chashuv* / *Ma'amid* / *Ein Mevatlin* (YD 98–101), and cascading *Chanan* (YD 92:1–4, hit piece + rest of pot). |
-| `HalachaLib/YorehDeah/NatBarNat.lean` | Multi-hop utensil flavor transfer, *Nat bar Nat d'Heteira* vs. *d'Issura*, *Davar Charif*, and *Eino Ben Yomo* (YD 95–96, 103). |
-| `Tests/AxiomAndShitaAudit.lean` | Automatic full-environment `Lean.collectAxioms` gate (all `HalachaLib` theorems & definitions) + executable multi-Siman CLI. |
-| `CONTRIBUTING.md` | Lean 4 & Halachic quality guardrails (exhaustive matching, monotonicity/tier-ceiling invariants, primary-source checklist). |
+| `HalachaLib/Core.lean` | Normative lattice, `DoraisaRung`, `ProhibitionSeverity`, `IssurFinding`, `SourceAnchor`, `DerivationNode`, `DisputeTree`, `PsakReceipt`, `MetziusMapping`, Markdown/JSON renderers, `diffReceipts`, `SfekSfeikaWitness`, 60× *bitul* & *ma'amid*. |
+| `HalachaLib/Ontology.lean` | Pure shared physical *cheftza* vocabulary (97 lines, zero strings). |
+| `HalachaLib/Spec/` | **Tier 1 (Human-Auditable Law):** `BasicKashrus.lean`, `YorehDeah/Siman87.lean` (368 lines, 13 isolated `SeifNN` blocks with verbatim Hebrew SA & Rema), `YorehDeah/Taaruvos.lean`, `YorehDeah/NatBarNat.lean`. |
+| `HalachaLib/Text/` | **Tier 2 (Display & Citation Cards):** `Ontology.lean` (87 lines), `YorehDeah/Siman87.lean` (242 lines). |
+| `HalachaLib/Proofs/` | **Tier 3 (Kernel-Checked Proofs & Receipts):** Constructive `*Deriv` trees, soundness/trace-equivalence/safety theorems, and `PsakReceipt` builders. |
+| `HalachaLib/YorehDeah/CompoundPsak.lean` | Multi-Siman `KitchenScenario` composer with dynamic domain tracking and `.contestedSafek` taint preservation. |
+| `Cli/AskPsakLib.lean` & `Cli/AskPsak.lean` | Deterministic CLI (`--smoke`, `--preset`, `siman87`, `chanan`, `natbarnat`, `--map`, `--format md\|json`). |
+| `Tests/GoldenTeshuvos.lean` & `Tests/AxiomAndShitaAudit.lean` | 14 compile-time golden *teshuvah* theorems + automatic full-environment `Lean.collectAxioms` gate covering `HalachaLib`, `Tests`, and `Cli`. |
+| `docs/sources/YD_anchors.md` | Pinned primary-source catalog (94/94 `SourceAnchor.id`s and 10/10 `DisputeMeta.id`s synced verbatim). |
+| `ci/audit_guards.sh` & `.github/workflows/ci.yml` | Static CI guardrails (banned constructs, `Spec/` import boundary, Rule A wildcard lint, per-`SeifNN` SHA-256 manifest, `jq` JSON schema validation). |
+| `.agents/skills/` | Repeatable agent skills enforcing our architecture: `siman-authoring`, `halacha-boundary-audit`, and `text-drift-audit`. |
 
 ---
 
-## Roadmap
+## Contributing & Agent Skills
 
-- **Compound Kitchen Pipeline:** Chain `NatBarNat` → `Taaruvos` → `Siman87` into multi-step utensil-and-pot cascades where 3+ *machlokos* interact simultaneously.
-- **Formal *Lomdus* / *Sfek Sfeika* Engine (Shach YD 110):** Model *Chazakah*, *Rov*, *Mithapech*, and competing *chakiros* (*Shach* vs. *R' Shimon Shkop*) to verify and discover *nafkah minahs*.
-- **Temporal Halacha (YD Siman 89):** Event-timeline state machine for waiting between meat and dairy (*kinuach v'hadachah*, *tavshil shel basar*, aged cheese, 1/3/6-hour *minhagim*).
-- **Golden *Teshuvos* Benchmark:** Cross-check formalizations against classic *she'eilos* from *Nosei Keilim* and modern *Poskim* to audit halachic fidelity, not just internal consistency.
-
----
-
-## Contributing
-
-Contributions from **both** worlds are deeply welcome—see [CONTRIBUTING.md](CONTRIBUTING.md) for our Lean 4 and halachic fidelity guardrails:
-- ***Talmidei Chachamim* & Halacha Reviewers:** Open an issue whenever a modeled rule misses a nuance in *Shulchan Aruch*, *Rema*, *Shach*, *Taz*, or *Pri Megadim*—or suggest classic *she'eilos* for our golden test suite.
-- **Lean 4 / Formal-Methods Engineers:** Help extend the declarative proof systems, sharpen automation/tactics, or build new *Simanim* and *Lomdus* modules. Every PR is automatically checked by CI with `-DwarningAsError=true` and an automatic full-environment `Lean.collectAxioms` scan guaranteeing `0 sorry`, `0 trustCompiler`, `0 custom axioms`, and zero warnings.
+Contributions from **both** *Talmidei Chachamim* and Lean 4 engineers are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and our repository skills under `.agents/skills/`:
+- **[`siman-authoring`](.agents/skills/siman-authoring/SKILL.md):** Recipe for authoring or upgrading a Siman in the 3-tier `Spec/` + `Text/` + `Proofs/` layout with verbatim Hebrew primary texts.
+- **[`halacha-boundary-audit`](.agents/skills/halacha-boundary-audit/SKILL.md):** Blind adversarial 6-part *Kushyos* + Lean TCB audit protocol.
+- **[`text-drift-audit`](.agents/skills/text-drift-audit/SKILL.md):** Fast Tier-2 audit verifying `.pretty`, `SourceAnchor`, and `DisputeMeta` text matches the Lean spec and `docs/sources/YD_anchors.md`.
 
 ## License
 

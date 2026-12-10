@@ -1,13 +1,15 @@
 import Lean
 import HalachaLib
+import Tests.GoldenTeshuvos
+import Cli.AskPsakLib
 
 /-!
 # `Tests.AxiomAndShitaAudit` — Automatic Full-Environment Axiom Audit & Multi-Siman CLI
 
 1. **Automatic Compile-Time Axiom Audit** (`Lean.collectAxioms` over the entire `Environment`):
-   Scans EVERY theorem and definition in the `HalachaLib` namespace automatically—no
-   manual allowlist that can go stale! Fails compilation if ANY declaration depends on
-   `sorryAx`, `Lean.trustCompiler`, or any non-standard custom axiom.
+   Scans EVERY theorem and definition in the `HalachaLib`, `Tests`, and `Cli` namespaces
+   automatically—no manual allowlist that can go stale! Fails compilation if ANY declaration
+   depends on `sorryAx`, `Lean.trustCompiler`, or any non-standard custom axiom.
 2. **Uniform Dispute-Driven CLI (`main`)**:
    Demonstrates Siman 87 (*Basar B'Chalav* + *BasicKashrus*), *Chanan* (YD 92:1–4),
    Multi-Ingredient *Ta'aruvos* (YD 98–101), and *Nat bar Nat* + *Davar Charif*
@@ -26,7 +28,7 @@ def allowedAxioms : List Name :=
 
 private def isProjectDecl (nm : Name) : Bool :=
   let userNm := (privateToUserName? nm).getD nm
-  (userNm.getRoot == `HalachaLib || userNm.getRoot == `Tests) &&
+  (userNm.getRoot == `HalachaLib || userNm.getRoot == `Tests || userNm.getRoot == `Cli) &&
     !userNm.isInternal && !userNm.isInternalDetail
 
 /-- **Trace-Guided Scalability & Short-Circuiting Verification:**
