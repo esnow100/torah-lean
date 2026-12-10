@@ -25,19 +25,19 @@ inductive MilkBasicKashrusDeriv (liq : MilkSubstance) (act : MixtureAction) : Sc
       MilkBasicKashrusDeriv liq act (.notApplicable .maachalosAsuros anchorYD81CookOrBenefit.toCitation)
   | non_kosher_animal_milk_lav
       (st : MixtureState) (h_act : act = .eat st)
-      (src : AnimalKind)
-      (h_liq : (∃ b, liq = .liveAnimalMilk src b) ∨ liq = .deadAnimalMilk src ∨ liq = .maleAnimalMilk src)
-      (h_non_kosher : Seif01.isNonKosherMilkSource src = true) :
+      (src : AnimalKind) (sh : ShechitaStatus)
+      (h_liq : (∃ b, liq = .liveAnimalMilk src b sh) ∨ liq = .deadAnimalMilk src sh ∨ liq = .maleAnimalMilk src sh)
+      (h_non_kosher : Seif01.isNonKosherMilkSource src sh = true) :
       MilkBasicKashrusDeriv liq act (.applies .maachalosAsuros .doraisa anchorYD81NonKosherMilk.toCitation)
   | kosher_species_milk_permitted
       (st : MixtureState) (h_act : act = .eat st)
-      (src : AnimalKind)
-      (h_liq : (∃ b, liq = .liveAnimalMilk src b) ∨ liq = .deadAnimalMilk src ∨ liq = .maleAnimalMilk src)
-      (h_kosher : Seif05.isKosherMilkSource src = true) :
+      (src : AnimalKind) (sh : ShechitaStatus)
+      (h_liq : (∃ b, liq = .liveAnimalMilk src b sh) ∨ liq = .deadAnimalMilk src sh ∨ liq = .maleAnimalMilk src sh)
+      (h_kosher : Seif05.isKosherMilkSource src sh = true) :
       MilkBasicKashrusDeriv liq act (.notApplicable .maachalosAsuros anchorYD81KosherMilk.toCitation)
   | human_milk_no_baseline_issur
-      (st : MixtureState) (h_act : act = .eat st)
-      (h_liq : (∃ b, liq = .liveAnimalMilk .human b) ∨ liq = .deadAnimalMilk .human ∨ liq = .maleAnimalMilk .human) :
+      (st : MixtureState) (h_act : act = .eat st) (sh : ShechitaStatus)
+      (h_liq : (∃ b, liq = .liveAnimalMilk .human b sh) ∨ liq = .deadAnimalMilk .human sh ∨ liq = .maleAnimalMilk .human sh) :
       MilkBasicKashrusDeriv liq act (.notApplicable .maachalosAsuros anchorYD81HumanMilk.toCitation)
   | non_animal_or_derived_liquid_permitted
       (st : MixtureState) (h_act : act = .eat st)
@@ -48,9 +48,9 @@ inductive MilkBasicKashrusDeriv (liq : MilkSubstance) (act : MixtureAction) : Sc
 def MilkBasicKashrusDeriv.findings {liq : MilkSubstance} {act : MixtureAction} {v : ScopedVerdict} :
     MilkBasicKashrusDeriv liq act v → List IssurFinding
   | .non_eating_action _                          => []
-  | .non_kosher_animal_milk_lav _ _ _ _ _         => [⟨.maachalosAsuros, .doraisa .lav, anchorYD81NonKosherMilk⟩]
-  | .kosher_species_milk_permitted _ _ _ _ _      => []
-  | .human_milk_no_baseline_issur _ _ _           => []
+  | .non_kosher_animal_milk_lav _ _ _ _ _ _       => [⟨.maachalosAsuros, .doraisa .lav, anchorYD81NonKosherMilk⟩]
+  | .kosher_species_milk_permitted _ _ _ _ _ _    => []
+  | .human_milk_no_baseline_issur _ _ _ _         => []
   | .non_animal_or_derived_liquid_permitted _ _ _ => []
 
 def MilkBasicKashrusDeriv.toDerivationNode {liq : MilkSubstance} {act : MixtureAction} {v : ScopedVerdict} :
@@ -60,17 +60,17 @@ def MilkBasicKashrusDeriv.toDerivationNode {liq : MilkSubstance} {act : MixtureA
       "Baseline Ma'achalos Asuros on milk does not forbid cooking or hana'ah -> Not Applicable"
       anchorYD81CookOrBenefit
       [("liquid", liq.pretty), ("action", act.pretty)] [] []
-  | .non_kosher_animal_milk_lav _ _ _ _ _ =>
+  | .non_kosher_animal_milk_lav _ _ _ _ _ _ =>
     .node "YD81.1.non_kosher_animal_milk_lav"
       "Consuming milk of a non-kosher or treifah/neveilah animal (SA YD 81:1) -> ASSUR (D'Oraisa — Lav)"
       anchorYD81NonKosherMilk
       [("liquid", liq.pretty), ("action", act.pretty), ("severity", "D'Oraisa — Lav (Malkos)")] [] []
-  | .kosher_species_milk_permitted _ _ _ _ _ =>
+  | .kosher_species_milk_permitted _ _ _ _ _ _ =>
     .node "YD81.5.kosher_species_milk_permitted"
       "Milk from kosher species has no baseline Ma'achalos Asuros prohibition -> Not Applicable"
       anchorYD81KosherMilk
       [("liquid", liq.pretty), ("action", act.pretty)] [] []
-  | .human_milk_no_baseline_issur _ _ _ =>
+  | .human_milk_no_baseline_issur _ _ _ _ =>
     .node "YD81.7.human_milk_no_baseline_issur"
       "Expressed human milk has no baseline Ma'achalos Asuros prohibition -> Not Applicable (check YD 87:4 Mar'is Ayin separately)"
       anchorYD81HumanMilk
@@ -81,6 +81,32 @@ def MilkBasicKashrusDeriv.toDerivationNode {liq : MilkSubstance} {act : MixtureA
       anchorYD81NonAnimalLiquid
       [("liquid", liq.pretty), ("action", act.pretty)] [] []
 
+private def deriveAnimalMilkEating
+    {liq : MilkSubstance} {act : MixtureAction} (st : MixtureState) (h_act : act = .eat st)
+    (src : AnimalKind) (sh : ShechitaStatus)
+    (h_liq : (∃ b, liq = .liveAnimalMilk src b sh) ∨ liq = .deadAnimalMilk src sh ∨ liq = .maleAnimalMilk src sh) :
+    Σ v : ScopedVerdict, MilkBasicKashrusDeriv liq act v :=
+  match src with
+  | .behemahTemeah => ⟨_, .non_kosher_animal_milk_lav st h_act .behemahTemeah sh h_liq rfl⟩
+  | .human         => ⟨_, .human_milk_no_baseline_issur st h_act sh h_liq⟩
+  | .dagTahor      => ⟨_, .kosher_species_milk_permitted st h_act .dagTahor sh h_liq rfl⟩
+  | .chagavTahor   => ⟨_, .kosher_species_milk_permitted st h_act .chagavTahor sh h_liq rfl⟩
+  | .behemahTehorah s =>
+    match sh with
+    | .kosher   => ⟨_, .kosher_species_milk_permitted st h_act (.behemahTehorah s) .kosher h_liq rfl⟩
+    | .neveilah => ⟨_, .non_kosher_animal_milk_lav st h_act (.behemahTehorah s) .neveilah h_liq rfl⟩
+    | .treifah  => ⟨_, .non_kosher_animal_milk_lav st h_act (.behemahTehorah s) .treifah h_liq rfl⟩
+  | .chayahTehorah =>
+    match sh with
+    | .kosher   => ⟨_, .kosher_species_milk_permitted st h_act .chayahTehorah .kosher h_liq rfl⟩
+    | .neveilah => ⟨_, .non_kosher_animal_milk_lav st h_act .chayahTehorah .neveilah h_liq rfl⟩
+    | .treifah  => ⟨_, .non_kosher_animal_milk_lav st h_act .chayahTehorah .treifah h_liq rfl⟩
+  | .ofTahor =>
+    match sh with
+    | .kosher   => ⟨_, .kosher_species_milk_permitted st h_act .ofTahor .kosher h_liq rfl⟩
+    | .neveilah => ⟨_, .non_kosher_animal_milk_lav st h_act .ofTahor .neveilah h_liq rfl⟩
+    | .treifah  => ⟨_, .non_kosher_animal_milk_lav st h_act .ofTahor .treifah h_liq rfl⟩
+
 /-- Exhaustive constructive deriver for `MilkSubstance` baseline kashrus (Rule A exhaustive, zero wildcards). -/
 def deriveMilkBasicKashrus (liq : MilkSubstance) (act : MixtureAction) :
     Σ v : ScopedVerdict, MilkBasicKashrusDeriv liq act v :=
@@ -89,36 +115,9 @@ def deriveMilkBasicKashrus (liq : MilkSubstance) (act : MixtureAction) :
   | .benefit _ => ⟨_, .non_eating_action trivial⟩
   | .eat st =>
     match liq with
-    | .liveAnimalMilk src b =>
-      match src with
-      | .behemahTemeah            => ⟨_, .non_kosher_animal_milk_lav st rfl .behemahTemeah (Or.inl ⟨b, rfl⟩) rfl⟩
-      | .behemahTehorahNeveilah s => ⟨_, .non_kosher_animal_milk_lav st rfl (.behemahTehorahNeveilah s) (Or.inl ⟨b, rfl⟩) rfl⟩
-      | .human                    => ⟨_, .human_milk_no_baseline_issur st rfl (Or.inl ⟨b, rfl⟩)⟩
-      | .behemahTehorah s         => ⟨_, .kosher_species_milk_permitted st rfl (.behemahTehorah s) (Or.inl ⟨b, rfl⟩) rfl⟩
-      | .chayahTehorah            => ⟨_, .kosher_species_milk_permitted st rfl .chayahTehorah (Or.inl ⟨b, rfl⟩) rfl⟩
-      | .ofTahor                  => ⟨_, .kosher_species_milk_permitted st rfl .ofTahor (Or.inl ⟨b, rfl⟩) rfl⟩
-      | .dagTahor                 => ⟨_, .kosher_species_milk_permitted st rfl .dagTahor (Or.inl ⟨b, rfl⟩) rfl⟩
-      | .chagavTahor              => ⟨_, .kosher_species_milk_permitted st rfl .chagavTahor (Or.inl ⟨b, rfl⟩) rfl⟩
-    | .deadAnimalMilk src =>
-      match src with
-      | .behemahTemeah            => ⟨_, .non_kosher_animal_milk_lav st rfl .behemahTemeah (Or.inr (Or.inl rfl)) rfl⟩
-      | .behemahTehorahNeveilah s => ⟨_, .non_kosher_animal_milk_lav st rfl (.behemahTehorahNeveilah s) (Or.inr (Or.inl rfl)) rfl⟩
-      | .human                    => ⟨_, .human_milk_no_baseline_issur st rfl (Or.inr (Or.inl rfl))⟩
-      | .behemahTehorah s         => ⟨_, .kosher_species_milk_permitted st rfl (.behemahTehorah s) (Or.inr (Or.inl rfl)) rfl⟩
-      | .chayahTehorah            => ⟨_, .kosher_species_milk_permitted st rfl .chayahTehorah (Or.inr (Or.inl rfl)) rfl⟩
-      | .ofTahor                  => ⟨_, .kosher_species_milk_permitted st rfl .ofTahor (Or.inr (Or.inl rfl)) rfl⟩
-      | .dagTahor                 => ⟨_, .kosher_species_milk_permitted st rfl .dagTahor (Or.inr (Or.inl rfl)) rfl⟩
-      | .chagavTahor              => ⟨_, .kosher_species_milk_permitted st rfl .chagavTahor (Or.inr (Or.inl rfl)) rfl⟩
-    | .maleAnimalMilk src =>
-      match src with
-      | .behemahTemeah            => ⟨_, .non_kosher_animal_milk_lav st rfl .behemahTemeah (Or.inr (Or.inr rfl)) rfl⟩
-      | .behemahTehorahNeveilah s => ⟨_, .non_kosher_animal_milk_lav st rfl (.behemahTehorahNeveilah s) (Or.inr (Or.inr rfl)) rfl⟩
-      | .human                    => ⟨_, .human_milk_no_baseline_issur st rfl (Or.inr (Or.inr rfl))⟩
-      | .behemahTehorah s         => ⟨_, .kosher_species_milk_permitted st rfl (.behemahTehorah s) (Or.inr (Or.inr rfl)) rfl⟩
-      | .chayahTehorah            => ⟨_, .kosher_species_milk_permitted st rfl .chayahTehorah (Or.inr (Or.inr rfl)) rfl⟩
-      | .ofTahor                  => ⟨_, .kosher_species_milk_permitted st rfl .ofTahor (Or.inr (Or.inr rfl)) rfl⟩
-      | .dagTahor                 => ⟨_, .kosher_species_milk_permitted st rfl .dagTahor (Or.inr (Or.inr rfl)) rfl⟩
-      | .chagavTahor              => ⟨_, .kosher_species_milk_permitted st rfl .chagavTahor (Or.inr (Or.inr rfl)) rfl⟩
+    | .liveAnimalMilk src b sh => deriveAnimalMilkEating st rfl src sh (Or.inl ⟨b, rfl⟩)
+    | .deadAnimalMilk src sh   => deriveAnimalMilkEating st rfl src sh (Or.inr (Or.inl rfl))
+    | .maleAnimalMilk src sh   => deriveAnimalMilkEating st rfl src sh (Or.inr (Or.inr rfl))
     | .rawWheyNesiuvai =>
       ⟨_, .non_animal_or_derived_liquid_permitted st rfl (Or.inl rfl)⟩
     | .boiledClearWheyWater =>
@@ -140,26 +139,32 @@ theorem deriveMilkBasicKashrus_eq_eval (liq : MilkSubstance) (act : MixtureActio
   | benefit _ => rfl
   | eat _ =>
     cases liq with
-    | liveAnimalMilk src _ | deadAnimalMilk src | maleAnimalMilk src =>
-      cases src <;> rfl
+    | liveAnimalMilk src _ sh | deadAnimalMilk src sh | maleAnimalMilk src sh =>
+      cases src <;> cases sh <;> rfl
     | rawWheyNesiuvai | boiledClearWheyWater | stomachMilkTzalul
     | stomachMilkKarush | pareveSubstitute => rfl
 
 /-- **Adversarial Safety Invariant:** Consuming milk of a non-kosher mammal (`live`, `dead`, or `male`)
 ALWAYS evaluates to `.assur .doraisa`. -/
-theorem nonKosher_live_milk_assur_doraisa (isMom : Bool) (st : MixtureState) :
-    (evalMilkBasicKashrus (.liveAnimalMilk .behemahTemeah isMom) (.eat st)).floorRuling =
+theorem nonKosher_live_milk_assur_doraisa (isMom : Bool) (sh : ShechitaStatus) (st : MixtureState) :
+    (evalMilkBasicKashrus (.liveAnimalMilk .behemahTemeah isMom sh) (.eat st)).floorRuling =
+      .assur .doraisa := rfl
+
+/-- **SA YD 81:1 *Treifah* Milk Safety Invariant:** Consuming milk of a *treifah* kosher cow ALWAYS
+evaluates to `.assur .doraisa`. -/
+theorem treifah_cow_milk_assur_doraisa (s : KosherLivestock) (isMom : Bool) (st : MixtureState) :
+    (evalMilkBasicKashrus (.liveAnimalMilk (.behemahTehorah s) isMom .treifah) (.eat st)).floorRuling =
       .assur .doraisa := rfl
 
 /-- **Fine-Grained Severity Theorem (Non-Kosher Milk = *Lav*):** Consuming non-kosher animal milk
 records the `.doraisa .lav` rung (`SA.YD.81.1`). -/
-theorem deriveMilkBasicKashrus_nonKosher_is_lav (isMom : Bool) (st : MixtureState) :
-    (deriveMilkBasicKashrus (.liveAnimalMilk .behemahTemeah isMom) (.eat st)).2.findings =
+theorem deriveMilkBasicKashrus_nonKosher_is_lav (isMom : Bool) (sh : ShechitaStatus) (st : MixtureState) :
+    (deriveMilkBasicKashrus (.liveAnimalMilk .behemahTemeah isMom sh) (.eat st)).2.findings =
       [⟨.maachalosAsuros, .doraisa .lav, anchorYD81NonKosherMilk⟩] := rfl
 
 /-- **SA YD 81:7 Invariant:** Expressed human milk has no baseline *Ma'achalos Asuros* prohibition
 (YD 87:4 *Mar'is Ayin* with meat is evaluated separately). -/
-theorem human_milk_no_baseline_issur (isMom : Bool) (st : MixtureState) :
-    (evalMilkBasicKashrus (.liveAnimalMilk .human isMom) (.eat st)).floorRuling = .mutar := rfl
+theorem human_milk_no_baseline_issur (isMom : Bool) (sh : ShechitaStatus) (st : MixtureState) :
+    (evalMilkBasicKashrus (.liveAnimalMilk .human isMom sh) (.eat st)).floorRuling = .mutar := rfl
 
 end HalachaLib.YorehDeah.Siman81

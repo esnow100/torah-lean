@@ -42,29 +42,28 @@ def BloodEatingDeriv.toDerivationNode {k : AnimalKind} {v : ScopedVerdict}
     .node "YD66.1.torah_blood_kares"
       "Eating blood of mammal/game/poultry -> ASSUR (D'Oraisa — Kares)"
       anchorYD66TorahDam
-      [("meat", (MeatPortion.mk k .blood).pretty), ("action", actLabel), ("severity", "D'Oraisa — Kares")] [] []
+      [("meat", (MeatPortion.mk k .blood .kosher).pretty), ("action", actLabel), ("severity", "D'Oraisa — Kares")] [] []
   | .human_blood_maris_ayin _ =>
     .node "YD66.10.human_blood_maris_ayin"
       "Eating separated human blood -> ASSUR (D'Rabbanan — Mar'is Ayin)"
       anchorYD66HumanBlood
-      [("meat", (MeatPortion.mk k .blood).pretty), ("action", actLabel)] [] []
+      [("meat", (MeatPortion.mk k .blood .kosher).pretty), ("action", actLabel)] [] []
   | .fish_or_locust_blood_excluded _ =>
     .node "YD66.9.fish_or_locust_blood_excluded"
       "Fish/locust blood is excluded from Torah Dam -> Not Applicable (Torah Dam)"
       anchorYD66FishLocustBlood
-      [("meat", (MeatPortion.mk k .blood).pretty), ("action", actLabel)] [] []
+      [("meat", (MeatPortion.mk k .blood .kosher).pretty), ("action", actLabel)] [] []
 
 /-- Exhaustive constructive deriver for SA YD 66 blood eating (Rule A exhaustive, zero wildcards). -/
 def deriveBloodEating (k : AnimalKind) : Σ v : ScopedVerdict, BloodEatingDeriv k v :=
   match k with
-  | .behemahTehorah _         => ⟨_, .torah_blood_kares rfl⟩
-  | .behemahTehorahNeveilah _ => ⟨_, .torah_blood_kares rfl⟩
-  | .behemahTemeah            => ⟨_, .torah_blood_kares rfl⟩
-  | .chayahTehorah            => ⟨_, .torah_blood_kares rfl⟩
-  | .ofTahor                  => ⟨_, .torah_blood_kares rfl⟩
-  | .human                    => ⟨_, .human_blood_maris_ayin rfl⟩
-  | .dagTahor                 => ⟨_, .fish_or_locust_blood_excluded (Or.inl rfl)⟩
-  | .chagavTahor              => ⟨_, .fish_or_locust_blood_excluded (Or.inr rfl)⟩
+  | .behemahTehorah _ => ⟨_, .torah_blood_kares rfl⟩
+  | .behemahTemeah    => ⟨_, .torah_blood_kares rfl⟩
+  | .chayahTehorah    => ⟨_, .torah_blood_kares rfl⟩
+  | .ofTahor          => ⟨_, .torah_blood_kares rfl⟩
+  | .human            => ⟨_, .human_blood_maris_ayin rfl⟩
+  | .dagTahor         => ⟨_, .fish_or_locust_blood_excluded (Or.inl rfl)⟩
+  | .chagavTahor      => ⟨_, .fish_or_locust_blood_excluded (Or.inr rfl)⟩
 
 /-! ## 2. Kernel-Checked Soundness, Severity & Safety Theorems -/
 

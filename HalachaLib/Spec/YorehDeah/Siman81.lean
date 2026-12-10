@@ -28,10 +28,14 @@ inductive MilkBasicOutcome where
 > **שולחן ערוך יורה דעה פא:א:** חלב בהמה וחיה טמאה או טריפה, וצירה, ומי רגליה -- אסורים כבשרה. -/
 namespace Seif01
 
-/-- Does SA YD 81:1 non-kosher animal milk prohibition apply to this `AnimalKind`? -/
-def isNonKosherMilkSource : AnimalKind → Bool
-  | .behemahTemeah | .behemahTehorahNeveilah _ => true
-  | .behemahTehorah _ | .chayahTehorah | .ofTahor
+/-- Does SA YD 81:1 non-kosher or *treifah*/*neveilah* animal milk prohibition apply? -/
+def isNonKosherMilkSource (k : AnimalKind) (st : ShechitaStatus := .kosher) : Bool :=
+  match k with
+  | .behemahTemeah => true
+  | .behemahTehorah _ | .chayahTehorah | .ofTahor =>
+    match st with
+    | .kosher => false
+    | .neveilah | .treifah => true
   | .dagTahor | .chagavTahor | .human => false
 
 end Seif01
@@ -40,11 +44,15 @@ end Seif01
 > **שולחן ערוך יורה דעה פא:ה:** מי רגלי בהמה וחיה הטהורים, וחלב ומי חלב שלהן -- מותר. -/
 namespace Seif05
 
-/-- Does SA YD 81:5 kosher animal milk permission apply to this `AnimalKind`? -/
-def isKosherMilkSource : AnimalKind → Bool
-  | .behemahTehorah _ | .chayahTehorah | .ofTahor
+/-- Does SA YD 81:5 kosher animal milk permission apply to this `(AnimalKind, ShechitaStatus)`? -/
+def isKosherMilkSource (k : AnimalKind) (st : ShechitaStatus := .kosher) : Bool :=
+  match k with
   | .dagTahor | .chagavTahor => true
-  | .behemahTemeah | .behemahTehorahNeveilah _ | .human => false
+  | .behemahTehorah _ | .chayahTehorah | .ofTahor =>
+    match st with
+    | .kosher => true
+    | .neveilah | .treifah => false
+  | .behemahTemeah | .human => false
 
 end Seif05
 
@@ -55,20 +63,24 @@ namespace Seif07
 /-- Does SA YD 81:7 expressed human milk rule apply to this `AnimalKind`? -/
 def isHumanMilkSource : AnimalKind → Bool
   | .human => true
-  | .behemahTehorah _ | .behemahTehorahNeveilah _ | .behemahTemeah | .chayahTehorah | .ofTahor
+  | .behemahTehorah _ | .behemahTemeah | .chayahTehorah | .ofTahor
   | .dagTahor | .chagavTahor => false
 
 end Seif07
 
 /-! ## Compose Layer — Pure Siman 81 Evaluators -/
 
-/-- Pure eating evaluation for a `MilkSubstance` across all sources (Rule A exhaustive). -/
+/-- Pure eating evaluation for a `MilkSubstance` across all sources and `ShechitaStatus`es (Rule A exhaustive). -/
 def evalMilkEating : MilkSubstance → MilkBasicOutcome
-  | .liveAnimalMilk src _ | .deadAnimalMilk src | .maleAnimalMilk src =>
+  | .liveAnimalMilk src _ st | .deadAnimalMilk src st | .maleAnimalMilk src st =>
     match src with
-    | .behemahTemeah | .behemahTehorahNeveilah _ => .nonKosherMilk .doraisa
-    | .behemahTehorah _ | .chayahTehorah | .ofTahor | .dagTahor | .chagavTahor => .kosherMilkExcluded
-    | .human => .humanMilkExcluded
+    | .behemahTemeah => .nonKosherMilk .doraisa
+    | .human         => .humanMilkExcluded
+    | .dagTahor | .chagavTahor => .kosherMilkExcluded
+    | .behemahTehorah _ | .chayahTehorah | .ofTahor =>
+      match st with
+      | .kosher => .kosherMilkExcluded
+      | .neveilah | .treifah => .nonKosherMilk .doraisa
   | .rawWheyNesiuvai | .boiledClearWheyWater | .stomachMilkTzalul
   | .stomachMilkKarush | .pareveSubstitute =>
     .nonAnimalLiquidExcluded

@@ -36,7 +36,14 @@ def Seif01.anchorNeveilahFlesh : SourceAnchor :=
     corpus := .chumash
     division := "Devarim"
     ref := "Devarim 14:21 / Rambam MA 4:1"
-    principle := "Flesh/parts of a non-kosher-slaughtered kosher animal (neveilah/treifah) are Assur D'Oraisa (Lav) to eat (and permitted in hana'ah on their own)" }
+    principle := "Flesh/parts of a non-kosher-slaughtered kosher animal (neveilah) are Assur D'Oraisa (Lav) to eat (and permitted in hana'ah on their own)" }
+
+def Seif01.anchorTreifahFlesh : SourceAnchor :=
+  { id := "SHEMOS.22.30.treifah"
+    corpus := .chumash
+    division := "Shemos"
+    ref := "Shemos 22:30 / Rambam MA 4:6"
+    principle := "Flesh/parts of a treifah kosher animal (behemah, chayah, or of) are Assur D'Oraisa (Lav) to eat (and permitted in hana'ah on their own)" }
 
 def Seif01.anchorHumanFlesh : SourceAnchor :=
   { id := "RAMBAM.MA.2.3"
@@ -55,6 +62,7 @@ def Seif01.anchorKosherSpecies : SourceAnchor :=
 abbrev anchorYD79CookOrBenefit : SourceAnchor := Seif01.anchorCookOrBenefit
 abbrev anchorYD79NonKosherFlesh : SourceAnchor := Seif01.anchorNonKosherFlesh
 abbrev anchorYD79NeveilahFlesh : SourceAnchor := Seif01.anchorNeveilahFlesh
+abbrev anchorYD79TreifahFlesh : SourceAnchor := Seif01.anchorTreifahFlesh
 abbrev anchorYD79HumanFlesh : SourceAnchor := Seif01.anchorHumanFlesh
 abbrev anchorYD79KosherSpecies : SourceAnchor := Seif01.anchorKosherSpecies
 
@@ -62,13 +70,14 @@ abbrev anchorYD79KosherSpecies : SourceAnchor := Seif01.anchorKosherSpecies
 
 /-- Attach canonical citations to a pure `FleshEatingOutcome`. -/
 def FleshEatingOutcome.toScopedVerdict : FleshEatingOutcome → ScopedVerdict
-  | .nonKosherFlesh tier  => .applies .maachalosAsuros tier anchorYD79NonKosherFlesh.toCitation
-  | .neveilahFlesh tier   => .applies .maachalosAsuros tier anchorYD79NeveilahFlesh.toCitation
-  | .humanFlesh tier      => .applies .maachalosAsuros tier anchorYD79HumanFlesh.toCitation
+  | .nonKosherFlesh tier   => .applies .maachalosAsuros tier anchorYD79NonKosherFlesh.toCitation
+  | .neveilahFlesh tier    => .applies .maachalosAsuros tier anchorYD79NeveilahFlesh.toCitation
+  | .treifahFlesh tier     => .applies .maachalosAsuros tier anchorYD79TreifahFlesh.toCitation
+  | .humanFlesh tier       => .applies .maachalosAsuros tier anchorYD79HumanFlesh.toCitation
   | .kosherSpeciesExcluded => .notApplicable .maachalosAsuros anchorYD79KosherSpecies.toCitation
 
-/-- Citation-bearing flesh-eating evaluation for SA YD 79:1. -/
-def evalFleshEatingVerdict (k : AnimalKind) : ScopedVerdict :=
-  (evalFleshEating k).toScopedVerdict
+/-- Citation-bearing flesh-eating evaluation for SA YD 79:1 / Devarim 14:21 / Shemos 22:30. -/
+def evalFleshEatingVerdict (k : AnimalKind) (st : ShechitaStatus := .kosher) : ScopedVerdict :=
+  (evalFleshEating k st).toScopedVerdict
 
 end HalachaLib.YorehDeah.Siman79

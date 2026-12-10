@@ -140,7 +140,7 @@ private def evalPreset (name : String) : Except String PresetOutput :=
   | "egg-meorah-bgidin" =>
     let egg : UnlaidEggState := { hasWhite := true, hasHardShell := true, attachedToGidin := true }
     let mix : FoodMixture :=
-      ⟨⟨.ofTahor, .eggUnlaid egg⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.ofTahor, .eggUnlaid egg, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let mapping : MetziusMapping :=
       { userDetail := "unlaid egg with white + hard shell still attached to hen's sinews (מעורה בגידין)"
         mappedGeder := "UnlaidEggState { hasWhite := true, hasHardShell := true, attachedToGidin := true }"
@@ -153,7 +153,7 @@ private def evalPreset (name : String) : Except String PresetOutput :=
   | "egg-soft-shell" =>
     let egg : UnlaidEggState := { hasWhite := true, hasHardShell := false, attachedToGidin := false }
     let mix : FoodMixture :=
-      ⟨⟨.ofTahor, .eggUnlaid egg⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.ofTahor, .eggUnlaid egg, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let mapping : MetziusMapping :=
       { userDetail := "detached unlaid egg with white + yolk but soft membrane (no hard shell)"
         mappedGeder := "UnlaidEggState { hasWhite := true, hasHardShell := false, attachedToGidin := false }"
@@ -164,14 +164,14 @@ private def evalPreset (name : String) : Except String PresetOutput :=
       mix (.eat .cold)).withMetziusMappings [mapping]
     .ok (.single r)
   | "almond-milk-diff" =>
-    let almondNo  : FoodMixture := ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, false, .lchatchila⟩
+    let almondNo  : FoodMixture := ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .pareveSubstitute, false, .lchatchila⟩
     let almondYes : FoodMixture := { almondNo with hasHeker := true }
     let rNo  := evalSiman87Receipt "Rema YD 87:3 — Beef in Almond Milk WITHOUT Visible Almonds (No Heker)" almondNo (.eat (.cooked .fire))
     let rYes := evalSiman87Receipt "Rema YD 87:3 — Beef in Almond Milk WITH Visible Almonds (Heker)" almondYes (.eat (.cooked .fire))
     .ok (.diff rNo rYes)
   | "chalav-zachar" =>
     let mix : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .flesh⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩
+      ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩
     let r := evalSiman87Receipt
       "SA & Rema YD 87:6 — Beef Cooked in Male Cow Milk (Chalav Zachar)"
       mix (.eat (.cooked .fire))
@@ -209,7 +209,7 @@ private def evalPreset (name : String) : Except String PresetOutput :=
     .ok (.single r)
   | "compound-kitchen" =>
     let beefOatHeker : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩
+      ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .pareveSubstitute, true, .lchatchila⟩
     let cleanDairyPot : Utensil := ⟨.dairy, true, false⟩
     let oatMapping : MetziusMapping :=
       { userDetail := "commercial oat milk served with visible carton/oats"
@@ -241,34 +241,53 @@ private structure Siman87Opts where
   title            : String := "Siman 87 Structured Query"
   meatKind         : AnimalKind := .behemahTehorah .shor
   meatKindExplicit : Bool := false
+  meatStatus       : ShechitaStatus := .kosher
   meatPartTag      : String := "flesh"
   hasWhite         : Bool := true
   hasHardShell     : Bool := true
   attachedToGidin  : Bool := false
   eggFlagsExplicit : Bool := false
   milk             : MilkSubstance := .liveAnimalMilk (.behemahTehorah .shor) false
+  milkStatus       : ShechitaStatus := .kosher
   action           : MixtureAction := .eat (.cooked .fire)
   ctx              : RulingContext := .lchatchila
   heker            : Bool := false
   mappings         : List MetziusMapping := []
   format           : OutputFormat := .md
 
-private def parseMeatKind (val : String) : Except String AnimalKind :=
+private def parseShechitaStatus (flag val : String) : Except String ShechitaStatus :=
   match val with
-  | "cow"                            => .ok (.behemahTehorah .shor)
-  | "sheep"                          => .ok (.behemahTehorah .seh)
-  | "goat"                           => .ok (.behemahTehorah .ez)
-  | "cow_neveilah" | "beef_neveilah" => .ok (.behemahTehorahNeveilah .shor)
-  | "sheep_neveilah"                 => .ok (.behemahTehorahNeveilah .seh)
-  | "goat_neveilah"                  => .ok (.behemahTehorahNeveilah .ez)
-  | "nonkosher"                      => .ok .behemahTemeah
-  | "chayah"                         => .ok .chayahTehorah
-  | "poultry"                        => .ok .ofTahor
-  | "fish"                           => .ok .dagTahor
-  | "locust"                         => .ok .chagavTahor
-  | "human"                          => .ok .human
+  | "kosher" | "shechutah" => .ok .kosher
+  | "neveilah"             => .ok .neveilah
+  | "treifah"              => .ok .treifah
+  | other => .error s!"Invalid {flag} '{other}' (expected: kosher | neveilah | treifah)"
+
+private def parseMeatKind (val : String) : Except String (AnimalKind × Option ShechitaStatus) :=
+  match val with
+  | "cow" | "beef"                   => .ok (.behemahTehorah .shor, none)
+  | "sheep"                          => .ok (.behemahTehorah .seh, none)
+  | "goat"                           => .ok (.behemahTehorah .ez, none)
+  | "cow_neveilah" | "beef_neveilah" => .ok (.behemahTehorah .shor, some .neveilah)
+  | "sheep_neveilah"                 => .ok (.behemahTehorah .seh, some .neveilah)
+  | "goat_neveilah"                  => .ok (.behemahTehorah .ez, some .neveilah)
+  | "nonkosher"                      => .ok (.behemahTemeah, none)
+  | "chayah"                         => .ok (.chayahTehorah, none)
+  | "poultry"                        => .ok (.ofTahor, none)
+  | "fish"                           => .ok (.dagTahor, none)
+  | "locust"                         => .ok (.chagavTahor, none)
+  | "human"                          => .ok (.human, none)
   | other =>
-    .error s!"Invalid --meat-kind '{other}' (expected: cow | sheep | goat | cow_neveilah | sheep_neveilah | goat_neveilah | nonkosher | chayah | poultry | fish | locust | human)"
+    .error s!"Invalid --meat-kind '{other}' (expected: cow | sheep | goat | nonkosher | chayah | poultry | fish | locust | human; combine with --meat-status kosher|neveilah|treifah)"
+
+private def applyMilkStatus (sh : ShechitaStatus) : MilkSubstance → MilkSubstance
+  | .liveAnimalMilk src mom _ => .liveAnimalMilk src mom sh
+  | .deadAnimalMilk src _     => .deadAnimalMilk src sh
+  | .maleAnimalMilk src _     => .maleAnimalMilk src sh
+  | .rawWheyNesiuvai          => .rawWheyNesiuvai
+  | .boiledClearWheyWater     => .boiledClearWheyWater
+  | .stomachMilkTzalul        => .stomachMilkTzalul
+  | .stomachMilkKarush        => .stomachMilkKarush
+  | .pareveSubstitute         => .pareveSubstitute
 
 private def validateMeatPartTag (val : String) : Except String String :=
   match val with
@@ -324,8 +343,12 @@ private def parseSiman87Args : List String → Siman87Opts → Except String Sim
   | "--title" :: val :: rest, opts =>
     parseSiman87Args rest { opts with title := val }
   | "--meat-kind" :: val :: rest, opts => do
-    let k ← parseMeatKind val
-    parseSiman87Args rest { opts with meatKind := k, meatKindExplicit := true }
+    let (k, sh?) ← parseMeatKind val
+    let st := sh?.getD opts.meatStatus
+    parseSiman87Args rest { opts with meatKind := k, meatStatus := st, meatKindExplicit := true }
+  | "--meat-status" :: val :: rest, opts => do
+    let st ← parseShechitaStatus "--meat-status" val
+    parseSiman87Args rest { opts with meatStatus := st }
   | "--meat-part" :: val :: rest, opts => do
     let p ← validateMeatPartTag val
     parseSiman87Args rest { opts with meatPartTag := p }
@@ -341,6 +364,9 @@ private def parseSiman87Args : List String → Siman87Opts → Except String Sim
   | "--milk" :: val :: rest, opts => do
     let m ← parseMilk val
     parseSiman87Args rest { opts with milk := m }
+  | "--milk-status" :: val :: rest, opts => do
+    let st ← parseShechitaStatus "--milk-status" val
+    parseSiman87Args rest { opts with milkStatus := st }
   | "--action" :: val :: rest, opts => do
     let a ← parseAction val
     parseSiman87Args rest { opts with action := a }
@@ -371,11 +397,11 @@ private def runSiman87 (args : List String) : Except String String := do
   if opts.meatPartTag == "egg_unlaid" || opts.meatPartTag == "egg_yolk_only" then
     match opts.meatKind with
     | .ofTahor | .behemahTemeah => pure ()
-    | .behemahTehorah _ | .behemahTehorahNeveilah _ | .chayahTehorah | .human | .dagTahor | .chagavTahor =>
+    | .behemahTehorah _ | .chayahTehorah | .human | .dagTahor | .chagavTahor =>
       throw "Unlaid poultry egg (YD 87:5) is incompatible with non-poultry species; pass --meat-kind poultry (or nonkosher)"
   let mix : FoodMixture :=
-    { meat := ⟨opts.meatKind, buildAnimalPart opts⟩
-      liquid := opts.milk
+    { meat := ⟨opts.meatKind, buildAnimalPart opts, opts.meatStatus⟩
+      liquid := applyMilkStatus opts.milkStatus opts.milk
       hasHeker := opts.heker
       ctx := opts.ctx }
   let r := (evalSiman87Receipt opts.title mix opts.action).withMetziusMappings opts.mappings
@@ -719,10 +745,12 @@ private def usageText : String :=
     , "STRUCTURED QUERY FLAGS:"
     , "  siman87 (Basar B'Chalav + YD 66/79/81):"
     , "    --title <str>"
-    , "    --meat-kind <cow|sheep|goat|cow_neveilah|sheep_neveilah|goat_neveilah|nonkosher|chayah|poultry|fish|locust|human>"
+    , "    --meat-kind <cow|sheep|goat|nonkosher|chayah|poultry|fish|locust|human>"
+    , "    --meat-status <kosher|neveilah|treifah> (default: kosher; orthogonal YD 1–60 status)"
     , "    --meat-part <flesh|shalil|structural|blood|egg_finished|egg_yolk_only|egg_unlaid>"
     , "    --has-white <true|false>  --has-hard-shell <true|false>  --attached-to-gidin <true|false>"
     , "    --milk <cow|sheep|goat|chayah|nonkosher|human|dead_cow|male_cow|raw_whey|boiled_whey|stomach_tzalul|stomach_karush|pareve_sub>"
+    , "    --milk-status <kosher|neveilah|treifah> (default: kosher; SA YD 81:1)"
     , "    --action <cook_fire|cook_smoked|cook_hotsprings|eat_cold|eat_fire|eat_smoked|eat_hotsprings|benefit_cold|benefit_fire|benefit_smoked|benefit_hotsprings>"
     , "    --ctx <lchatchila|bdieved>  --heker <true|false>"
     , "    --map \"<userDetail>|<mappedGeder>|<exact|justified|safek>|<justification>\" (repeatable)"

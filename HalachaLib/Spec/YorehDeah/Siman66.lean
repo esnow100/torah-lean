@@ -29,7 +29,7 @@ namespace Seif01
 /-- Does Torah blood prohibition (*dam*, SA YD 66:1) apply to this `AnimalKind`?
 Applies to kosher/non-kosher mammals, wild game, and poultry; NOT fish, locusts, or humans. -/
 def hasTorahBloodProhibition : AnimalKind → Bool
-  | .behemahTehorah _ | .behemahTehorahNeveilah _ | .behemahTemeah | .chayahTehorah | .ofTahor => true
+  | .behemahTehorah _ | .behemahTemeah | .chayahTehorah | .ofTahor => true
   | .dagTahor | .chagavTahor | .human => false
 
 end Seif01
@@ -41,7 +41,7 @@ namespace Seif09
 /-- Does SA YD 66:1 / 66:9 exclude this species' blood from Torah *Dam*? -/
 def isFishOrLocustBlood : AnimalKind → Bool
   | .dagTahor | .chagavTahor => true
-  | .behemahTehorah _ | .behemahTehorahNeveilah _ | .behemahTemeah | .chayahTehorah | .ofTahor | .human => false
+  | .behemahTehorah _ | .behemahTemeah | .chayahTehorah | .ofTahor | .human => false
 
 /-- Pure *Mar'is Ayin* ruling for fish blood collected in a dish (SA YD 66:9).
 Uses the exact same `applyMarisAyin` primitive from `HalachaLib.Core` as Rema YD 87:3. -/
@@ -57,7 +57,7 @@ namespace Seif10
 /-- Does separated human blood *Mar'is Ayin* (SA YD 66:10) apply to this `AnimalKind`? -/
 def isSeparatedHumanBlood : AnimalKind → Bool
   | .human => true
-  | .behemahTehorah _ | .behemahTehorahNeveilah _ | .behemahTemeah | .chayahTehorah | .ofTahor
+  | .behemahTehorah _ | .behemahTemeah | .chayahTehorah | .ofTahor
   | .dagTahor | .chagavTahor => false
 
 end Seif10
@@ -69,7 +69,7 @@ export Seif09 (evalFishBloodInDishRuling)
 
 /-- Pure eating evaluation for blood (`AnimalPart.blood`) across all `AnimalKind`s (Rule A exhaustive). -/
 def evalBloodEating : AnimalKind → BloodEatingOutcome
-  | .behemahTehorah _ | .behemahTehorahNeveilah _ | .behemahTemeah | .chayahTehorah | .ofTahor => .torahDam .doraisa
+  | .behemahTehorah _ | .behemahTemeah | .chayahTehorah | .ofTahor => .torahDam .doraisa
   | .human => .humanBloodMarisAyin .derabanan
   | .dagTahor | .chagavTahor => .fishOrLocustBloodExcluded
 

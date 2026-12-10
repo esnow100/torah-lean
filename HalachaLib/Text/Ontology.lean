@@ -16,14 +16,23 @@ def KosherLivestock.pretty : KosherLivestock → String
   | .ez   => "goat (ez)"
 
 def AnimalKind.pretty : AnimalKind → String
-  | .behemahTehorah s         => s!"kosher domesticated livestock — {s.pretty}"
-  | .behemahTehorahNeveilah s => s!"non-kosher-slaughtered (neveilah/treifah) kosher livestock — {s.pretty}"
-  | .behemahTemeah            => "non-kosher mammal (behemah temeah)"
-  | .chayahTehorah            => "kosher wild game (chayah tehorah)"
-  | .ofTahor                  => "kosher poultry (of tahor)"
-  | .dagTahor                 => "kosher fish (dag tahor)"
-  | .chagavTahor              => "kosher locust (chagav tahor)"
-  | .human                    => "human"
+  | .behemahTehorah s => s!"kosher domesticated livestock — {s.pretty}"
+  | .behemahTemeah    => "non-kosher mammal (behemah temeah)"
+  | .chayahTehorah    => "kosher wild game (chayah tehorah)"
+  | .ofTahor          => "kosher poultry (of tahor)"
+  | .dagTahor         => "kosher fish (dag tahor)"
+  | .chagavTahor      => "kosher locust (chagav tahor)"
+  | .human            => "human"
+
+def ShechitaStatus.pretty : ShechitaStatus → String
+  | .kosher   => "kosher-slaughtered / healthy"
+  | .neveilah => "neveilah (not validly shechted)"
+  | .treifah  => "treifah (fatal organic defect)"
+
+def ShechitaStatus.suffix : ShechitaStatus → String
+  | .kosher   => ""
+  | .neveilah => " [neveilah — not validly shechted]"
+  | .treifah  => " [treifah — fatal organic defect]"
 
 def UnlaidEggState.pretty (st : UnlaidEggState) : String :=
   let stage :=
@@ -45,19 +54,19 @@ def AnimalPart.pretty : AnimalPart → String
   | .eggUnlaid st          => st.pretty
 
 def MeatPortion.pretty (m : MeatPortion) : String :=
-  s!"{m.part.pretty} of {m.kind.pretty}"
+  s!"{m.part.pretty} of {m.kind.pretty}{m.status.suffix}"
 
 def MilkSubstance.pretty : MilkSubstance → String
-  | .liveAnimalMilk src isMom =>
+  | .liveAnimalMilk src isMom st =>
     let momNote := if isMom then " [mother of the meat]" else ""
-    s!"live milk of {src.pretty}{momNote}"
-  | .deadAnimalMilk src   => s!"post-mortem milk (chalav meisah) of {src.pretty}"
-  | .maleAnimalMilk src   => s!"male animal milk (chalav zachar) of {src.pretty}"
-  | .rawWheyNesiuvai      => "raw first-drainage cheese whey (nesiuvai d'chalva)"
-  | .boiledClearWheyWater => "twice-boiled clear whey water"
-  | .stomachMilkTzalul    => "clear liquid milk found in slaughtered animal's stomach (tzalul)"
-  | .stomachMilkKarush    => "curdled milk found in slaughtered animal's stomach (karush / pirsha)"
-  | .pareveSubstitute     => "pareve milk substitute (e.g., almond/oat/soy milk)"
+    s!"live milk of {src.pretty}{st.suffix}{momNote}"
+  | .deadAnimalMilk src st => s!"post-mortem milk (chalav meisah) of {src.pretty}{st.suffix}"
+  | .maleAnimalMilk src st => s!"male animal milk (chalav zachar) of {src.pretty}{st.suffix}"
+  | .rawWheyNesiuvai       => "raw first-drainage cheese whey (nesiuvai d'chalva)"
+  | .boiledClearWheyWater  => "twice-boiled clear whey water"
+  | .stomachMilkTzalul     => "clear liquid milk found in slaughtered animal's stomach (tzalul)"
+  | .stomachMilkKarush     => "curdled milk found in slaughtered animal's stomach (karush / pirsha)"
+  | .pareveSubstitute      => "pareve milk substitute (e.g., almond/oat/soy milk)"
 
 def CookingMethod.pretty : CookingMethod → String
   | .fire       => "cooked over fire (derech bishul)"

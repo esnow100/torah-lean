@@ -177,11 +177,11 @@ namespace Seif06a
 class MaleAnimalMilkRule where isRabbinicMilk : Bool
 
 def classifyDeadMilk : AnimalKind → MilkTier
-  | .behemahTehorah _ | .behemahTehorahNeveilah _ => .rabbinicMilk
+  | .behemahTehorah _ => .rabbinicMilk
   | .chayahTehorah | .behemahTemeah | .ofTahor | .dagTahor | .chagavTahor | .human => .nonMilk
 
 def classifyMaleMilk [male : MaleAnimalMilkRule] : AnimalKind → MilkTier
-  | .behemahTehorah _ | .behemahTehorahNeveilah _ => if male.isRabbinicMilk then .rabbinicMilk else .nonMilk
+  | .behemahTehorah _ => if male.isRabbinicMilk then .rabbinicMilk else .nonMilk
   | .chayahTehorah | .behemahTemeah | .ofTahor | .dagTahor | .chagavTahor | .human => .nonMilk
 end Seif06a
 
@@ -195,14 +195,17 @@ end Seif06b
 namespace Seif07
 /-! ### Se'if 87:7 — *Shalil* Fetus & Non-Flesh Structural Parts
 > **שולחן ערוך יורה דעה פז:ז:** המבשל שליל בחלב חייב וכן האוכלו אבל המבשל שליא או עור וגידים ועצמות ועיקרי קרנים וטלפים הרכים פטור וכן האוכלם פטור: -/
-def classifyShalil : AnimalKind → MeatBasarClass
-  | .behemahTehorah _         => .torahLivestockFlesh
-  | .behemahTehorahNeveilah _ => .neveilahLivestockFlesh
-  | .chayahTehorah            => .rabbinicMeat
+def classifyShalil (k : AnimalKind) (st : ShechitaStatus := .kosher) : MeatBasarClass :=
+  match k with
+  | .behemahTehorah _ =>
+    match st with
+    | .kosher              => .torahLivestockFlesh
+    | .neveilah | .treifah => .neveilahLivestockFlesh
+  | .chayahTehorah => .rabbinicMeat
   | .ofTahor | .behemahTemeah | .dagTahor | .chagavTahor | .human => .excluded
 
 def classifyNonFleshStructural : AnimalKind → MeatBasarClass
-  | .behemahTehorah _ | .behemahTehorahNeveilah _ => .rabbinicMeat
+  | .behemahTehorah _ => .rabbinicMeat
   | .chayahTehorah | .ofTahor | .behemahTemeah | .dagTahor | .chagavTahor | .human => .excluded
 end Seif07
 
@@ -296,40 +299,43 @@ def classifyMeat [UnlaidEggMeorahBgidinRule] [UnlaidEggSoftShellRule]
   match m.part with
   | .flesh =>
     match m.kind with
-    | .behemahTehorah s         => Seif02.classifyLivestockFlesh s
-    | .behemahTehorahNeveilah s => Seif03a.classifyNeveilahLivestockFlesh s
-    | .chayahTehorah            => Seif03a.classifyChayahFlesh
-    | .ofTahor                  => Seif03a.classifyOfFlesh
+    | .behemahTehorah s =>
+      match m.status with
+      | .kosher              => Seif02.classifyLivestockFlesh s
+      | .neveilah | .treifah => Seif03a.classifyNeveilahLivestockFlesh s
+    | .chayahTehorah => Seif03a.classifyChayahFlesh
+    | .ofTahor       => Seif03a.classifyOfFlesh
     | .behemahTemeah | .dagTahor | .chagavTahor | .human => Seif03a.classifyExcludedSpeciesMeat
-  | .shalilFetus        => Seif07.classifyShalil m.kind
+  | .shalilFetus        => Seif07.classifyShalil m.kind m.status
   | .nonFleshStructural => Seif07.classifyNonFleshStructural m.kind
   | .blood | .eggFinished => .excluded
   | .eggUnfinishedYolkOnly =>
     match m.kind with
     | .ofTahor => .rabbinicMeat
-    | .behemahTehorah _ | .behemahTehorahNeveilah _ | .chayahTehorah
+    | .behemahTehorah _ | .chayahTehorah
     | .behemahTemeah | .dagTahor | .chagavTahor | .human => .excluded
   | .eggUnlaid st =>
     match m.kind with
     | .ofTahor => Seif05.evalEgg ctx st
-    | .behemahTehorah _ | .behemahTehorahNeveilah _ | .chayahTehorah
+    | .behemahTehorah _ | .chayahTehorah
     | .behemahTemeah | .dagTahor | .chagavTahor | .human => .excluded
 
-/-- Classify a `MilkSubstance` for *Basar B'Chalav* (SA & Rema YD 87:2–9; Rule A exhaustive). -/
+/-- Classify a `MilkSubstance` for *Basar B'Chalav* (SA & Rema YD 87:2–9; Rule A exhaustive).
+Per Aruch HaShulchan YD 87:12 (`"אפילו הבשר היא טריפה או נבילה, וכן החלב"`), *Basar B'Chalav*
+milk tier depends on biological species (while `Siman81` enforces *treifah*/*neveilah* milk eating). -/
 def classifyMilk [MaleAnimalMilkRule] [RawWheyRule] [LiquidStomachMilkRule] : MilkSubstance → MilkTier
-  | .liveAnimalMilk (.behemahTehorah s) mom         => Seif02.classifyLivestockLiveMilk s mom
-  | .liveAnimalMilk (.behemahTehorahNeveilah s) mom => Seif02.classifyLivestockLiveMilk s mom
-  | .liveAnimalMilk .chayahTehorah _                => Seif03a.classifyChayahLiveMilk
-  | .liveAnimalMilk .behemahTemeah _ | .liveAnimalMilk .ofTahor _
-  | .liveAnimalMilk .dagTahor _ | .liveAnimalMilk .chagavTahor _
-  | .liveAnimalMilk .human _                        => Seif03a.classifyExcludedSpeciesMilk
-  | .rawWheyNesiuvai                                => Seif08.classifyRawWhey
-  | .deadAnimalMilk src                             => Seif06a.classifyDeadMilk src
-  | .boiledClearWheyWater                           => Seif08.classifyBoiledWhey
-  | .maleAnimalMilk src                             => Seif06a.classifyMaleMilk src
-  | .stomachMilkTzalul                              => Seif09.classifyStomachMilkTzalul
-  | .stomachMilkKarush                              => Seif09.classifyStomachMilkKarush
-  | .pareveSubstitute                               => .nonMilk
+  | .liveAnimalMilk (.behemahTehorah s) mom _ => Seif02.classifyLivestockLiveMilk s mom
+  | .liveAnimalMilk .chayahTehorah _ _        => Seif03a.classifyChayahLiveMilk
+  | .liveAnimalMilk .behemahTemeah _ _ | .liveAnimalMilk .ofTahor _ _
+  | .liveAnimalMilk .dagTahor _ _ | .liveAnimalMilk .chagavTahor _ _
+  | .liveAnimalMilk .human _ _                => Seif03a.classifyExcludedSpeciesMilk
+  | .rawWheyNesiuvai                          => Seif08.classifyRawWhey
+  | .deadAnimalMilk src _                     => Seif06a.classifyDeadMilk src
+  | .boiledClearWheyWater                     => Seif08.classifyBoiledWhey
+  | .maleAnimalMilk src _                     => Seif06a.classifyMaleMilk src
+  | .stomachMilkTzalul                        => Seif09.classifyStomachMilkTzalul
+  | .stomachMilkKarush                        => Seif09.classifyStomachMilkKarush
+  | .pareveSubstitute                         => .nonMilk
 
 /-- Intrinsic *Basar B'Chalav* ruling (before *Mar'is Ayin*, SA YD 87:1–9 & Rambam MA 9:6). -/
 def intrinsicBasarBeChalav
@@ -353,13 +359,13 @@ def resembledTorahDish
   | .bdieved => none
   | .lchatchila =>
     let cowMilk : MilkSubstance := .liveAnimalMilk (.behemahTehorah .shor) false
-    let beef    : MeatPortion   := ⟨.behemahTehorah .shor, .flesh⟩
+    let beef    : MeatPortion   := ⟨.behemahTehorah .shor, .flesh, .kosher⟩
     let isCook  : Bool := match act with | .cook _ => true | .eat _ | .benefit _ => false
     let fireAct : MixtureAction := match act with
       | .cook _ => .cook .fire | .eat _ => .eat (.cooked .fire) | .benefit _ => .benefit (.cooked .fire)
     let isTemeahKind : AnimalKind → Bool
       | .behemahTemeah => true
-      | .behemahTehorah _ | .behemahTehorahNeveilah _ | .chayahTehorah
+      | .behemahTehorah _ | .chayahTehorah
       | .ofTahor | .dagTahor | .chagavTahor | .human => false
     match act with
     | .benefit _ => none
@@ -367,16 +373,16 @@ def resembledTorahDish
       match mix.liquid with
       | .pareveSubstitute =>
         Seif03b.evalAlmondLookalike (intrinsicBasarBeChalav { mix with liquid := cowMilk } fireAct) act
-      | .liveAnimalMilk src _ =>
+      | .liveAnimalMilk src _ _ =>
         match src with
         | .human => Seif04.evalHumanMilkLookalike (intrinsicBasarBeChalav { mix with liquid := cowMilk } fireAct) act
         | .behemahTemeah =>
           if isCook then Seif04.evalTemeahMilkCookLookalike (intrinsicBasarBeChalav { mix with liquid := cowMilk } (.cook .fire)) else none
-        | .behemahTehorah _ | .behemahTehorahNeveilah _ =>
+        | .behemahTehorah _ =>
           if isCook then Seif04.evalTemeahMeatCookLookalike (intrinsicBasarBeChalav { mix with meat := beef } (.cook .fire))
             (mix.meat.kind == .behemahTemeah && mix.meat.part == .flesh) else none
         | .chayahTehorah | .ofTahor | .dagTahor | .chagavTahor => none
-      | .deadAnimalMilk src | .maleAnimalMilk src =>
+      | .deadAnimalMilk src _ | .maleAnimalMilk src _ =>
         if isCook && isTemeahKind src then
           Seif04.evalTemeahMilkCookLookalike (intrinsicBasarBeChalav { mix with liquid := cowMilk } (.cook .fire)) else none
       | .rawWheyNesiuvai =>
@@ -400,11 +406,11 @@ def requiresWaitBeforeDairy (m : MeatPortion) : Bool :=
   match m.part with
   | .flesh =>
     match m.kind with
-    | .behemahTehorah _ | .behemahTehorahNeveilah _ | .chayahTehorah | .ofTahor => true
+    | .behemahTehorah _ | .chayahTehorah | .ofTahor => true
     | .behemahTemeah | .dagTahor | .chagavTahor | .human => false
   | .shalilFetus =>
     match m.kind with
-    | .behemahTehorah _ | .behemahTehorahNeveilah _ | .chayahTehorah => true
+    | .behemahTehorah _ | .chayahTehorah => true
     | .ofTahor | .behemahTemeah | .dagTahor | .chagavTahor | .human => false
   | .nonFleshStructural | .blood | .eggFinished | .eggUnfinishedYolkOnly | .eggUnlaid _ => false
 

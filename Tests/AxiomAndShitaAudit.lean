@@ -41,16 +41,16 @@ private def isProjectDecl (nm : Name) : Bool :=
    the 2 unanimous `BasicKashrus` citation receipts (zero leaked one-sided citations). -/
 theorem Tests.disputeTree_scalability_and_short_circuit_audit :
     let porkInMilk : FoodMixture :=
-      ⟨⟨.behemahTemeah, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.behemahTemeah, .flesh, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let beefInMaleMilk : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .flesh⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩
+      ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩
     let chananSplit : ChananDropScenario :=
       { dropKind := .otherTorahIssur, dropVol := 2, pieceVol := 50, restOfPotVol := 1000, stirredOrCovered := false }
     let cleanDairy : Utensil := ⟨.dairy, true, false⟩
     let compoundTwo : DisputeTree PsakResult :=
       combineVerdictTrees
         [ evalBasarBeChalavVerdictTree
-            ⟨⟨.ofTahor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩ (.eat (.cooked .fire)),
+            ⟨⟨.ofTahor, .flesh, .kosher⟩, .pareveSubstitute, true, .lchatchila⟩ (.eat (.cooked .fire)),
           evalChananRestOfPotTree chananSplit,
           evalEatCookedPareveWithTree cleanDairy false .meat .lchatchila ]
     let compoundShortCircuit : DisputeTree PsakResult :=
@@ -82,9 +82,9 @@ theorem Tests.disputeTree_scalability_and_short_circuit_audit :
 8. **M5 Regression:** Tainting a receipt is always caught by `diffReceipts`. -/
 theorem Tests.phase1_siman87_severity_and_status_audit :
     let porkInMilk : FoodMixture :=
-      ⟨⟨.behemahTemeah, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.behemahTemeah, .flesh, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let bloodInMilk : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .blood⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.behemahTehorah .shor, .blood, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let rPorkEat := evalSiman87Receipt "pork-eat" porkInMilk (.eat (.cooked .fire))
     let rPorkBen := evalSiman87Receipt "pork-ben" porkInMilk (.benefit (.cooked .fire))
     let rBloodEat := evalSiman87Receipt "blood-eat" bloodInMilk (.eat (.cooked .fire))
@@ -99,9 +99,9 @@ theorem Tests.phase1_siman87_severity_and_status_audit :
 
 theorem Tests.phase1_siman87_mmah_nafshach_and_kuli_alma_audit :
     let chickenRawWhey : FoodMixture :=
-      ⟨⟨.ofTahor, .flesh⟩, .rawWheyNesiuvai, false, .bdieved⟩
+      ⟨⟨.ofTahor, .flesh, .kosher⟩, .rawWheyNesiuvai, false, .bdieved⟩
     let beefRawWheyCold : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .flesh⟩, .rawWheyNesiuvai, false, .bdieved⟩
+      ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .rawWheyNesiuvai, false, .bdieved⟩
     let rChickenWhey := evalSiman87Receipt "chicken-whey" chickenRawWhey (.eat (.cooked .fire))
     let rBeefWheyCold := evalSiman87Receipt "beef-whey-cold" beefRawWheyCold (.eat .cold)
     rChickenWhey.isKuliAlma = true ∧
@@ -113,11 +113,11 @@ theorem Tests.phase1_siman87_mmah_nafshach_and_kuli_alma_audit :
 set_option maxRecDepth 4096 in
 theorem Tests.phase1_siman87_receipt_diff_audit :
     let porkInMilk : FoodMixture :=
-      ⟨⟨.behemahTemeah, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.behemahTemeah, .flesh, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let almondNoHeker : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, false, .lchatchila⟩
+      ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .pareveSubstitute, false, .lchatchila⟩
     let almondWithHeker : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩
+      ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .pareveSubstitute, true, .lchatchila⟩
     let rPorkEat := evalSiman87Receipt "pork-eat" porkInMilk (.eat (.cooked .fire))
     let rAlmondNo := evalSiman87Receipt "almond-no" almondNoHeker (.eat (.cooked .fire))
     let rAlmondYes := evalSiman87Receipt "almond-yes" almondWithHeker (.eat (.cooked .fire))
@@ -187,11 +187,11 @@ private def renderResolution (title : String) (res : HalachicResolution) : Strin
 def main : IO Unit := do
   -- Siman 87 (Basar B'Chalav + BasicKashrus multi-issur composition)
   let porkInMilk : FoodMixture :=
-    ⟨⟨.behemahTemeah, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    ⟨⟨.behemahTemeah, .flesh, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
   let beefInMaleMilk : FoodMixture :=
-    ⟨⟨.behemahTehorah .shor, .flesh⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩
+    ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩
   let beefInRawWhey : FoodMixture :=
-    ⟨⟨.behemahTehorah .shor, .flesh⟩, .rawWheyNesiuvai, false, .bdieved⟩
+    ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .rawWheyNesiuvai, false, .bdieved⟩
 
   -- 1. Chanan b'She'ar Issurim inside exact Mechaber vs. Rema divergence window (YD 92:4)
   -- Drop = 2mL non-kosher fat on 50mL chicken piece (< 120mL!), rest of pot = 1000mL
@@ -224,7 +224,7 @@ def main : IO Unit := do
   let compoundTwoDisputes : DisputeTree PsakResult :=
     combineVerdictTrees
       [ evalBasarBeChalavVerdictTree
-          ⟨⟨.ofTahor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩ (.eat (.cooked .fire)),
+          ⟨⟨.ofTahor, .flesh, .kosher⟩, .pareveSubstitute, true, .lchatchila⟩ (.eat (.cooked .fire)),
         evalChananRestOfPotTree chananSplit,
         evalEatCookedPareveWithTree cleanBenYomoDairyPot false .meat .lchatchila ]
 
@@ -266,11 +266,11 @@ def main : IO Unit := do
 
   -- Phase 1 Showcase: Proof-Carrying Siman 87 Teshuvah Receipts (Markdown + JSON + Diff)
   let bloodInMilk : FoodMixture :=
-    ⟨⟨.behemahTehorah .shor, .blood⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    ⟨⟨.behemahTehorah .shor, .blood, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
   let almondNoHeker : FoodMixture :=
-    ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, false, .lchatchila⟩
+    ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .pareveSubstitute, false, .lchatchila⟩
   let almondWithHeker : FoodMixture :=
-    ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩
+    ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .pareveSubstitute, true, .lchatchila⟩
 
   let rPorkEat := evalSiman87Receipt "R1. Pork cooked in kosher cow milk — EATING" porkInMilk (.eat (.cooked .fire))
   let rBloodEat := evalSiman87Receipt "R2. Cow blood cooked in kosher cow milk — EATING (Kares vs. Lav rung)" bloodInMilk (.eat (.cooked .fire))

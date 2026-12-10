@@ -190,9 +190,9 @@ theorem compound_receipt_preserves_contested_taint
    with a `MUTAR` *Nat bar Nat* *b'dieved* module NEVER weakens the `ASSUR [FLOOR: D'Oraisa — Lav]`! -/
 theorem compound_siman87_plus_natbarnat_soundness :
     let beefMaleMilk : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .flesh⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩
+      ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩
     let porkInMilk : FoodMixture :=
-      ⟨⟨.behemahTemeah, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.behemahTemeah, .flesh, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let cleanDairyPot : Utensil := ⟨.dairy, true, false⟩
     let scDual : KitchenScenario :=
       { siman87 := some (beefMaleMilk, .eat (.cooked .fire))
@@ -223,7 +223,7 @@ drop with *Hefsed Merubah* (YD 92:4 `PosekBoundary` under Rema), and a clean `be
 - Marks all three domains checked and excludes all three from `uncheckedDomains`. -/
 theorem compound_three_siman_kares_and_posek_boundary_preserved :
     let bloodInMilk : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .blood⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.behemahTehorah .shor, .blood, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let chananHefsed : ChananDropScenario :=
       { dropKind := .otherTorahIssur, dropVol := 2, pieceVol := 50, restOfPotVol := 1000,
         stirredOrCovered := false, hefsedMerubah := true }

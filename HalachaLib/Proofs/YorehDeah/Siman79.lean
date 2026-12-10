@@ -18,31 +18,38 @@ attribute [simp]
 
 /-! ## 1. Constructive `Type`-Valued Derivation (`FleshEatingDeriv`) -/
 
-/-- Constructive `Type`-valued derivation of non-blood flesh eating under SA YD 79:1. -/
-inductive FleshEatingDeriv (k : AnimalKind) : ScopedVerdict → Type where
+/-- Constructive `Type`-valued derivation of non-blood flesh eating under SA YD 79:1 / Devarim 14:21 / Shemos 22:30. -/
+inductive FleshEatingDeriv (k : AnimalKind) (st : ShechitaStatus) : ScopedVerdict → Type where
   | non_kosher_mammal_flesh_lav
       (h_kind : k = .behemahTemeah) :
-      FleshEatingDeriv k (.applies .maachalosAsuros .doraisa anchorYD79NonKosherFlesh.toCitation)
+      FleshEatingDeriv k st (.applies .maachalosAsuros .doraisa anchorYD79NonKosherFlesh.toCitation)
   | neveilah_flesh_lav
-      (s : KosherLivestock) (h_kind : k = .behemahTehorahNeveilah s) :
-      FleshEatingDeriv k (.applies .maachalosAsuros .doraisa anchorYD79NeveilahFlesh.toCitation)
+      (h_requires_shechita : (∃ s, k = .behemahTehorah s) ∨ k = .chayahTehorah ∨ k = .ofTahor)
+      (h_st : st = .neveilah) :
+      FleshEatingDeriv k st (.applies .maachalosAsuros .doraisa anchorYD79NeveilahFlesh.toCitation)
+  | treifah_flesh_lav
+      (h_requires_shechita : (∃ s, k = .behemahTehorah s) ∨ k = .chayahTehorah ∨ k = .ofTahor)
+      (h_st : st = .treifah) :
+      FleshEatingDeriv k st (.applies .maachalosAsuros .doraisa anchorYD79TreifahFlesh.toCitation)
   | human_flesh_issur_aseh
       (h_kind : k = .human) :
-      FleshEatingDeriv k (.applies .maachalosAsuros .doraisa anchorYD79HumanFlesh.toCitation)
+      FleshEatingDeriv k st (.applies .maachalosAsuros .doraisa anchorYD79HumanFlesh.toCitation)
   | kosher_species_permitted
-      (h_kosher : k ≠ .behemahTemeah ∧ (∀ s, k ≠ .behemahTehorahNeveilah s) ∧ k ≠ .human) :
-      FleshEatingDeriv k (.notApplicable .maachalosAsuros anchorYD79KosherSpecies.toCitation)
+      (h_ok : (k = .dagTahor ∨ k = .chagavTahor) ∨
+              (st = .kosher ∧ k ≠ .behemahTemeah ∧ k ≠ .human)) :
+      FleshEatingDeriv k st (.notApplicable .maachalosAsuros anchorYD79KosherSpecies.toCitation)
 
-def FleshEatingDeriv.findings {k : AnimalKind} {v : ScopedVerdict} :
-    FleshEatingDeriv k v → List IssurFinding
+def FleshEatingDeriv.findings {k : AnimalKind} {st : ShechitaStatus} {v : ScopedVerdict} :
+    FleshEatingDeriv k st v → List IssurFinding
   | .non_kosher_mammal_flesh_lav _ => [⟨.maachalosAsuros, .doraisa .lav, anchorYD79NonKosherFlesh⟩]
   | .neveilah_flesh_lav _ _        => [⟨.maachalosAsuros, .doraisa .lav, anchorYD79NeveilahFlesh⟩]
+  | .treifah_flesh_lav _ _         => [⟨.maachalosAsuros, .doraisa .lav, anchorYD79TreifahFlesh⟩]
   | .human_flesh_issur_aseh _      => [⟨.maachalosAsuros, .doraisa .issurAseh, anchorYD79HumanFlesh⟩]
   | .kosher_species_permitted _    => []
 
-def FleshEatingDeriv.toDerivationNode {k : AnimalKind} {v : ScopedVerdict}
-    (meatLabel : String := k.pretty) (actLabel : String := "Eating") :
-    FleshEatingDeriv k v → DerivationNode
+def FleshEatingDeriv.toDerivationNode {k : AnimalKind} {st : ShechitaStatus} {v : ScopedVerdict}
+    (meatLabel : String := s!"{k.pretty}{st.suffix}") (actLabel : String := "Eating") :
+    FleshEatingDeriv k st v → DerivationNode
   | .non_kosher_mammal_flesh_lav _ =>
     .node "YD79.1.non_kosher_mammal_flesh_lav"
       "Eating flesh/parts of a non-kosher mammal -> ASSUR (D'Oraisa — Lav)"
@@ -50,8 +57,13 @@ def FleshEatingDeriv.toDerivationNode {k : AnimalKind} {v : ScopedVerdict}
       [("meat", meatLabel), ("action", actLabel), ("severity", "D'Oraisa — Lav (Malkos)")] [] []
   | .neveilah_flesh_lav _ _ =>
     .node "YD79.1.neveilah_flesh_lav"
-      "Eating flesh/parts of non-kosher-slaughtered kosher livestock (neveilah/treifah) -> ASSUR (D'Oraisa — Lav, Devarim 14:21)"
+      "Eating flesh/parts of a non-kosher-slaughtered kosher animal (neveilah) -> ASSUR (D'Oraisa — Lav, Devarim 14:21)"
       anchorYD79NeveilahFlesh
+      [("meat", meatLabel), ("action", actLabel), ("severity", "D'Oraisa — Lav (Malkos)")] [] []
+  | .treifah_flesh_lav _ _ =>
+    .node "YD79.1.treifah_flesh_lav"
+      "Eating flesh/parts of a treifah kosher animal -> ASSUR (D'Oraisa — Lav, Shemos 22:30)"
+      anchorYD79TreifahFlesh
       [("meat", meatLabel), ("action", actLabel), ("severity", "D'Oraisa — Lav (Malkos)")] [] []
   | .human_flesh_issur_aseh _ =>
     .node "YD79.1.human_flesh_issur_aseh"
@@ -65,50 +77,72 @@ def FleshEatingDeriv.toDerivationNode {k : AnimalKind} {v : ScopedVerdict}
       [("meat", meatLabel), ("action", actLabel)] [] []
 
 /-- Exhaustive constructive deriver for SA YD 79:1 flesh eating (Rule A exhaustive, zero wildcards). -/
-def deriveFleshEating (k : AnimalKind) : Σ v : ScopedVerdict, FleshEatingDeriv k v :=
+def deriveFleshEating (k : AnimalKind) (st : ShechitaStatus := .kosher) :
+    Σ v : ScopedVerdict, FleshEatingDeriv k st v :=
   match k with
-  | .behemahTemeah            => ⟨_, .non_kosher_mammal_flesh_lav rfl⟩
-  | .behemahTehorahNeveilah s => ⟨_, .neveilah_flesh_lav s rfl⟩
-  | .human                    => ⟨_, .human_flesh_issur_aseh rfl⟩
-  | .behemahTehorah _ | .chayahTehorah | .ofTahor | .dagTahor | .chagavTahor =>
-    ⟨_, .kosher_species_permitted
-      (And.intro (fun h => by cases h) (And.intro (fun _ h => by cases h) (fun h => by cases h)))⟩
+  | .behemahTemeah => ⟨_, .non_kosher_mammal_flesh_lav rfl⟩
+  | .human         => ⟨_, .human_flesh_issur_aseh rfl⟩
+  | .dagTahor      => ⟨_, .kosher_species_permitted (Or.inl (Or.inl rfl))⟩
+  | .chagavTahor   => ⟨_, .kosher_species_permitted (Or.inl (Or.inr rfl))⟩
+  | .behemahTehorah s =>
+    match st with
+    | .kosher   => ⟨_, .kosher_species_permitted (Or.inr ⟨rfl, (fun h => by cases h), (fun h => by cases h)⟩)⟩
+    | .neveilah => ⟨_, .neveilah_flesh_lav (Or.inl ⟨s, rfl⟩) rfl⟩
+    | .treifah  => ⟨_, .treifah_flesh_lav (Or.inl ⟨s, rfl⟩) rfl⟩
+  | .chayahTehorah =>
+    match st with
+    | .kosher   => ⟨_, .kosher_species_permitted (Or.inr ⟨rfl, (fun h => by cases h), (fun h => by cases h)⟩)⟩
+    | .neveilah => ⟨_, .neveilah_flesh_lav (Or.inr (Or.inl rfl)) rfl⟩
+    | .treifah  => ⟨_, .treifah_flesh_lav (Or.inr (Or.inl rfl)) rfl⟩
+  | .ofTahor =>
+    match st with
+    | .kosher   => ⟨_, .kosher_species_permitted (Or.inr ⟨rfl, (fun h => by cases h), (fun h => by cases h)⟩)⟩
+    | .neveilah => ⟨_, .neveilah_flesh_lav (Or.inr (Or.inr rfl)) rfl⟩
+    | .treifah  => ⟨_, .treifah_flesh_lav (Or.inr (Or.inr rfl)) rfl⟩
 
 /-! ## 2. Kernel-Checked Soundness, Severity & Safety Theorems -/
 
 /-- **Exact Soundness Theorem:** `deriveFleshEating` agrees identically with `evalFleshEatingVerdict`. -/
-theorem deriveFleshEating_eq_eval (k : AnimalKind) :
-    (deriveFleshEating k).1 = evalFleshEatingVerdict k := by
-  cases k <;> rfl
+theorem deriveFleshEating_eq_eval (k : AnimalKind) (st : ShechitaStatus) :
+    (deriveFleshEating k st).1 = evalFleshEatingVerdict k st := by
+  cases k <;> cases st <;> rfl
 
 /-- **Adversarial Safety Invariant:** Non-kosher mammal flesh ALWAYS evaluates to `.assur .doraisa`. -/
-theorem behemahTemeah_flesh_assur_doraisa :
-    (evalFleshEatingVerdict .behemahTemeah).floorRuling = .assur .doraisa := rfl
+theorem behemahTemeah_flesh_assur_doraisa (st : ShechitaStatus) :
+    (evalFleshEatingVerdict .behemahTemeah st).floorRuling = .assur .doraisa := rfl
 
-/-- **Adversarial Safety Invariant:** *Neveilah*/*treifah* kosher livestock flesh ALWAYS evaluates to `.assur .doraisa`. -/
-theorem behemahTehorahNeveilah_flesh_assur_doraisa (s : KosherLivestock) :
-    (evalFleshEatingVerdict (.behemahTehorahNeveilah s)).floorRuling = .assur .doraisa := rfl
+/-- **Adversarial Safety Invariant:** *Neveilah* and *treifah* of kosher livestock, wild game, or
+poultry ALWAYS evaluate to `.assur .doraisa`. -/
+theorem neveilah_and_treifah_flesh_assur_doraisa (s : KosherLivestock) :
+    (evalFleshEatingVerdict (.behemahTehorah s) .neveilah).floorRuling = .assur .doraisa ∧
+    (evalFleshEatingVerdict (.behemahTehorah s) .treifah).floorRuling = .assur .doraisa ∧
+    (evalFleshEatingVerdict .chayahTehorah .neveilah).floorRuling = .assur .doraisa ∧
+    (evalFleshEatingVerdict .ofTahor .treifah).floorRuling = .assur .doraisa :=
+  ⟨rfl, rfl, rfl, rfl⟩
 
 /-- **Adversarial Safety Invariant:** Human flesh NEVER evaluates to `.mutar`. -/
-theorem human_flesh_assur_doraisa :
-    (evalFleshEatingVerdict .human).floorRuling = .assur .doraisa := rfl
+theorem human_flesh_assur_doraisa (st : ShechitaStatus) :
+    (evalFleshEatingVerdict .human st).floorRuling = .assur .doraisa := rfl
 
 /-- **Fine-Grained Severity Theorem (Non-Kosher Flesh = *Lav*):** Eating non-kosher mammal flesh
 records the `.doraisa .lav` rung. -/
-theorem deriveFleshEating_nonKosher_is_lav :
-    (deriveFleshEating .behemahTemeah).2.findings =
+theorem deriveFleshEating_nonKosher_is_lav (st : ShechitaStatus) :
+    (deriveFleshEating .behemahTemeah st).2.findings =
       [⟨.maachalosAsuros, .doraisa .lav, anchorYD79NonKosherFlesh⟩] := rfl
 
-/-- **Fine-Grained Severity Theorem (*Neveilah* Flesh = *Lav*):** Eating *neveilah* kosher livestock
-flesh records the `.doraisa .lav` rung (`DEVARIM.14.21.neveilah`). -/
-theorem deriveFleshEating_neveilah_is_lav (s : KosherLivestock) :
-    (deriveFleshEating (.behemahTehorahNeveilah s)).2.findings =
-      [⟨.maachalosAsuros, .doraisa .lav, anchorYD79NeveilahFlesh⟩] := rfl
+/-- **Fine-Grained Severity Theorem (*Neveilah* & *Treifah* Flesh = *Lav*):** Eating *neveilah* or
+*treifah* kosher livestock flesh records `.doraisa .lav` (`DEVARIM.14.21.neveilah` / `SHEMOS.22.30.treifah`). -/
+theorem deriveFleshEating_neveilah_treifah_is_lav (s : KosherLivestock) :
+    (deriveFleshEating (.behemahTehorah s) .neveilah).2.findings =
+      [⟨.maachalosAsuros, .doraisa .lav, anchorYD79NeveilahFlesh⟩] ∧
+    (deriveFleshEating (.behemahTehorah s) .treifah).2.findings =
+      [⟨.maachalosAsuros, .doraisa .lav, anchorYD79TreifahFlesh⟩] :=
+  ⟨rfl, rfl⟩
 
 /-- **Fine-Grained Severity Theorem (Human Flesh = *Issur Aseh*):** Eating human flesh
 records the Rambam `.doraisa .issurAseh` rung. -/
-theorem deriveFleshEating_human_is_issurAseh :
-    (deriveFleshEating .human).2.findings =
+theorem deriveFleshEating_human_is_issurAseh (st : ShechitaStatus) :
+    (deriveFleshEating .human st).2.findings =
       [⟨.maachalosAsuros, .doraisa .issurAseh, anchorYD79HumanFlesh⟩] := rfl
 
 end HalachaLib.YorehDeah.Siman79

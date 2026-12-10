@@ -352,57 +352,59 @@ inductive MeatClassDeriv
     [meorah : UnlaidEggMeorahBgidinRule]
     [soft : UnlaidEggSoftShellRule]
     (m : MeatPortion) (ctx : RulingContext) : MeatBasarClass → Type where
-  | livestock_flesh (s : KosherLivestock) (h : m = ⟨.behemahTehorah s, .flesh⟩) :
+  | livestock_flesh (s : KosherLivestock) (h : m = ⟨.behemahTehorah s, .flesh, .kosher⟩) :
       MeatClassDeriv m ctx .torahLivestockFlesh
-  | livestock_shalil (s : KosherLivestock) (h : m = ⟨.behemahTehorah s, .shalilFetus⟩) :
+  | livestock_shalil (s : KosherLivestock) (h : m = ⟨.behemahTehorah s, .shalilFetus, .kosher⟩) :
       MeatClassDeriv m ctx .torahLivestockFlesh
-  | neveilah_livestock_flesh (s : KosherLivestock) (h : m = ⟨.behemahTehorahNeveilah s, .flesh⟩) :
+  | neveilah_livestock_flesh (s : KosherLivestock) (sh : ShechitaStatus)
+      (h : m = ⟨.behemahTehorah s, .flesh, sh⟩) (h_sh : sh = .neveilah ∨ sh = .treifah) :
       MeatClassDeriv m ctx .neveilahLivestockFlesh
-  | neveilah_livestock_shalil (s : KosherLivestock) (h : m = ⟨.behemahTehorahNeveilah s, .shalilFetus⟩) :
+  | neveilah_livestock_shalil (s : KosherLivestock) (sh : ShechitaStatus)
+      (h : m = ⟨.behemahTehorah s, .shalilFetus, sh⟩) (h_sh : sh = .neveilah ∨ sh = .treifah) :
       MeatClassDeriv m ctx .neveilahLivestockFlesh
-  | livestock_non_flesh (s : KosherLivestock)
-      (h : m = ⟨.behemahTehorah s, .nonFleshStructural⟩ ∨ m = ⟨.behemahTehorahNeveilah s, .nonFleshStructural⟩) :
+  | livestock_non_flesh (s : KosherLivestock) (sh : ShechitaStatus)
+      (h : m = ⟨.behemahTehorah s, .nonFleshStructural, sh⟩) :
       MeatClassDeriv m ctx .rabbinicMeat
-  | chayah_flesh (h : m = ⟨.chayahTehorah, .flesh⟩) :
+  | chayah_flesh (sh : ShechitaStatus) (h : m = ⟨.chayahTehorah, .flesh, sh⟩) :
       MeatClassDeriv m ctx .rabbinicMeat
-  | chayah_shalil (h : m = ⟨.chayahTehorah, .shalilFetus⟩) :
+  | chayah_shalil (sh : ShechitaStatus) (h : m = ⟨.chayahTehorah, .shalilFetus, sh⟩) :
       MeatClassDeriv m ctx .rabbinicMeat
-  | of_flesh (h : m = ⟨.ofTahor, .flesh⟩) :
+  | of_flesh (sh : ShechitaStatus) (h : m = ⟨.ofTahor, .flesh, sh⟩) :
       MeatClassDeriv m ctx .rabbinicMeat
-  | of_unfinished_egg (h : m = ⟨.ofTahor, .eggUnfinishedYolkOnly⟩) :
+  | of_unfinished_egg (sh : ShechitaStatus) (h : m = ⟨.ofTahor, .eggUnfinishedYolkOnly, sh⟩) :
       MeatClassDeriv m ctx .rabbinicMeat
-  | of_unlaid_yolk_only (st : UnlaidEggState)
-      (h : m = ⟨.ofTahor, .eggUnlaid st⟩) (h_no_white : st.hasWhite = false) :
+  | of_unlaid_yolk_only (st : UnlaidEggState) (sh : ShechitaStatus)
+      (h : m = ⟨.ofTahor, .eggUnlaid st, sh⟩) (h_no_white : st.hasWhite = false) :
       MeatClassDeriv m ctx .rabbinicMeat
-  | of_unlaid_meorah_bgidin_shach_taz (st : UnlaidEggState)
-      (h : m = ⟨.ofTahor, .eggUnlaid st⟩)
+  | of_unlaid_meorah_bgidin_shach_taz (st : UnlaidEggState) (sh : ShechitaStatus)
+      (h : m = ⟨.ofTahor, .eggUnlaid st, sh⟩)
       (h_white : st.hasWhite = true) (h_gidin : st.attachedToGidin = true)
       (h_shita : meorah.forbidsMeorahBgidin = true) :
       MeatClassDeriv m ctx .rabbinicMeat
-  | of_unlaid_meorah_bgidin_mechaber (st : UnlaidEggState)
-      (h : m = ⟨.ofTahor, .eggUnlaid st⟩)
+  | of_unlaid_meorah_bgidin_mechaber (st : UnlaidEggState) (sh : ShechitaStatus)
+      (h : m = ⟨.ofTahor, .eggUnlaid st, sh⟩)
       (h_white : st.hasWhite = true) (h_gidin : st.attachedToGidin = true)
       (h_shita : meorah.forbidsMeorahBgidin = false) :
       MeatClassDeriv m ctx .excluded
-  | of_unlaid_hard_shell_detached (st : UnlaidEggState)
-      (h : m = ⟨.ofTahor, .eggUnlaid st⟩)
+  | of_unlaid_hard_shell_detached (st : UnlaidEggState) (sh : ShechitaStatus)
+      (h : m = ⟨.ofTahor, .eggUnlaid st, sh⟩)
       (h_white : st.hasWhite = true) (h_detach : st.attachedToGidin = false)
       (h_hard : st.hasHardShell = true) :
       MeatClassDeriv m ctx .excluded
-  | of_unlaid_soft_shell_shach_lchatchila (st : UnlaidEggState)
-      (h : m = ⟨.ofTahor, .eggUnlaid st⟩)
+  | of_unlaid_soft_shell_shach_lchatchila (st : UnlaidEggState) (sh : ShechitaStatus)
+      (h : m = ⟨.ofTahor, .eggUnlaid st, sh⟩)
       (h_white : st.hasWhite = true) (h_detach : st.attachedToGidin = false)
       (h_soft : st.hasHardShell = false)
       (h_ctx : ctx = .lchatchila) (h_shita : soft.strictLchatchila = true) :
       MeatClassDeriv m ctx .rabbinicMeat
-  | of_unlaid_soft_shell_mechaber_lchatchila (st : UnlaidEggState)
-      (h : m = ⟨.ofTahor, .eggUnlaid st⟩)
+  | of_unlaid_soft_shell_mechaber_lchatchila (st : UnlaidEggState) (sh : ShechitaStatus)
+      (h : m = ⟨.ofTahor, .eggUnlaid st, sh⟩)
       (h_white : st.hasWhite = true) (h_detach : st.attachedToGidin = false)
       (h_soft : st.hasHardShell = false)
       (h_ctx : ctx = .lchatchila) (h_shita : soft.strictLchatchila = false) :
       MeatClassDeriv m ctx .excluded
-  | of_unlaid_soft_shell_bdieved (st : UnlaidEggState)
-      (h : m = ⟨.ofTahor, .eggUnlaid st⟩)
+  | of_unlaid_soft_shell_bdieved (st : UnlaidEggState) (sh : ShechitaStatus)
+      (h : m = ⟨.ofTahor, .eggUnlaid st, sh⟩)
       (h_white : st.hasWhite = true) (h_detach : st.attachedToGidin = false)
       (h_soft : st.hasHardShell = false) (h_ctx : ctx = .bdieved) :
       MeatClassDeriv m ctx .excluded
@@ -426,62 +428,62 @@ def MeatClassDeriv.toDerivationNode
   | .livestock_shalil _ _ =>
     .node "YD87.meat.shalil" "Shalil fetus classified as Torah livestock flesh"
       Seif07.anchorShalil [("meat", m.pretty)] [] []
-  | .neveilah_livestock_flesh _ _ =>
+  | .neveilah_livestock_flesh _ _ _ _ =>
     .node "YD87.meat.neveilah_livestock_flesh" "Neveilah/treifah kosher livestock flesh classified as neveilah livestock (Torah bishul; eating via Siman 79; hana'ah machlokes)"
       Seif03a.anchorNeveilahCookTorah [("meat", m.pretty)] [] []
-  | .neveilah_livestock_shalil _ _ =>
-    .node "YD87.meat.neveilah_shalil" "Neveilah kosher livestock shalil fetus classified as neveilah livestock (Torah bishul; eating via Siman 79; hana'ah machlokes)"
+  | .neveilah_livestock_shalil _ _ _ _ =>
+    .node "YD87.meat.neveilah_shalil" "Neveilah/treifah kosher livestock shalil fetus classified as neveilah livestock (Torah bishul; eating via Siman 79; hana'ah machlokes)"
       Seif03a.anchorNeveilahCookTorah [("meat", m.pretty)] [] []
-  | .livestock_non_flesh _ _ =>
+  | .livestock_non_flesh _ _ _ =>
     .node "YD87.meat.livestock_non_flesh" "Livestock non-flesh part classified as Rabbinic meat"
       Seif07.anchorNonFlesh [("meat", m.pretty)] [] []
-  | .chayah_flesh _ =>
+  | .chayah_flesh _ _ =>
     .node "YD87.meat.chayah_flesh" "Kosher wild game (chayah) flesh classified as Rabbinic meat"
       Seif03a.anchorChayahOf [("meat", m.pretty)] [] []
-  | .chayah_shalil _ =>
+  | .chayah_shalil _ _ =>
     .node "YD87.meat.chayah_shalil" "Kosher wild game (chayah) fetus classified as Rabbinic meat"
       Seif03a.anchorChayahOf [("meat", m.pretty)] [] []
-  | .of_flesh _ =>
+  | .of_flesh _ _ =>
     .node "YD87.meat.of_flesh" "Kosher poultry (of) flesh classified as Rabbinic meat"
       Seif03a.anchorChayahOf [("meat", m.pretty)] [] []
-  | .of_unfinished_egg _ =>
+  | .of_unfinished_egg _ _ =>
     .node "YD87.meat.of_unfinished_egg" "Unfinished yolk-only egg classified as Rabbinic meat"
       Seif05.anchorUnfinishedEgg [("meat", m.pretty)] [] []
-  | .of_unlaid_yolk_only st _ _ =>
+  | .of_unlaid_yolk_only st _ _ _ =>
     .node "YD87.meat.of_unlaid_yolk_only" "Unlaid egg with yolk only (no white) classified as Rabbinic meat (L'Kuli Alma)"
       Seif05.anchorUnfinishedEgg
       [("meat", m.pretty), ("hasWhite", "false"), ("attachedToGidin", toString st.attachedToGidin)] [] []
-  | .of_unlaid_meorah_bgidin_shach_taz st _ _ _ _ =>
+  | .of_unlaid_meorah_bgidin_shach_taz st _ _ _ _ _ =>
     .node "YD87.meat.of_unlaid_meorah_bgidin_shach_taz"
       "Unlaid egg attached to hen's sinews (me'orah b'gidin) classified as Rabbinic meat (Shach s.k. 10 & Taz/Maharshal s.k. 6)"
       Seif05.anchorMeorahBgidinShachTaz
       [("meat", m.pretty), ("hasWhite", "true"), ("hasHardShell", toString st.hasHardShell), ("attachedToGidin", "true")]
       [⟨disputeUnlaidEggMeorahBgidin, true⟩] []
-  | .of_unlaid_meorah_bgidin_mechaber st _ _ _ _ =>
+  | .of_unlaid_meorah_bgidin_mechaber st _ _ _ _ _ =>
     .node "YD87.meat.of_unlaid_meorah_bgidin_mechaber"
       "Complete unlaid egg (white + yolk) even while attached to sinews (me'orah b'gidin) classified as pareve / excluded (Mechaber SA YD 87:5)"
       Seif05.anchorMeorahBgidinMechaber
       [("meat", m.pretty), ("hasWhite", "true"), ("hasHardShell", toString st.hasHardShell), ("attachedToGidin", "true")]
       [⟨disputeUnlaidEggMeorahBgidin, false⟩] []
-  | .of_unlaid_hard_shell_detached _ _ _ _ _ =>
+  | .of_unlaid_hard_shell_detached _ _ _ _ _ _ =>
     .node "YD87.meat.of_unlaid_hard_shell_detached"
       "Detached unlaid egg with white + yolk + hard shell is pareve -> excluded from Basar B'Chalav (L'Kuli Alma)"
       Seif05.anchorFinishedEgg
       [("meat", m.pretty), ("hasWhite", "true"), ("hasHardShell", "true"), ("attachedToGidin", "false")]
       [] []
-  | .of_unlaid_soft_shell_shach_lchatchila _ _ _ _ _ _ _ =>
+  | .of_unlaid_soft_shell_shach_lchatchila _ _ _ _ _ _ _ _ =>
     .node "YD87.meat.of_unlaid_soft_shell_shach_lchatchila"
       "Detached soft-shelled unlaid egg (no hard shell) l'chatchila classified as Rabbinic meat (Shach YD 87:5 s.k. 10)"
       Seif05.anchorSoftShellShachLchatchila
       [("meat", m.pretty), ("hasWhite", "true"), ("hasHardShell", "false"), ("attachedToGidin", "false"), ("context", "lchatchila")]
       [⟨disputeUnlaidEggSoftShell, true⟩] []
-  | .of_unlaid_soft_shell_mechaber_lchatchila _ _ _ _ _ _ _ =>
+  | .of_unlaid_soft_shell_mechaber_lchatchila _ _ _ _ _ _ _ _ =>
     .node "YD87.meat.of_unlaid_soft_shell_mechaber_lchatchila"
       "Detached soft-shelled unlaid egg (white + yolk) l'chatchila classified as pareve / excluded (Mechaber SA YD 87:5)"
       Seif05.anchorSoftShellMechaber
       [("meat", m.pretty), ("hasWhite", "true"), ("hasHardShell", "false"), ("attachedToGidin", "false"), ("context", "lchatchila")]
       [⟨disputeUnlaidEggSoftShell, false⟩] []
-  | .of_unlaid_soft_shell_bdieved _ _ _ _ _ _ =>
+  | .of_unlaid_soft_shell_bdieved _ _ _ _ _ _ _ =>
     .node "YD87.meat.of_unlaid_soft_shell_bdieved"
       "Detached soft-shelled unlaid egg b'dieved classified as pareve / excluded (L'Kuli Alma per SA & Shach YD 87:5)"
       Seif05.anchorSoftShellBdieved
@@ -500,85 +502,82 @@ def MeatClassDeriv.toDerivationNode
     .node "YD87.meat.non_applicable_part" "Anatomical part excluded from Basar B'Chalav for this species"
       Seif07.anchorNonFlesh [("meat", m.pretty)] [] []
 
-/-- Exhaustive constructive deriver for `classifyMeat` (zero wildcards on `AnimalKind` × `AnimalPart`). -/
+/-- Exhaustive constructive deriver for `classifyMeat` (zero wildcards on `AnimalKind` × `AnimalPart` × `ShechitaStatus`). -/
 def deriveMeatClass
     [meorah : UnlaidEggMeorahBgidinRule]
     [soft : UnlaidEggSoftShellRule]
     (m : MeatPortion) (ctx : RulingContext := .lchatchila) :
     Σ c : MeatBasarClass, MeatClassDeriv m ctx c :=
   match m with
-  | ⟨.behemahTehorah s, .flesh⟩                          => ⟨.torahLivestockFlesh, .livestock_flesh s rfl⟩
-  | ⟨.behemahTehorah s, .shalilFetus⟩                    => ⟨.torahLivestockFlesh, .livestock_shalil s rfl⟩
-  | ⟨.behemahTehorah s, .nonFleshStructural⟩             => ⟨.rabbinicMeat, .livestock_non_flesh s (Or.inl rfl)⟩
-  | ⟨.behemahTehorah _, .blood⟩                          => ⟨.excluded, .blood_excluded rfl⟩
-  | ⟨.behemahTehorah _, .eggFinished⟩                    => ⟨.excluded, .finished_egg_excluded rfl⟩
-  | ⟨.behemahTehorah _, .eggUnfinishedYolkOnly⟩          => ⟨.excluded, .non_applicable_part rfl⟩
-  | ⟨.behemahTehorah _, .eggUnlaid _⟩                    => ⟨.excluded, .non_applicable_part rfl⟩
-  | ⟨.behemahTehorahNeveilah s, .flesh⟩                  => ⟨.neveilahLivestockFlesh, .neveilah_livestock_flesh s rfl⟩
-  | ⟨.behemahTehorahNeveilah s, .shalilFetus⟩            => ⟨.neveilahLivestockFlesh, .neveilah_livestock_shalil s rfl⟩
-  | ⟨.behemahTehorahNeveilah s, .nonFleshStructural⟩     => ⟨.rabbinicMeat, .livestock_non_flesh s (Or.inr rfl)⟩
-  | ⟨.behemahTehorahNeveilah _, .blood⟩                  => ⟨.excluded, .blood_excluded rfl⟩
-  | ⟨.behemahTehorahNeveilah _, .eggFinished⟩            => ⟨.excluded, .finished_egg_excluded rfl⟩
-  | ⟨.behemahTehorahNeveilah _, .eggUnfinishedYolkOnly⟩  => ⟨.excluded, .non_applicable_part rfl⟩
-  | ⟨.behemahTehorahNeveilah _, .eggUnlaid _⟩            => ⟨.excluded, .non_applicable_part rfl⟩
-  | ⟨.chayahTehorah, .flesh⟩                             => ⟨.rabbinicMeat, .chayah_flesh rfl⟩
-  | ⟨.chayahTehorah, .shalilFetus⟩                       => ⟨.rabbinicMeat, .chayah_shalil rfl⟩
-  | ⟨.chayahTehorah, .nonFleshStructural⟩                => ⟨.excluded, .non_applicable_part rfl⟩
-  | ⟨.chayahTehorah, .blood⟩                             => ⟨.excluded, .blood_excluded rfl⟩
-  | ⟨.chayahTehorah, .eggFinished⟩                       => ⟨.excluded, .finished_egg_excluded rfl⟩
-  | ⟨.chayahTehorah, .eggUnfinishedYolkOnly⟩             => ⟨.excluded, .non_applicable_part rfl⟩
-  | ⟨.chayahTehorah, .eggUnlaid _⟩                       => ⟨.excluded, .non_applicable_part rfl⟩
-  | ⟨.ofTahor, .flesh⟩                                   => ⟨.rabbinicMeat, .of_flesh rfl⟩
-  | ⟨.ofTahor, .eggUnfinishedYolkOnly⟩                   => ⟨.rabbinicMeat, .of_unfinished_egg rfl⟩
-  | ⟨.ofTahor, .eggUnlaid st⟩ =>
+  | ⟨.behemahTehorah s, .flesh, .kosher⟩                 => ⟨.torahLivestockFlesh, .livestock_flesh s rfl⟩
+  | ⟨.behemahTehorah s, .flesh, .neveilah⟩               => ⟨.neveilahLivestockFlesh, .neveilah_livestock_flesh s .neveilah rfl (Or.inl rfl)⟩
+  | ⟨.behemahTehorah s, .flesh, .treifah⟩                => ⟨.neveilahLivestockFlesh, .neveilah_livestock_flesh s .treifah rfl (Or.inr rfl)⟩
+  | ⟨.behemahTehorah s, .shalilFetus, .kosher⟩           => ⟨.torahLivestockFlesh, .livestock_shalil s rfl⟩
+  | ⟨.behemahTehorah s, .shalilFetus, .neveilah⟩         => ⟨.neveilahLivestockFlesh, .neveilah_livestock_shalil s .neveilah rfl (Or.inl rfl)⟩
+  | ⟨.behemahTehorah s, .shalilFetus, .treifah⟩          => ⟨.neveilahLivestockFlesh, .neveilah_livestock_shalil s .treifah rfl (Or.inr rfl)⟩
+  | ⟨.behemahTehorah s, .nonFleshStructural, sh⟩         => ⟨.rabbinicMeat, .livestock_non_flesh s sh rfl⟩
+  | ⟨.behemahTehorah _, .blood, _⟩                       => ⟨.excluded, .blood_excluded rfl⟩
+  | ⟨.behemahTehorah _, .eggFinished, _⟩                 => ⟨.excluded, .finished_egg_excluded rfl⟩
+  | ⟨.behemahTehorah _, .eggUnfinishedYolkOnly, _⟩       => ⟨.excluded, .non_applicable_part rfl⟩
+  | ⟨.behemahTehorah _, .eggUnlaid _, _⟩                 => ⟨.excluded, .non_applicable_part rfl⟩
+  | ⟨.chayahTehorah, .flesh, sh⟩                         => ⟨.rabbinicMeat, .chayah_flesh sh rfl⟩
+  | ⟨.chayahTehorah, .shalilFetus, sh⟩                   => ⟨.rabbinicMeat, .chayah_shalil sh rfl⟩
+  | ⟨.chayahTehorah, .nonFleshStructural, _⟩             => ⟨.excluded, .non_applicable_part rfl⟩
+  | ⟨.chayahTehorah, .blood, _⟩                          => ⟨.excluded, .blood_excluded rfl⟩
+  | ⟨.chayahTehorah, .eggFinished, _⟩                    => ⟨.excluded, .finished_egg_excluded rfl⟩
+  | ⟨.chayahTehorah, .eggUnfinishedYolkOnly, _⟩          => ⟨.excluded, .non_applicable_part rfl⟩
+  | ⟨.chayahTehorah, .eggUnlaid _, _⟩                    => ⟨.excluded, .non_applicable_part rfl⟩
+  | ⟨.ofTahor, .flesh, sh⟩                               => ⟨.rabbinicMeat, .of_flesh sh rfl⟩
+  | ⟨.ofTahor, .eggUnfinishedYolkOnly, sh⟩               => ⟨.rabbinicMeat, .of_unfinished_egg sh rfl⟩
+  | ⟨.ofTahor, .eggUnlaid st, sh⟩ =>
     match hw : st.hasWhite with
-    | false => ⟨.rabbinicMeat, .of_unlaid_yolk_only st rfl hw⟩
+    | false => ⟨.rabbinicMeat, .of_unlaid_yolk_only st sh rfl hw⟩
     | true =>
       match hg : st.attachedToGidin with
       | true =>
         match hm : meorah.forbidsMeorahBgidin with
-        | true  => ⟨.rabbinicMeat, .of_unlaid_meorah_bgidin_shach_taz st rfl hw hg hm⟩
-        | false => ⟨.excluded, .of_unlaid_meorah_bgidin_mechaber st rfl hw hg hm⟩
+        | true  => ⟨.rabbinicMeat, .of_unlaid_meorah_bgidin_shach_taz st sh rfl hw hg hm⟩
+        | false => ⟨.excluded, .of_unlaid_meorah_bgidin_mechaber st sh rfl hw hg hm⟩
       | false =>
         match hh : st.hasHardShell with
-        | true => ⟨.excluded, .of_unlaid_hard_shell_detached st rfl hw hg hh⟩
+        | true => ⟨.excluded, .of_unlaid_hard_shell_detached st sh rfl hw hg hh⟩
         | false =>
           match ctx with
-          | .bdieved => ⟨.excluded, .of_unlaid_soft_shell_bdieved st rfl hw hg hh rfl⟩
+          | .bdieved => ⟨.excluded, .of_unlaid_soft_shell_bdieved st sh rfl hw hg hh rfl⟩
           | .lchatchila =>
             match hs : soft.strictLchatchila with
-            | true  => ⟨.rabbinicMeat, .of_unlaid_soft_shell_shach_lchatchila st rfl hw hg hh rfl hs⟩
-            | false => ⟨.excluded, .of_unlaid_soft_shell_mechaber_lchatchila st rfl hw hg hh rfl hs⟩
-  | ⟨.ofTahor, .eggFinished⟩                    => ⟨.excluded, .finished_egg_excluded rfl⟩
-  | ⟨.ofTahor, .shalilFetus⟩                    => ⟨.excluded, .non_applicable_part rfl⟩
-  | ⟨.ofTahor, .nonFleshStructural⟩             => ⟨.excluded, .non_applicable_part rfl⟩
-  | ⟨.ofTahor, .blood⟩                          => ⟨.excluded, .blood_excluded rfl⟩
-  | ⟨.behemahTemeah, .flesh⟩ | ⟨.behemahTemeah, .shalilFetus⟩
-  | ⟨.behemahTemeah, .nonFleshStructural⟩ | ⟨.behemahTemeah, .blood⟩
-  | ⟨.behemahTemeah, .eggFinished⟩ | ⟨.behemahTemeah, .eggUnfinishedYolkOnly⟩
-  | ⟨.behemahTemeah, .eggUnlaid _⟩ =>
+            | true  => ⟨.rabbinicMeat, .of_unlaid_soft_shell_shach_lchatchila st sh rfl hw hg hh rfl hs⟩
+            | false => ⟨.excluded, .of_unlaid_soft_shell_mechaber_lchatchila st sh rfl hw hg hh rfl hs⟩
+  | ⟨.ofTahor, .eggFinished, _⟩                 => ⟨.excluded, .finished_egg_excluded rfl⟩
+  | ⟨.ofTahor, .shalilFetus, _⟩                 => ⟨.excluded, .non_applicable_part rfl⟩
+  | ⟨.ofTahor, .nonFleshStructural, _⟩          => ⟨.excluded, .non_applicable_part rfl⟩
+  | ⟨.ofTahor, .blood, _⟩                       => ⟨.excluded, .blood_excluded rfl⟩
+  | ⟨.behemahTemeah, .flesh, _⟩ | ⟨.behemahTemeah, .shalilFetus, _⟩
+  | ⟨.behemahTemeah, .nonFleshStructural, _⟩ | ⟨.behemahTemeah, .blood, _⟩
+  | ⟨.behemahTemeah, .eggFinished, _⟩ | ⟨.behemahTemeah, .eggUnfinishedYolkOnly, _⟩
+  | ⟨.behemahTemeah, .eggUnlaid _, _⟩ =>
     ⟨.excluded, .excluded_species (Or.inl rfl)⟩
-  | ⟨.dagTahor, .flesh⟩ | ⟨.dagTahor, .shalilFetus⟩
-  | ⟨.dagTahor, .nonFleshStructural⟩ | ⟨.dagTahor, .blood⟩
-  | ⟨.dagTahor, .eggFinished⟩ | ⟨.dagTahor, .eggUnfinishedYolkOnly⟩
-  | ⟨.dagTahor, .eggUnlaid _⟩ =>
+  | ⟨.dagTahor, .flesh, _⟩ | ⟨.dagTahor, .shalilFetus, _⟩
+  | ⟨.dagTahor, .nonFleshStructural, _⟩ | ⟨.dagTahor, .blood, _⟩
+  | ⟨.dagTahor, .eggFinished, _⟩ | ⟨.dagTahor, .eggUnfinishedYolkOnly, _⟩
+  | ⟨.dagTahor, .eggUnlaid _, _⟩ =>
     ⟨.excluded, .excluded_species (Or.inr (Or.inl rfl))⟩
-  | ⟨.chagavTahor, .flesh⟩ | ⟨.chagavTahor, .shalilFetus⟩
-  | ⟨.chagavTahor, .nonFleshStructural⟩ | ⟨.chagavTahor, .blood⟩
-  | ⟨.chagavTahor, .eggFinished⟩ | ⟨.chagavTahor, .eggUnfinishedYolkOnly⟩
-  | ⟨.chagavTahor, .eggUnlaid _⟩ =>
+  | ⟨.chagavTahor, .flesh, _⟩ | ⟨.chagavTahor, .shalilFetus, _⟩
+  | ⟨.chagavTahor, .nonFleshStructural, _⟩ | ⟨.chagavTahor, .blood, _⟩
+  | ⟨.chagavTahor, .eggFinished, _⟩ | ⟨.chagavTahor, .eggUnfinishedYolkOnly, _⟩
+  | ⟨.chagavTahor, .eggUnlaid _, _⟩ =>
     ⟨.excluded, .excluded_species (Or.inr (Or.inr (Or.inl rfl)))⟩
-  | ⟨.human, .flesh⟩ | ⟨.human, .shalilFetus⟩
-  | ⟨.human, .nonFleshStructural⟩ | ⟨.human, .blood⟩
-  | ⟨.human, .eggFinished⟩ | ⟨.human, .eggUnfinishedYolkOnly⟩
-  | ⟨.human, .eggUnlaid _⟩ =>
+  | ⟨.human, .flesh, _⟩ | ⟨.human, .shalilFetus, _⟩
+  | ⟨.human, .nonFleshStructural, _⟩ | ⟨.human, .blood, _⟩
+  | ⟨.human, .eggFinished, _⟩ | ⟨.human, .eggUnfinishedYolkOnly, _⟩
+  | ⟨.human, .eggUnlaid _, _⟩ =>
     ⟨.excluded, .excluded_species (Or.inr (Or.inr (Or.inr rfl)))⟩
 
 theorem deriveMeatClass_eq_classifyMeat
     [meorah : UnlaidEggMeorahBgidinRule] [soft : UnlaidEggSoftShellRule]
     (m : MeatPortion) (ctx : RulingContext) :
     (deriveMeatClass m ctx).1 = classifyMeat m ctx := by
-  rcases m with ⟨k, p⟩
+  rcases m with ⟨k, p, sh⟩
   cases k with
   | ofTahor =>
     cases p with
@@ -588,7 +587,9 @@ theorem deriveMeatClass_eq_classifyMeat
       rcases soft with ⟨bs⟩
       cases hw <;> cases hh <;> cases hg <;> cases ctx <;> cases bm <;> cases bs <;> rfl
     | flesh | shalilFetus | nonFleshStructural | blood | eggFinished | eggUnfinishedYolkOnly => rfl
-  | behemahTehorah _ | behemahTehorahNeveilah _ | behemahTemeah | chayahTehorah | dagTahor | chagavTahor | human =>
+  | behemahTehorah _ =>
+    cases p <;> cases sh <;> rfl
+  | behemahTemeah | chayahTehorah | dagTahor | chagavTahor | human =>
     cases p <;> rfl
 
 /-- Constructive `Type`-valued derivation of `classifyMilk liq`, recording the exact
@@ -598,26 +599,26 @@ inductive MilkClassDeriv
     [whey : RawWheyRule]
     [stom : LiquidStomachMilkRule]
     (liq : MilkSubstance) : MilkTier → Type where
-  | live_livestock (s : KosherLivestock) (isMom : Bool)
-      (h : liq = .liveAnimalMilk (.behemahTehorah s) isMom ∨ liq = .liveAnimalMilk (.behemahTehorahNeveilah s) isMom) :
+  | live_livestock (s : KosherLivestock) (isMom : Bool) (sh : ShechitaStatus)
+      (h : liq = .liveAnimalMilk (.behemahTehorah s) isMom sh) :
       MilkClassDeriv liq .torahMilk
-  | live_chayah (isMom : Bool) (h : liq = .liveAnimalMilk .chayahTehorah isMom) :
+  | live_chayah (isMom : Bool) (sh : ShechitaStatus) (h : liq = .liveAnimalMilk .chayahTehorah isMom sh) :
       MilkClassDeriv liq .chayahMilk
   | raw_whey_torah (h : liq = .rawWheyNesiuvai) (h_shita : whey.isDoraisa = true) :
       MilkClassDeriv liq .torahMilk
   | raw_whey_rabbinic (h : liq = .rawWheyNesiuvai) (h_shita : whey.isDoraisa = false) :
       MilkClassDeriv liq .rabbinicMilk
-  | dead_livestock (s : KosherLivestock)
-      (h : liq = .deadAnimalMilk (.behemahTehorah s) ∨ liq = .deadAnimalMilk (.behemahTehorahNeveilah s)) :
+  | dead_livestock (s : KosherLivestock) (sh : ShechitaStatus)
+      (h : liq = .deadAnimalMilk (.behemahTehorah s) sh) :
       MilkClassDeriv liq .rabbinicMilk
   | boiled_whey (h : liq = .boiledClearWheyWater) :
       MilkClassDeriv liq .rabbinicMilk
-  | male_livestock_rabbinic (s : KosherLivestock)
-      (h : liq = .maleAnimalMilk (.behemahTehorah s) ∨ liq = .maleAnimalMilk (.behemahTehorahNeveilah s))
+  | male_livestock_rabbinic (s : KosherLivestock) (sh : ShechitaStatus)
+      (h : liq = .maleAnimalMilk (.behemahTehorah s) sh)
       (h_shita : male.isRabbinicMilk = true) :
       MilkClassDeriv liq .rabbinicMilk
-  | male_livestock_non_milk (s : KosherLivestock)
-      (h : liq = .maleAnimalMilk (.behemahTehorah s) ∨ liq = .maleAnimalMilk (.behemahTehorahNeveilah s))
+  | male_livestock_non_milk (s : KosherLivestock) (sh : ShechitaStatus)
+      (h : liq = .maleAnimalMilk (.behemahTehorah s) sh)
       (h_shita : male.isRabbinicMilk = false) :
       MilkClassDeriv liq .nonMilk
   | stomach_tzalul_rabbinic (h : liq = .stomachMilkTzalul) (h_shita : stom.forbidsLiquidStomachMilk = true) :
@@ -635,10 +636,10 @@ def MilkClassDeriv.toDerivationNode
     [MaleAnimalMilkRule] [RawWheyRule] [LiquidStomachMilkRule]
     {liq : MilkSubstance} {t : MilkTier} :
     MilkClassDeriv liq t → DerivationNode
-  | .live_livestock _ _ _ =>
+  | .live_livestock _ _ _ _ =>
     .node "YD87.milk.live_livestock" "Live kosher livestock milk classified as Torah-tier milk"
       Seif02.anchorLivestock [("liquid", liq.pretty)] [] []
-  | .live_chayah _ _ =>
+  | .live_chayah _ _ _ =>
     .node "YD87.milk.live_chayah" "Kosher wild game (chayah) milk classified as chayah milk (Rabbinic eating only)"
       Seif03a.anchorChayahMilk [("liquid", liq.pretty)] [] []
   | .raw_whey_torah _ _ =>
@@ -649,17 +650,17 @@ def MilkClassDeriv.toDerivationNode
     .node "YD87.milk.raw_whey_rabbinic" "Raw whey classified as Rabbinic-tier milk"
       Seif08.anchorRawWheyDerabanan [("liquid", liq.pretty)]
       [⟨disputeRawWhey, false⟩] []
-  | .dead_livestock _ _ =>
+  | .dead_livestock _ _ _ =>
     .node "YD87.milk.dead_livestock" "Post-mortem livestock milk classified as Rabbinic milk"
       Seif06a.anchorDeadMilk [("liquid", liq.pretty)] [] []
   | .boiled_whey _ =>
     .node "YD87.milk.boiled_whey" "Twice-boiled clear whey water classified as Rabbinic milk"
       Seif08.anchorBoiledWhey [("liquid", liq.pretty)] [] []
-  | .male_livestock_rabbinic _ _ _ =>
+  | .male_livestock_rabbinic _ _ _ _ =>
     .node "YD87.milk.male_livestock_rabbinic" "Male animal milk classified as Rabbinic milk (patur aval assur)"
       Seif06a.anchorMaleMechaber [("liquid", liq.pretty)]
       [⟨disputeMaleAnimalMilk, true⟩] []
-  | .male_livestock_non_milk _ _ _ =>
+  | .male_livestock_non_milk _ _ _ _ =>
     .node "YD87.milk.male_livestock_non_milk" "Male animal milk classified as non-milk (mutar even to eat)"
       Seif06a.anchorMaleRema [("liquid", liq.pretty)]
       [⟨disputeMaleAnimalMilk, false⟩] []
@@ -688,57 +689,51 @@ def deriveMilkClass
     [stom : LiquidStomachMilkRule]
     (liq : MilkSubstance) : Σ t : MilkTier, MilkClassDeriv liq t :=
   match liq with
-  | .liveAnimalMilk (.behemahTehorah s) isMom         => ⟨.torahMilk, .live_livestock s isMom (Or.inl rfl)⟩
-  | .liveAnimalMilk (.behemahTehorahNeveilah s) isMom => ⟨.torahMilk, .live_livestock s isMom (Or.inr rfl)⟩
-  | .liveAnimalMilk .chayahTehorah isMom              => ⟨.chayahMilk, .live_chayah isMom rfl⟩
-  | .liveAnimalMilk .behemahTemeah _                  => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .liveAnimalMilk .ofTahor _                        => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .liveAnimalMilk .dagTahor _                       => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .liveAnimalMilk .chagavTahor _                    => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .liveAnimalMilk .human _                          => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .liveAnimalMilk (.behemahTehorah s) isMom sh => ⟨.torahMilk, .live_livestock s isMom sh rfl⟩
+  | .liveAnimalMilk .chayahTehorah isMom sh      => ⟨.chayahMilk, .live_chayah isMom sh rfl⟩
+  | .liveAnimalMilk .behemahTemeah _ _           => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .liveAnimalMilk .ofTahor _ _                 => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .liveAnimalMilk .dagTahor _ _                => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .liveAnimalMilk .chagavTahor _ _             => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .liveAnimalMilk .human _ _                   => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
   | .rawWheyNesiuvai =>
     match h : whey.isDoraisa with
     | true  => ⟨.torahMilk, .raw_whey_torah rfl h⟩
     | false => ⟨.rabbinicMilk, .raw_whey_rabbinic rfl h⟩
-  | .deadAnimalMilk (.behemahTehorah s)               => ⟨.rabbinicMilk, .dead_livestock s (Or.inl rfl)⟩
-  | .deadAnimalMilk (.behemahTehorahNeveilah s)       => ⟨.rabbinicMilk, .dead_livestock s (Or.inr rfl)⟩
-  | .deadAnimalMilk .chayahTehorah                    => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .deadAnimalMilk .behemahTemeah                    => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .deadAnimalMilk .ofTahor                          => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .deadAnimalMilk .dagTahor                         => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .deadAnimalMilk .chagavTahor                      => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .deadAnimalMilk .human                            => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .boiledClearWheyWater                             => ⟨.rabbinicMilk, .boiled_whey rfl⟩
-  | .maleAnimalMilk (.behemahTehorah s) =>
+  | .deadAnimalMilk (.behemahTehorah s) sh       => ⟨.rabbinicMilk, .dead_livestock s sh rfl⟩
+  | .deadAnimalMilk .chayahTehorah _             => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .deadAnimalMilk .behemahTemeah _             => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .deadAnimalMilk .ofTahor _                   => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .deadAnimalMilk .dagTahor _                  => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .deadAnimalMilk .chagavTahor _               => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .deadAnimalMilk .human _                     => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .boiledClearWheyWater                        => ⟨.rabbinicMilk, .boiled_whey rfl⟩
+  | .maleAnimalMilk (.behemahTehorah s) sh =>
     match h : male.isRabbinicMilk with
-    | true  => ⟨.rabbinicMilk, .male_livestock_rabbinic s (Or.inl rfl) h⟩
-    | false => ⟨.nonMilk, .male_livestock_non_milk s (Or.inl rfl) h⟩
-  | .maleAnimalMilk (.behemahTehorahNeveilah s) =>
-    match h : male.isRabbinicMilk with
-    | true  => ⟨.rabbinicMilk, .male_livestock_rabbinic s (Or.inr rfl) h⟩
-    | false => ⟨.nonMilk, .male_livestock_non_milk s (Or.inr rfl) h⟩
-  | .maleAnimalMilk .chayahTehorah                    => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .maleAnimalMilk .behemahTemeah                    => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .maleAnimalMilk .ofTahor                          => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .maleAnimalMilk .dagTahor                         => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .maleAnimalMilk .chagavTahor                      => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
-  | .maleAnimalMilk .human                            => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+    | true  => ⟨.rabbinicMilk, .male_livestock_rabbinic s sh rfl h⟩
+    | false => ⟨.nonMilk, .male_livestock_non_milk s sh rfl h⟩
+  | .maleAnimalMilk .chayahTehorah _             => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .maleAnimalMilk .behemahTemeah _             => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .maleAnimalMilk .ofTahor _                   => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .maleAnimalMilk .dagTahor _                  => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .maleAnimalMilk .chagavTahor _               => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
+  | .maleAnimalMilk .human _                     => ⟨.nonMilk, .excluded_source_non_milk rfl⟩
   | .stomachMilkTzalul =>
     match h : stom.forbidsLiquidStomachMilk with
     | true  => ⟨.rabbinicMilk, .stomach_tzalul_rabbinic rfl h⟩
     | false => ⟨.nonMilk, .stomach_tzalul_non_milk rfl h⟩
-  | .stomachMilkKarush                                => ⟨.nonMilk, .stomach_karush rfl⟩
-  | .pareveSubstitute                                 => ⟨.nonMilk, .pareve_substitute rfl⟩
+  | .stomachMilkKarush                           => ⟨.nonMilk, .stomach_karush rfl⟩
+  | .pareveSubstitute                            => ⟨.nonMilk, .pareve_substitute rfl⟩
 
 theorem deriveMilkClass_eq_classifyMilk
     [male : MaleAnimalMilkRule] [whey : RawWheyRule] [stom : LiquidStomachMilkRule]
     (liq : MilkSubstance) :
     (deriveMilkClass liq).1 = classifyMilk liq := by
   cases liq with
-  | liveAnimalMilk src _ | deadAnimalMilk src => cases src <;> rfl
-  | maleAnimalMilk src =>
+  | liveAnimalMilk src _ _ | deadAnimalMilk src _ => cases src <;> rfl
+  | maleAnimalMilk src _ =>
     cases src with
-    | behemahTehorah _ | behemahTehorahNeveilah _ => rcases male with ⟨b⟩; cases b <;> rfl
+    | behemahTehorah _ => rcases male with ⟨b⟩; cases b <;> rfl
     | chayahTehorah | behemahTemeah | ofTahor | dagTahor | chagavTahor | human => rfl
   | rawWheyNesiuvai   => rcases whey with ⟨b⟩; cases b <;> rfl
   | stomachMilkTzalul => rcases stom with ⟨b⟩; cases b <;> rfl
@@ -769,7 +764,7 @@ private def torahFireAnchor
     (dl : MilkClassDeriv l .torahMilk) : SourceAnchor :=
   match dl with
   | .raw_whey_torah _ _ => Seif08.anchorRawWheyDoraisa
-  | .live_livestock _ _ _ =>
+  | .live_livestock _ _ _ _ =>
     match dm with
     | .livestock_shalil _ _ => Seif07.anchorShalil
     | .livestock_flesh _ _  => Seif01.anchorTorah
@@ -1129,33 +1124,32 @@ def consultsMarisAyinOnTemeah (mix : FoodMixture) (act : MixtureAction) : Bool :
     | .eat _ | .benefit _ => false
     | .cook _ =>
       match mix.liquid with
-      | .liveAnimalMilk .behemahTemeah _
-      | .deadAnimalMilk .behemahTemeah
-      | .maleAnimalMilk .behemahTemeah => true
-      | .liveAnimalMilk (.behemahTehorah _) _
-      | .liveAnimalMilk (.behemahTehorahNeveilah _) _
+      | .liveAnimalMilk .behemahTemeah _ _
+      | .deadAnimalMilk .behemahTemeah _
+      | .maleAnimalMilk .behemahTemeah _ => true
+      | .liveAnimalMilk (.behemahTehorah _) _ _
       | .rawWheyNesiuvai =>
         mix.meat.kind == .behemahTemeah && mix.meat.part == .flesh
-      | .liveAnimalMilk .chayahTehorah _ | .liveAnimalMilk .ofTahor _
-      | .liveAnimalMilk .dagTahor _ | .liveAnimalMilk .chagavTahor _ | .liveAnimalMilk .human _
-      | .deadAnimalMilk (.behemahTehorah _) | .deadAnimalMilk (.behemahTehorahNeveilah _)
-      | .deadAnimalMilk .chayahTehorah | .deadAnimalMilk .ofTahor
-      | .deadAnimalMilk .dagTahor | .deadAnimalMilk .chagavTahor | .deadAnimalMilk .human
-      | .maleAnimalMilk (.behemahTehorah _) | .maleAnimalMilk (.behemahTehorahNeveilah _)
-      | .maleAnimalMilk .chayahTehorah | .maleAnimalMilk .ofTahor
-      | .maleAnimalMilk .dagTahor | .maleAnimalMilk .chagavTahor | .maleAnimalMilk .human
+      | .liveAnimalMilk .chayahTehorah _ _ | .liveAnimalMilk .ofTahor _ _
+      | .liveAnimalMilk .dagTahor _ _ | .liveAnimalMilk .chagavTahor _ _ | .liveAnimalMilk .human _ _
+      | .deadAnimalMilk (.behemahTehorah _) _
+      | .deadAnimalMilk .chayahTehorah _ | .deadAnimalMilk .ofTahor _
+      | .deadAnimalMilk .dagTahor _ | .deadAnimalMilk .chagavTahor _ | .deadAnimalMilk .human _
+      | .maleAnimalMilk (.behemahTehorah _) _
+      | .maleAnimalMilk .chayahTehorah _ | .maleAnimalMilk .ofTahor _
+      | .maleAnimalMilk .dagTahor _ | .maleAnimalMilk .chagavTahor _ | .maleAnimalMilk .human _
       | .boiledClearWheyWater | .stomachMilkTzalul | .stomachMilkKarush | .pareveSubstitute => false
 
 /-- Exhaustive typed anchor lookup for `resembledTorahDish` cases (zero wildcards on `MilkSubstance`). -/
 private def marisAyinAnchor (mix : FoodMixture) : SourceAnchor :=
   match mix.liquid with
   | .pareveSubstitute => Seif03b.anchorRemaAlmond
-  | .liveAnimalMilk .human _ => Seif04.anchorHumanMilk
-  | .liveAnimalMilk (.behemahTehorah _) _ | .liveAnimalMilk (.behemahTehorahNeveilah _) _
-  | .liveAnimalMilk .behemahTemeah _
-  | .liveAnimalMilk .chayahTehorah _ | .liveAnimalMilk .ofTahor _
-  | .liveAnimalMilk .dagTahor _ | .liveAnimalMilk .chagavTahor _
-  | .deadAnimalMilk _ | .maleAnimalMilk _ | .rawWheyNesiuvai
+  | .liveAnimalMilk .human _ _ => Seif04.anchorHumanMilk
+  | .liveAnimalMilk (.behemahTehorah _) _ _
+  | .liveAnimalMilk .behemahTemeah _ _
+  | .liveAnimalMilk .chayahTehorah _ _ | .liveAnimalMilk .ofTahor _ _
+  | .liveAnimalMilk .dagTahor _ _ | .liveAnimalMilk .chagavTahor _ _
+  | .deadAnimalMilk _ _ | .maleAnimalMilk _ _ | .rawWheyNesiuvai
   | .boiledClearWheyWater | .stomachMilkTzalul | .stomachMilkKarush => Seif04.anchorRemaTemeah
 
 /-- Exhaustive helper collecting all *Mar'is Ayin* `DisputeSide`s consulted on a lookalike path
@@ -1356,7 +1350,7 @@ theorem chicken_cooked_in_male_milk_cites_cook_not_hanaah :
     letI := ShitaMechaber.instMeorahBgidin
     letI := ShitaMechaber.instSoftShellEgg
     let mix : FoodMixture :=
-      ⟨⟨.ofTahor, .flesh⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .lchatchila⟩
+      ⟨⟨.ofTahor, .flesh, .kosher⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .lchatchila⟩
     let step := deriveSiman87Step mix (.cook .fire)
     step.verdict.floorRuling = .mutar ∧
     step.verdict.citation.source = Seif03a.anchorChayahOf.ref ∧
@@ -1378,7 +1372,7 @@ theorem pork_eaten_in_male_milk_cites_excluded_meat_not_hanaah :
     letI := ShitaMechaber.instMeorahBgidin
     letI := ShitaMechaber.instSoftShellEgg
     let mix : FoodMixture :=
-      ⟨⟨.behemahTemeah, .flesh⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .lchatchila⟩
+      ⟨⟨.behemahTemeah, .flesh, .kosher⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .lchatchila⟩
     let step := deriveSiman87Step mix (.eat (.cooked .fire))
     step.verdict.floorRuling = .mutar ∧
     step.verdict.citation.source = Seif03a.anchorExcluded.ref ∧
@@ -1452,29 +1446,28 @@ def askMilkShita (liq : MilkSubstance) :
   | .rawWheyNesiuvai => do
     let b ← DisputeTree.ask disputeRawWhey
     pure (⟨true⟩, ⟨b⟩, ⟨false⟩)
-  | .maleAnimalMilk (.behemahTehorah _)
-  | .maleAnimalMilk (.behemahTehorahNeveilah _) => do
+  | .maleAnimalMilk (.behemahTehorah _) _ => do
     let b ← DisputeTree.ask disputeMaleAnimalMilk
     pure (⟨b⟩, ⟨true⟩, ⟨false⟩)
   | .stomachMilkTzalul => do
     let b ← DisputeTree.ask disputeLiquidStomachMilk
     pure (⟨true⟩, ⟨true⟩, ⟨b⟩)
-  | .liveAnimalMilk (.behemahTehorah _) _ | .liveAnimalMilk (.behemahTehorahNeveilah _) _
-  | .liveAnimalMilk .chayahTehorah _
-  | .liveAnimalMilk .behemahTemeah _ | .liveAnimalMilk .ofTahor _
-  | .liveAnimalMilk .dagTahor _ | .liveAnimalMilk .chagavTahor _ | .liveAnimalMilk .human _
-  | .deadAnimalMilk (.behemahTehorah _) | .deadAnimalMilk (.behemahTehorahNeveilah _)
-  | .deadAnimalMilk .chayahTehorah
-  | .deadAnimalMilk .behemahTemeah | .deadAnimalMilk .ofTahor
-  | .deadAnimalMilk .dagTahor | .deadAnimalMilk .chagavTahor | .deadAnimalMilk .human
+  | .liveAnimalMilk (.behemahTehorah _) _ _
+  | .liveAnimalMilk .chayahTehorah _ _
+  | .liveAnimalMilk .behemahTemeah _ _ | .liveAnimalMilk .ofTahor _ _
+  | .liveAnimalMilk .dagTahor _ _ | .liveAnimalMilk .chagavTahor _ _ | .liveAnimalMilk .human _ _
+  | .deadAnimalMilk (.behemahTehorah _) _
+  | .deadAnimalMilk .chayahTehorah _
+  | .deadAnimalMilk .behemahTemeah _ | .deadAnimalMilk .ofTahor _
+  | .deadAnimalMilk .dagTahor _ | .deadAnimalMilk .chagavTahor _ | .deadAnimalMilk .human _
   | .boiledClearWheyWater
-  | .maleAnimalMilk .chayahTehorah | .maleAnimalMilk .behemahTemeah | .maleAnimalMilk .ofTahor
-  | .maleAnimalMilk .dagTahor | .maleAnimalMilk .chagavTahor | .maleAnimalMilk .human
+  | .maleAnimalMilk .chayahTehorah _ | .maleAnimalMilk .behemahTemeah _ | .maleAnimalMilk .ofTahor _
+  | .maleAnimalMilk .dagTahor _ | .maleAnimalMilk .chagavTahor _ | .maleAnimalMilk .human _
   | .stomachMilkKarush | .pareveSubstitute =>
     pure (⟨true⟩, ⟨true⟩, ⟨false⟩)
 
 /-- Exact trace predicate: true ONLY when `classifyMeat` consults `UnlaidEggMeorahBgidinRule`,
-i.e., `⟨.ofTahor, .eggUnlaid st⟩` with `st.hasWhite = true ∧ st.attachedToGidin = true`. -/
+i.e., `⟨.ofTahor, .eggUnlaid st, _⟩` with `st.hasWhite = true ∧ st.attachedToGidin = true`. -/
 def consultsMeorahBgidinDispute (m : MeatPortion) : Bool :=
   match m.kind with
   | .ofTahor =>
@@ -1482,11 +1475,11 @@ def consultsMeorahBgidinDispute (m : MeatPortion) : Bool :=
     | .eggUnlaid st => st.hasWhite && st.attachedToGidin
     | .flesh | .shalilFetus | .nonFleshStructural
     | .blood | .eggFinished | .eggUnfinishedYolkOnly => false
-  | .behemahTehorah _ | .behemahTehorahNeveilah _ | .behemahTemeah | .chayahTehorah
+  | .behemahTehorah _ | .behemahTemeah | .chayahTehorah
   | .dagTahor | .chagavTahor | .human => false
 
 /-- Exact trace predicate: true ONLY when `classifyMeat` consults `UnlaidEggSoftShellRule`,
-i.e., `⟨.ofTahor, .eggUnlaid ⟨true, false, false⟩⟩` under `.lchatchila`. -/
+i.e., `⟨.ofTahor, .eggUnlaid ⟨true, false, false⟩, _⟩` under `.lchatchila`. -/
 def consultsSoftShellDispute (m : MeatPortion) (ctx : RulingContext) : Bool :=
   match ctx with
   | .bdieved => false
@@ -1497,7 +1490,7 @@ def consultsSoftShellDispute (m : MeatPortion) (ctx : RulingContext) : Bool :=
       | .eggUnlaid st => st.hasWhite && !st.attachedToGidin && !st.hasHardShell
       | .flesh | .shalilFetus | .nonFleshStructural
       | .blood | .eggFinished | .eggUnfinishedYolkOnly => false
-    | .behemahTehorah _ | .behemahTehorahNeveilah _ | .behemahTemeah | .chayahTehorah
+    | .behemahTehorah _ | .behemahTemeah | .chayahTehorah
     | .dagTahor | .chagavTahor | .human => false
 
 /-- Lazily query AT MOST ONE YD 87:5 unlaid-egg *machlokes* axis (`meorahBgidin` OR
@@ -1613,13 +1606,8 @@ private theorem askMilkShita_eval_rawWhey (v : String → Bool) :
     (askMilkShita .rawWheyNesiuvai).eval v = (⟨true⟩, ⟨v disputeRawWhey.id⟩, ⟨false⟩) := by
   simp [askMilkShita, Bind.bind, Pure.pure]
 
-private theorem askMilkShita_eval_maleMilk (s : KosherLivestock) (v : String → Bool) :
-    (askMilkShita (.maleAnimalMilk (.behemahTehorah s))).eval v =
-      (⟨v disputeMaleAnimalMilk.id⟩, ⟨true⟩, ⟨false⟩) := by
-  simp [askMilkShita, Bind.bind, Pure.pure]
-
-private theorem askMilkShita_eval_maleMilk_neveilah (s : KosherLivestock) (v : String → Bool) :
-    (askMilkShita (.maleAnimalMilk (.behemahTehorahNeveilah s))).eval v =
+private theorem askMilkShita_eval_maleMilk (s : KosherLivestock) (sh : ShechitaStatus) (v : String → Bool) :
+    (askMilkShita (.maleAnimalMilk (.behemahTehorah s) sh)).eval v =
       (⟨v disputeMaleAnimalMilk.id⟩, ⟨true⟩, ⟨false⟩) := by
   simp [askMilkShita, Bind.bind, Pure.pure]
 
@@ -1654,7 +1642,7 @@ private theorem deriveMeatClass_askUnlaidEggShita
       (@MeatClassDeriv.toDerivationNode ⟨v disputeUnlaidEggMeorahBgidin.id⟩ ⟨v disputeUnlaidEggSoftShell.id⟩ m ctx _
         (@deriveMeatClass ⟨v disputeUnlaidEggMeorahBgidin.id⟩ ⟨v disputeUnlaidEggSoftShell.id⟩ m ctx).2).anchor := by
   dsimp only
-  rcases m with ⟨kind, part⟩
+  rcases m with ⟨kind, part, sh⟩
   cases kind with
   | ofTahor =>
     cases part with
@@ -1679,7 +1667,9 @@ private theorem deriveMeatClass_askUnlaidEggShita
         cases v disputeUnlaidEggMeorahBgidin.id <;> exact ⟨rfl, rfl⟩
     | flesh | shalilFetus | nonFleshStructural | blood | eggFinished | eggUnfinishedYolkOnly =>
       exact ⟨rfl, rfl⟩
-  | behemahTehorah _ | behemahTehorahNeveilah _ | behemahTemeah | chayahTehorah | dagTahor | chagavTahor | human =>
+  | behemahTehorah _ =>
+    cases part <;> cases sh <;> exact ⟨rfl, rfl⟩
+  | behemahTemeah | chayahTehorah | dagTahor | chagavTahor | human =>
     cases part <;> exact ⟨rfl, rfl⟩
 
 private theorem classifyMeat_askUnlaidEggShita
@@ -1701,14 +1691,11 @@ private theorem deriveMilkClass_askMilkShita (liq : MilkSubstance) (v : String �
         (@deriveMilkClass ⟨v disputeMaleAnimalMilk.id⟩ ⟨v disputeRawWhey.id⟩ ⟨v disputeLiquidStomachMilk.id⟩ liq).2).anchor := by
   dsimp only
   cases liq with
-  | liveAnimalMilk src _ | deadAnimalMilk src => cases src <;> exact ⟨rfl, rfl⟩
-  | maleAnimalMilk src =>
+  | liveAnimalMilk src _ _ | deadAnimalMilk src _ => cases src <;> exact ⟨rfl, rfl⟩
+  | maleAnimalMilk src sh =>
     cases src with
     | behemahTehorah s =>
       rw [askMilkShita_eval_maleMilk]
-      cases v disputeMaleAnimalMilk.id <;> exact ⟨rfl, rfl⟩
-    | behemahTehorahNeveilah s =>
-      rw [askMilkShita_eval_maleMilk_neveilah]
       cases v disputeMaleAnimalMilk.id <;> exact ⟨rfl, rfl⟩
     | chayahTehorah | behemahTemeah | ofTahor | dagTahor | chagavTahor | human =>
       exact ⟨rfl, rfl⟩
@@ -1874,10 +1861,10 @@ private theorem resembledTorahDish_ask
       cases liq with
       | pareveSubstitute =>
         simp only [resembledTorahDish, intrinsicBasarBeChalav, classifyMilk, hm, hnevEat]
-      | liveAnimalMilk src _ =>
+      | liveAnimalMilk src _ _ =>
         cases src <;> simp only [resembledTorahDish, intrinsicBasarBeChalav, classifyMilk, hm,
           hnevEat, Bool.false_eq_true, ↓reduceIte]
-      | deadAnimalMilk src | maleAnimalMilk src =>
+      | deadAnimalMilk src _ | maleAnimalMilk src _ =>
         cases src <;> simp [resembledTorahDish]
       | rawWheyNesiuvai | boiledClearWheyWater | stomachMilkTzalul | stomachMilkKarush =>
         simp [resembledTorahDish]
@@ -1896,9 +1883,9 @@ private theorem resembledTorahDish_ask
           rfl
       | boiledClearWheyWater | stomachMilkTzalul | stomachMilkKarush =>
         simp [resembledTorahDish]
-      | liveAnimalMilk src _ =>
+      | liveAnimalMilk src _ _ =>
         cases src with
-        | behemahTehorah _ | behemahTehorahNeveilah _ =>
+        | behemahTehorah _ =>
           simp only [resembledTorahDish, consultsMarisAyinOnTemeah, Seif04.evalTemeahMeatCookLookalike, ↓reduceIte]
           by_cases hk : (meat.kind == .behemahTemeah) = true <;>
           by_cases hp : (meat.part == .flesh) = true <;>
@@ -1912,13 +1899,13 @@ private theorem resembledTorahDish_ask
           cases @classifyMeat ⟨v disputeUnlaidEggMeorahBgidin.id⟩ ⟨v disputeUnlaidEggSoftShell.id⟩ meat .lchatchila <;> rfl
         | chayahTehorah | ofTahor | dagTahor | chagavTahor =>
           simp [resembledTorahDish]
-      | deadAnimalMilk src | maleAnimalMilk src =>
+      | deadAnimalMilk src _ | maleAnimalMilk src _ =>
         cases src with
         | behemahTemeah =>
           simp only [resembledTorahDish, consultsMarisAyinOnTemeah, Seif04.evalTemeahMilkCookLookalike,
                      intrinsicBasarBeChalav, classifyMilk, hm, ↓reduceIte]
           cases @classifyMeat ⟨v disputeUnlaidEggMeorahBgidin.id⟩ ⟨v disputeUnlaidEggSoftShell.id⟩ meat .lchatchila <;> rfl
-        | behemahTehorah _ | behemahTehorahNeveilah _ | chayahTehorah | ofTahor | dagTahor | chagavTahor | human =>
+        | behemahTehorah _ | chayahTehorah | ofTahor | dagTahor | chagavTahor | human =>
           simp [resembledTorahDish]
 
 private theorem deriveSiman87_fst_eq
@@ -2317,7 +2304,7 @@ theorem pork_cooked_in_milk_eat_always_doraisa_and_hanaah_mutar
     [RawWheyRule] [LiquidStomachMilkRule] [UnlaidEggMeorahBgidinRule] [UnlaidEggSoftShellRule]
     (s : KosherLivestock) (mom heker : Bool) (ctx : RulingContext) :
     let mix : FoodMixture :=
-      ⟨⟨.behemahTemeah, .flesh⟩, .liveAnimalMilk (.behemahTehorah s) mom, heker, ctx⟩
+      ⟨⟨.behemahTemeah, .flesh, .kosher⟩, .liveAnimalMilk (.behemahTehorah s) mom, heker, ctx⟩
     (evalFullPsak mix (.eat (.cooked .fire))).ruling = .assur .doraisa ∧
     (evalFullPsak mix (.benefit (.cooked .fire))).ruling = .mutar := by
   intro mix
@@ -2344,7 +2331,7 @@ theorem blood_cooked_in_milk_eat_always_doraisa_and_hanaah_mutar
     [RawWheyRule] [LiquidStomachMilkRule] [UnlaidEggMeorahBgidinRule] [UnlaidEggSoftShellRule]
     (s1 s2 : KosherLivestock) (mom heker : Bool) (ctx : RulingContext) :
     let mix : FoodMixture :=
-      ⟨⟨.behemahTehorah s1, .blood⟩, .liveAnimalMilk (.behemahTehorah s2) mom, heker, ctx⟩
+      ⟨⟨.behemahTehorah s1, .blood, .kosher⟩, .liveAnimalMilk (.behemahTehorah s2) mom, heker, ctx⟩
     (evalFullPsak mix (.eat (.cooked .fire))).ruling = .assur .doraisa ∧
     (evalFullPsak mix (.benefit (.cooked .fire))).ruling = .mutar := by
   intro mix
@@ -2394,8 +2381,8 @@ theorem seif_87_2_invariance
     [RawWheyRule] [LiquidStomachMilkRule] [UnlaidEggMeorahBgidinRule] [UnlaidEggSoftShellRule]
     (s1 s2 s3 s4 : KosherLivestock)
     (heker : Bool) (ctx : RulingContext) (act : MixtureAction) :
-    evalBasarBeChalavRuling ⟨⟨.behemahTehorah s1, .flesh⟩, .liveAnimalMilk (.behemahTehorah s3) true, heker, ctx⟩ act =
-    evalBasarBeChalavRuling ⟨⟨.behemahTehorah s2, .flesh⟩, .liveAnimalMilk (.behemahTehorah s4) false, heker, ctx⟩ act := by
+    evalBasarBeChalavRuling ⟨⟨.behemahTehorah s1, .flesh, .kosher⟩, .liveAnimalMilk (.behemahTehorah s3) true, heker, ctx⟩ act =
+    evalBasarBeChalavRuling ⟨⟨.behemahTehorah s2, .flesh, .kosher⟩, .liveAnimalMilk (.behemahTehorah s4) false, heker, ctx⟩ act := by
   cases ctx <;> cases act <;>
     simp [evalBasarBeChalavRuling, intrinsicBasarBeChalav, Seif01.evalTorahLivestockAction,
           classifyMeat, classifyMilk, Seif02.classifyLivestockFlesh,
@@ -2406,24 +2393,25 @@ Cooking beef in non-kosher milk *l'chatchila*: permitted by `[rambamRif, mechabe
 forbidden only by `rema`; *b'dieved* all 4 permit; cooking poultry in non-kosher milk
 is permitted by all 4! -/
 theorem seif_87_3_vs_rema_87_4_spectrum (s : KosherLivestock) :
-    poskimWhoPermit ⟨⟨.behemahTehorah s, .flesh⟩, .liveAnimalMilk .behemahTemeah false, false, .lchatchila⟩ (.cook .fire) =
+    poskimWhoPermit ⟨⟨.behemahTehorah s, .flesh, .kosher⟩, .liveAnimalMilk .behemahTemeah false, false, .lchatchila⟩ (.cook .fire) =
       [.rambamRif, .mechaber, .tosafosRosh] ∧
-    poskimWhoPermit ⟨⟨.behemahTehorah s, .flesh⟩, .liveAnimalMilk .behemahTemeah false, false, .bdieved⟩ (.cook .fire) =
+    poskimWhoPermit ⟨⟨.behemahTehorah s, .flesh, .kosher⟩, .liveAnimalMilk .behemahTemeah false, false, .bdieved⟩ (.cook .fire) =
       [.rambamRif, .mechaber, .tosafosRosh, .rema] ∧
-    poskimWhoPermit ⟨⟨.ofTahor, .flesh⟩, .liveAnimalMilk .behemahTemeah false, false, .lchatchila⟩ (.cook .fire) =
+    poskimWhoPermit ⟨⟨.ofTahor, .flesh, .kosher⟩, .liveAnimalMilk .behemahTemeah false, false, .lchatchila⟩ (.cook .fire) =
       [.rambamRif, .mechaber, .tosafosRosh, .rema] := by
   cases s <;> decide
 
 /-- **Rambam (MA 9:6; Kerisus 3:4) / Dagul Merevava / Aruch HaShulchan (87:12) vs. Chasam Sofer (YD 92) / Kanfei Yonah / Rashba:**
-Non-kosher-slaughtered kosher livestock (*neveilah*/*treifah* beef) cooked in kosher cow milk:
+Non-kosher-slaughtered (*neveilah*) OR *treifah* kosher livestock cooked in kosher cow milk:
 - **Cooking over fire:** `ASSUR (D'Oraisa — Lav)` *L'Kuli Alma* (0 disputes, Rambam MA 9:6 `"לוקה על בשולו"`).
-- **Eating:** `ASSUR (D'Oraisa — Lav)` *L'Kuli Alma* (0 disputes, via `Siman79` *Neveilah* Devarim 14:21; *Basar B'Chalav* lashes do not add per *ein issur chal al issur*).
+- **Eating:** `ASSUR (D'Oraisa — Lav)` *L'Kuli Alma* (0 disputes, via `Siman79` *Neveilah* Devarim 14:21 / *Treifah* Shemos 22:30; *Basar B'Chalav* lashes do not add per *ein issur chal al issur*).
 - **Deriving *hana'ah* after fire-cooking:** Clean 2-position split on `disputeNeveilahInMilkHanaah`:
   Rambam / Dagul Merevava / Aruch HaShulchan (`MUTAR`) vs. Chasam Sofer / Kanfei Yonah / Rashba (`ASSUR D'Oraisa`)! -/
 theorem seif_87_3_neveilah_in_milk_cook_eat_and_hanaah_machlokes
-    (s1 s2 : KosherLivestock) (mom : Bool) (ctx : RulingContext) :
+    (s1 s2 : KosherLivestock) (sh : ShechitaStatus) (h_sh : sh = .neveilah ∨ sh = .treifah)
+    (mom : Bool) (ctx : RulingContext) :
     let mix : FoodMixture :=
-      ⟨⟨.behemahTehorahNeveilah s1, .flesh⟩, .liveAnimalMilk (.behemahTehorah s2) mom, false, ctx⟩
+      ⟨⟨.behemahTehorah s1, .flesh, sh⟩, .liveAnimalMilk (.behemahTehorah s2) mom, false, ctx⟩
     (evalResolution mix (.cook .fire)).isKuliAlma = true ∧
     (evalFullPsakForPosek .mechaber mix (.cook .fire)).ruling = .assur .doraisa ∧
     (evalFullPsakForPosek .rema mix (.cook .fire)).ruling = .assur .doraisa ∧
@@ -2436,15 +2424,16 @@ theorem seif_87_3_neveilah_in_milk_cook_eat_and_hanaah_machlokes
     (evalFullPsakForPosek .rema mix (.benefit (.cooked .fire))).ruling = .assur .doraisa ∧
     poskimWhoPermit mix (.benefit (.cooked .fire)) = [.rambamRif, .mechaber] ∧
     (evalResolution mix (.benefit (.cooked .fire))).activeDisputes = [disputeNeveilahInMilkHanaah] := by
-  cases s1 <;> cases s2 <;> cases mom <;> cases ctx <;>
+  rcases h_sh with rfl | rfl <;>
+    cases s1 <;> cases s2 <;> cases mom <;> cases ctx <;>
     refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- **87:3 Rema Almond Milk Cold, Cooked & Cooking + 87:4 Human Milk + Heker Fix:** -/
 theorem seif_87_3_and_4_maris_ayin_fixes (s : KosherLivestock) :
-    let beefAlmondNoHeker : FoodMixture := ⟨⟨.behemahTehorah s, .flesh⟩, .pareveSubstitute, false, .lchatchila⟩
-    let beefAlmondHeker   : FoodMixture := ⟨⟨.behemahTehorah s, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩
-    let chickenAlmond     : FoodMixture := ⟨⟨.ofTahor, .flesh⟩, .pareveSubstitute, false, .lchatchila⟩
-    let beefHumanHeker    : FoodMixture := ⟨⟨.behemahTehorah s, .flesh⟩, .liveAnimalMilk .human false, true, .lchatchila⟩
+    let beefAlmondNoHeker : FoodMixture := ⟨⟨.behemahTehorah s, .flesh, .kosher⟩, .pareveSubstitute, false, .lchatchila⟩
+    let beefAlmondHeker   : FoodMixture := ⟨⟨.behemahTehorah s, .flesh, .kosher⟩, .pareveSubstitute, true, .lchatchila⟩
+    let chickenAlmond     : FoodMixture := ⟨⟨.ofTahor, .flesh, .kosher⟩, .pareveSubstitute, false, .lchatchila⟩
+    let beefHumanHeker    : FoodMixture := ⟨⟨.behemahTehorah s, .flesh, .kosher⟩, .liveAnimalMilk .human false, true, .lchatchila⟩
     (evalFullPsakForPosek .rema beefAlmondNoHeker (.cook .fire)).ruling = .assur .derabanan ∧
     (evalFullPsakForPosek .rema beefAlmondHeker (.cook .fire)).ruling = .mutar ∧
     (evalFullPsakForPosek .rema beefAlmondNoHeker (.eat (.cooked .fire))).ruling = .assur .derabanan ∧
@@ -2458,13 +2447,13 @@ theorem seif_87_3_and_4_maris_ayin_fixes (s : KosherLivestock) :
 Unfinished yolk-only egg is NOT stricter than chicken itself for cooking (`.cook` is `.mutar`),
 is `.assur .derabanan` to eat with milk, and requires NO wait before dairy. -/
 theorem seif_87_5_poultry_eggs_consistent (s : KosherLivestock) (mom : Bool) :
-    let finishedEgg   : FoodMixture := ⟨⟨.ofTahor, .eggFinished⟩, .liveAnimalMilk (.behemahTehorah s) mom, false, .lchatchila⟩
-    let unfinishedEgg : FoodMixture := ⟨⟨.ofTahor, .eggUnfinishedYolkOnly⟩, .liveAnimalMilk (.behemahTehorah s) mom, false, .lchatchila⟩
+    let finishedEgg   : FoodMixture := ⟨⟨.ofTahor, .eggFinished, .kosher⟩, .liveAnimalMilk (.behemahTehorah s) mom, false, .lchatchila⟩
+    let unfinishedEgg : FoodMixture := ⟨⟨.ofTahor, .eggUnfinishedYolkOnly, .kosher⟩, .liveAnimalMilk (.behemahTehorah s) mom, false, .lchatchila⟩
     (evalFullPsakForPosek .rema finishedEgg (.eat (.cooked .fire))).ruling = .mutar ∧
     (evalFullPsakForPosek .rema unfinishedEgg (.eat (.cooked .fire))).ruling = .assur .derabanan ∧
     (evalFullPsakForPosek .rema unfinishedEgg (.cook .fire)).ruling = .mutar ∧
-    requiresWaitBeforeDairy ⟨.ofTahor, .eggUnfinishedYolkOnly⟩ = false ∧
-    requiresWaitBeforeDairy ⟨.ofTahor, .flesh⟩ = true := by
+    requiresWaitBeforeDairy ⟨.ofTahor, .eggUnfinishedYolkOnly, .kosher⟩ = false ∧
+    requiresWaitBeforeDairy ⟨.ofTahor, .flesh, .kosher⟩ = true := by
   cases s <;> cases mom <;> decide
 
 /-- **SA YD 87:5 Yolk-Only Unlaid Egg (*L'Kuli Alma*):**
@@ -2473,11 +2462,11 @@ An unlaid egg with yolk only (`hasWhite = false`) eaten with cow milk is `ASSUR 
 theorem seif_87_5_unlaid_yolk_only_assur_kuli_alma
     (shita : Shita87) (s : KosherLivestock) (hh hg mom heker : Bool) (ctx : RulingContext) (st : MixtureState) :
     let egg : UnlaidEggState := { hasWhite := false, hasHardShell := hh, attachedToGidin := hg }
-    let mix : FoodMixture := ⟨⟨.ofTahor, .eggUnlaid egg⟩, .liveAnimalMilk (.behemahTehorah s) mom, heker, ctx⟩
+    let mix : FoodMixture := ⟨⟨.ofTahor, .eggUnlaid egg, .kosher⟩, .liveAnimalMilk (.behemahTehorah s) mom, heker, ctx⟩
     (evalFullPsakWithShita shita mix (.eat st)).ruling = .assur .derabanan ∧
     (evalResolution mix (.eat st)).isKuliAlma = true ∧
     (evalFullPsakTree mix (.eat st)).branchCount = 0 ∧
-    requiresWaitBeforeDairy ⟨.ofTahor, .eggUnlaid egg⟩ = false := by
+    requiresWaitBeforeDairy ⟨.ofTahor, .eggUnlaid egg, .kosher⟩ = false := by
   intro egg mix
   refine ⟨?_, ?_, ?_, rfl⟩
   · simp [evalFullPsakWithShita, evalFullPsak, evalBasicKashrus, evalMeatBasicKashrus,
@@ -2504,12 +2493,12 @@ eaten with cow milk splits cleanly on `disputeUnlaidEggMeorahBgidin` (both *l'ch
 theorem seif_87_5_meorah_bgidin_machlokes_mechaber_vs_shach_taz
     (s : KosherLivestock) (hh mom : Bool) (ctx : RulingContext) :
     let egg : UnlaidEggState := { hasWhite := true, hasHardShell := hh, attachedToGidin := true }
-    let mix : FoodMixture := ⟨⟨.ofTahor, .eggUnlaid egg⟩, .liveAnimalMilk (.behemahTehorah s) mom, false, ctx⟩
+    let mix : FoodMixture := ⟨⟨.ofTahor, .eggUnlaid egg, .kosher⟩, .liveAnimalMilk (.behemahTehorah s) mom, false, ctx⟩
     (evalFullPsakForPosek .mechaber mix (.eat (.cooked .fire))).ruling = .mutar ∧
     (evalFullPsakForPosek .rema mix (.eat (.cooked .fire))).ruling = .assur .derabanan ∧
     poskimWhoPermit mix (.eat (.cooked .fire)) = [.rambamRif, .mechaber, .tosafosRosh] ∧
     (evalResolution mix (.eat (.cooked .fire))).activeDisputes = [disputeUnlaidEggMeorahBgidin] ∧
-    requiresWaitBeforeDairy ⟨.ofTahor, .eggUnlaid egg⟩ = false := by
+    requiresWaitBeforeDairy ⟨.ofTahor, .eggUnlaid egg, .kosher⟩ = false := by
   cases s <;> cases hh <;> cases mom <;> cases ctx <;> decide
 
 /-- **SA YD 87:5 vs. Shach (s.k. 10) Detached Soft-Shelled Unlaid Egg Machlokes:**
@@ -2521,8 +2510,8 @@ but NO hard shell (`hasHardShell = false`):
 theorem seif_87_5_soft_shell_detached_machlokes_mechaber_vs_shach
     (s : KosherLivestock) (mom : Bool) (shita : Shita87) :
     let softEgg : UnlaidEggState := { hasWhite := true, hasHardShell := false, attachedToGidin := false }
-    let mixLchatchila : FoodMixture := ⟨⟨.ofTahor, .eggUnlaid softEgg⟩, .liveAnimalMilk (.behemahTehorah s) mom, false, .lchatchila⟩
-    let mixBdieved    : FoodMixture := ⟨⟨.ofTahor, .eggUnlaid softEgg⟩, .liveAnimalMilk (.behemahTehorah s) mom, false, .bdieved⟩
+    let mixLchatchila : FoodMixture := ⟨⟨.ofTahor, .eggUnlaid softEgg, .kosher⟩, .liveAnimalMilk (.behemahTehorah s) mom, false, .lchatchila⟩
+    let mixBdieved    : FoodMixture := ⟨⟨.ofTahor, .eggUnlaid softEgg, .kosher⟩, .liveAnimalMilk (.behemahTehorah s) mom, false, .bdieved⟩
     (evalFullPsakForPosek .mechaber mixLchatchila (.eat (.cooked .fire))).ruling = .mutar ∧
     (evalFullPsakForPosek .rema mixLchatchila (.eat (.cooked .fire))).ruling = .assur .derabanan ∧
     poskimWhoPermit mixLchatchila (.eat (.cooked .fire)) = [.rambamRif, .mechaber, .tosafosRosh] ∧
@@ -2553,7 +2542,7 @@ attachedToGidin = false`) is `MUTAR` *L'Kuli Alma* across EVERY `Shita87` and `R
 theorem seif_87_5_hard_shell_detached_mutar_kuli_alma
     (shita : Shita87) (s : KosherLivestock) (mom heker : Bool) (ctx : RulingContext) (act : MixtureAction) :
     let hardEgg : UnlaidEggState := { hasWhite := true, hasHardShell := true, attachedToGidin := false }
-    let mix : FoodMixture := ⟨⟨.ofTahor, .eggUnlaid hardEgg⟩, .liveAnimalMilk (.behemahTehorah s) mom, heker, ctx⟩
+    let mix : FoodMixture := ⟨⟨.ofTahor, .eggUnlaid hardEgg, .kosher⟩, .liveAnimalMilk (.behemahTehorah s) mom, heker, ctx⟩
     (evalFullPsakWithShita shita mix act).ruling = .mutar ∧
     (evalResolution mix act).isKuliAlma = true ∧
     (evalFullPsakTree mix act).branchCount = 0 := by
@@ -2583,20 +2572,20 @@ theorem seif_87_5_hard_shell_detached_mutar_kuli_alma
 Rema (*yesh omrim*) permits eating beef with male-animal milk, whereas Rambam,
 Mechaber, and Tosafos forbid it *D'Rabbanan* (*patur aval assur*). -/
 theorem seif_87_6_male_milk_machlokes (s1 s2 : KosherLivestock) :
-    poskimWhoPermit ⟨⟨.behemahTehorah s1, .flesh⟩, .maleAnimalMilk (.behemahTehorah s2), false, .bdieved⟩ (.eat (.cooked .fire)) =
+    poskimWhoPermit ⟨⟨.behemahTehorah s1, .flesh, .kosher⟩, .maleAnimalMilk (.behemahTehorah s2), false, .bdieved⟩ (.eat (.cooked .fire)) =
       [.rema] := by
   cases s1 <;> cases s2 <;> decide
 
 /-- **M2 Regression (SA YD 87:7 & 89):** A *shalil* fetus from a kosher wild animal
 (*chayah*) is rabbinic meat and requires waiting before dairy, consistent with *chayah* flesh. -/
 theorem seif_87_7_chayah_shalil_requires_wait :
-    requiresWaitBeforeDairy ⟨.chayahTehorah, .shalilFetus⟩ = true := rfl
+    requiresWaitBeforeDairy ⟨.chayahTehorah, .shalilFetus, .kosher⟩ = true := rfl
 
 /-- **87:9 Liquid vs. Curdled Stomach Milk Spectrum:** -/
 theorem seif_87_9_stomach_milk_split (s : KosherLivestock) :
-    poskimWhoPermit ⟨⟨.behemahTehorah s, .flesh⟩, .stomachMilkTzalul, false, .lchatchila⟩ (.cook .fire) =
+    poskimWhoPermit ⟨⟨.behemahTehorah s, .flesh, .kosher⟩, .stomachMilkTzalul, false, .lchatchila⟩ (.cook .fire) =
       [.rambamRif, .mechaber] ∧
-    poskimWhoPermit ⟨⟨.behemahTehorah s, .flesh⟩, .stomachMilkKarush, false, .lchatchila⟩ (.eat (.cooked .fire)) =
+    poskimWhoPermit ⟨⟨.behemahTehorah s, .flesh, .kosher⟩, .stomachMilkKarush, false, .lchatchila⟩ (.eat (.cooked .fire)) =
       [.rambamRif, .mechaber, .tosafosRosh, .rema] := by
   cases s <;> decide
 
@@ -2677,14 +2666,14 @@ theorem cold_mixture_never_basar_bechalav_doraisa
 
 /-- **Adversarial Safety Invariant (Human Flesh/Blood in Milk):**
 Eating ANY human part in ANY liquid NEVER evaluates to `MUTAR` under `evalFullPsak`,
-across EVERY *shita* configuration! -/
+across EVERY *shita* configuration and `ShechitaStatus`! -/
 theorem human_part_in_milk_eat_never_mutar
     [NeveilahInMilkHanaahRule]
     [MarisAyinOnDerabananRule] [MarisAyinOnTemeahRule] [MaleAnimalMilkRule]
     [RawWheyRule] [LiquidStomachMilkRule] [UnlaidEggMeorahBgidinRule] [UnlaidEggSoftShellRule]
-    (part : AnimalPart) (liq : MilkSubstance) (heker : Bool)
+    (part : AnimalPart) (sh : ShechitaStatus) (liq : MilkSubstance) (heker : Bool)
     (ctx : RulingContext) (st : MixtureState) :
-    let mix : FoodMixture := ⟨⟨.human, part⟩, liq, heker, ctx⟩
+    let mix : FoodMixture := ⟨⟨.human, part, sh⟩, liq, heker, ctx⟩
     (evalFullPsak mix (.eat st)).ruling ≠ .mutar := by
   intro mix
   cases part with
@@ -2709,17 +2698,17 @@ theorem human_part_in_milk_eat_never_mutar
 
 /-- **Siman 87 Dispute-Detection Verification:**
 Verifies that `evalResolution` isolates every Siman 87 *machlokes* axis cleanly
-(including YD 87:3 *neveilah*-in-milk *hana'ah* and BOTH YD 87:5 unlaid-egg disputes)
+(including YD 87:3 *neveilah*/*treifah*-in-milk *hana'ah* and BOTH YD 87:5 unlaid-egg disputes)
 and returns *L'Kuli Alma* for standard fire-cooked beef and cow milk. -/
 theorem evalResolution_detects_siman87_machlokos :
-    (evalResolution ⟨⟨.behemahTehorah .shor, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩ (.eat (.cooked .fire))).isKuliAlma = true ∧
-    (evalResolution ⟨⟨.behemahTehorahNeveilah .shor, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .bdieved⟩ (.benefit (.cooked .fire))).activeDisputes = [disputeNeveilahInMilkHanaah] ∧
-    (evalResolution ⟨⟨.behemahTehorah .shor, .flesh⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩ (.eat (.cooked .fire))).activeDisputes = [disputeMaleAnimalMilk] ∧
-    (evalResolution ⟨⟨.behemahTehorah .shor, .flesh⟩, .rawWheyNesiuvai, false, .bdieved⟩ (.eat (.cooked .fire))).activeDisputes = [disputeRawWhey] ∧
-    (evalResolution ⟨⟨.behemahTehorah .shor, .flesh⟩, .stomachMilkTzalul, false, .lchatchila⟩ (.cook .fire)).activeDisputes = [disputeLiquidStomachMilk] ∧
-    (evalResolution ⟨⟨.behemahTehorah .shor, .flesh⟩, .liveAnimalMilk .behemahTemeah false, false, .lchatchila⟩ (.cook .fire)).activeDisputes = [disputeMarisAyinOnTemeah] ∧
-    (evalResolution ⟨⟨.ofTahor, .eggUnlaid ⟨true, true, true⟩⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩ (.eat (.cooked .fire))).activeDisputes = [disputeUnlaidEggMeorahBgidin] ∧
-    (evalResolution ⟨⟨.ofTahor, .eggUnlaid ⟨true, false, false⟩⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩ (.eat (.cooked .fire))).activeDisputes = [disputeUnlaidEggSoftShell] := by
+    (evalResolution ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩ (.eat (.cooked .fire))).isKuliAlma = true ∧
+    (evalResolution ⟨⟨.behemahTehorah .shor, .flesh, .neveilah⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .bdieved⟩ (.benefit (.cooked .fire))).activeDisputes = [disputeNeveilahInMilkHanaah] ∧
+    (evalResolution ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩ (.eat (.cooked .fire))).activeDisputes = [disputeMaleAnimalMilk] ∧
+    (evalResolution ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .rawWheyNesiuvai, false, .bdieved⟩ (.eat (.cooked .fire))).activeDisputes = [disputeRawWhey] ∧
+    (evalResolution ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .stomachMilkTzalul, false, .lchatchila⟩ (.cook .fire)).activeDisputes = [disputeLiquidStomachMilk] ∧
+    (evalResolution ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .liveAnimalMilk .behemahTemeah false, false, .lchatchila⟩ (.cook .fire)).activeDisputes = [disputeMarisAyinOnTemeah] ∧
+    (evalResolution ⟨⟨.ofTahor, .eggUnlaid ⟨true, true, true⟩, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩ (.eat (.cooked .fire))).activeDisputes = [disputeUnlaidEggMeorahBgidin] ∧
+    (evalResolution ⟨⟨.ofTahor, .eggUnlaid ⟨true, false, false⟩, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩ (.eat (.cooked .fire))).activeDisputes = [disputeUnlaidEggSoftShell] := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-! ## 6. Constructive Se'if 10–11 Rennet Derivation (`RennetDeriv`) & Receipt -/

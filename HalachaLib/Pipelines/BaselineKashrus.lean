@@ -48,7 +48,7 @@ def evalMeatBasicKashrusOutcome (m : MeatPortion) (act : MixtureAction) : MeatBa
     | .blood => .blood (YorehDeah.Siman66.evalBloodEating m.kind)
     | .flesh | .shalilFetus | .nonFleshStructural
     | .eggFinished | .eggUnfinishedYolkOnly | .eggUnlaid _ =>
-      .flesh (YorehDeah.Siman79.evalFleshEating m.kind)
+      .flesh (YorehDeah.Siman79.evalFleshEating m.kind m.status)
 
 /-- Attach canonical citations to a pure `MeatBasicOutcome`. -/
 def MeatBasicOutcome.toScopedVerdict : MeatBasicOutcome → ScopedVerdict
@@ -90,7 +90,7 @@ inductive MeatBasicKashrusDeriv (m : MeatPortion) (act : MixtureAction) : Scoped
       MeatBasicKashrusDeriv m act v
   | flesh_siman79
       (st : MixtureState) (h_act : act = .eat st) (h_not_blood : m.part ≠ .blood)
-      {v : ScopedVerdict} (d : YorehDeah.Siman79.FleshEatingDeriv m.kind v) :
+      {v : ScopedVerdict} (d : YorehDeah.Siman79.FleshEatingDeriv m.kind m.status v) :
       MeatBasicKashrusDeriv m act v
 
 def MeatBasicKashrusDeriv.findings {m : MeatPortion} {act : MixtureAction} {v : ScopedVerdict} :
@@ -120,11 +120,11 @@ def deriveMeatBasicKashrus (m : MeatPortion) (act : MixtureAction) :
   | .benefit _ => ⟨_, .non_eating_action trivial⟩
   | .eat st =>
     match m with
-    | ⟨kind, .blood⟩ =>
+    | ⟨kind, .blood, _⟩ =>
       ⟨_, .blood_siman66 st rfl rfl (YorehDeah.Siman66.deriveBloodEating kind).2⟩
-    | ⟨kind, .flesh⟩ | ⟨kind, .shalilFetus⟩ | ⟨kind, .nonFleshStructural⟩
-    | ⟨kind, .eggFinished⟩ | ⟨kind, .eggUnfinishedYolkOnly⟩ | ⟨kind, .eggUnlaid _⟩ =>
-      ⟨_, .flesh_siman79 st rfl (fun h => by cases h) (YorehDeah.Siman79.deriveFleshEating kind).2⟩
+    | ⟨kind, .flesh, sh⟩ | ⟨kind, .shalilFetus, sh⟩ | ⟨kind, .nonFleshStructural, sh⟩
+    | ⟨kind, .eggFinished, sh⟩ | ⟨kind, .eggUnfinishedYolkOnly, sh⟩ | ⟨kind, .eggUnlaid _, sh⟩ =>
+      ⟨_, .flesh_siman79 st rfl (fun h => by cases h) (YorehDeah.Siman79.deriveFleshEating kind sh).2⟩
 
 /-- Exhaustive constructive deriver for `MilkSubstance` baseline kashrus (SA YD 81). -/
 abbrev deriveMilkBasicKashrus := YorehDeah.Siman81.deriveMilkBasicKashrus
@@ -144,15 +144,15 @@ attribute [simp]
 /-- **Adversarial Safety Invariant:** Eating ANY human anatomical part (flesh,
 blood, unlaid egg, etc.) NEVER evaluates to `.mutar` under `evalMeatBasicKashrus`. -/
 theorem human_flesh_and_blood_never_mutar_to_eat
-    (part : AnimalPart) (st : MixtureState) :
-    (evalMeatBasicKashrus ⟨.human, part⟩ (.eat st)).floorRuling ≠ .mutar := by
+    (part : AnimalPart) (sh : ShechitaStatus) (st : MixtureState) :
+    (evalMeatBasicKashrus ⟨.human, part, sh⟩ (.eat st)).floorRuling ≠ .mutar := by
   cases part <;> simp [evalMeatBasicKashrus, ScopedVerdict.floorRuling]
 
 /-- **Adversarial Safety Invariant:** Eating ANY part of a non-kosher animal
 (`behemahTemeah`) ALWAYS evaluates to `.assur .doraisa`. -/
 theorem behemahTemeah_never_mutar_to_eat
-    (part : AnimalPart) (st : MixtureState) :
-    (evalMeatBasicKashrus ⟨.behemahTemeah, part⟩ (.eat st)).floorRuling = .assur .doraisa := by
+    (part : AnimalPart) (sh : ShechitaStatus) (st : MixtureState) :
+    (evalMeatBasicKashrus ⟨.behemahTemeah, part, sh⟩ (.eat st)).floorRuling = .assur .doraisa := by
   cases part <;> rfl
 
 /-- **Cross-Torah YD 66:9 Verification:** Fish blood in a dish without scales
@@ -166,12 +166,12 @@ theorem fish_blood_scales_heker_resolves_maris_ayin
 /-- **Exact Soundness Theorem:** `deriveMeatBasicKashrus` agrees identically with `evalMeatBasicKashrus`. -/
 theorem deriveMeatBasicKashrus_eq_eval (m : MeatPortion) (act : MixtureAction) :
     (deriveMeatBasicKashrus m act).1 = evalMeatBasicKashrus m act := by
-  rcases m with ⟨kind, part⟩
+  rcases m with ⟨kind, part, sh⟩
   cases act with
   | cook _ => rfl
   | benefit _ => rfl
   | eat _ =>
-    cases part <;> cases kind <;> rfl
+    cases part <;> cases kind <;> cases sh <;> rfl
 
 /-- **Exact Soundness Theorem:** `deriveMilkBasicKashrus` agrees identically with `evalMilkBasicKashrus`. -/
 theorem deriveMilkBasicKashrus_eq_eval (liq : MilkSubstance) (act : MixtureAction) :
@@ -180,14 +180,14 @@ theorem deriveMilkBasicKashrus_eq_eval (liq : MilkSubstance) (act : MixtureActio
 
 /-- **Fine-Grained Severity Theorem (*Dam* = *Kares*):** Eating blood of a kosher cow
 produces an `IssurFinding` at the `.doraisa .kares` rung (strictly stricter than a *Lav*). -/
-theorem deriveMeatBasicKashrus_dam_is_kares (s : KosherLivestock) (st : MixtureState) :
-    (deriveMeatBasicKashrus ⟨.behemahTehorah s, .blood⟩ (.eat st)).2.findings =
+theorem deriveMeatBasicKashrus_dam_is_kares (s : KosherLivestock) (sh : ShechitaStatus) (st : MixtureState) :
+    (deriveMeatBasicKashrus ⟨.behemahTehorah s, .blood, sh⟩ (.eat st)).2.findings =
       [⟨.dam, .doraisa .kares, YorehDeah.Siman66.anchorYD66TorahDam⟩] := rfl
 
 /-- **Fine-Grained Severity Theorem (Human Flesh = *Issur Aseh*):** Eating human flesh
 records the Rambam `.doraisa .issurAseh` rung. -/
-theorem deriveMeatBasicKashrus_human_is_issurAseh (st : MixtureState) :
-    (deriveMeatBasicKashrus ⟨.human, .flesh⟩ (.eat st)).2.findings =
+theorem deriveMeatBasicKashrus_human_is_issurAseh (sh : ShechitaStatus) (st : MixtureState) :
+    (deriveMeatBasicKashrus ⟨.human, .flesh, sh⟩ (.eat st)).2.findings =
       [⟨.maachalosAsuros, .doraisa .issurAseh, YorehDeah.Siman79.anchorYD79HumanFlesh⟩] := rfl
 
 end HalachaLib.Pipelines.BaselineKashrus

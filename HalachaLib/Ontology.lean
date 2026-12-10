@@ -18,16 +18,26 @@ inductive KosherLivestock where
   | shor | seh | ez
   deriving DecidableEq, Repr
 
-/-- Biological / halachic species category of an animal source. -/
+/-- Biological / halachic species category of an animal source (pure species; orthogonal to
+`AnimalPart` and `ShechitaStatus`). -/
 inductive AnimalKind where
-  | behemahTehorah (species : KosherLivestock)         -- Kosher-slaughtered domesticated livestock
-  | behemahTehorahNeveilah (species : KosherLivestock) -- Non-kosher-slaughtered (neveilah/treifah) kosher livestock
-  | behemahTemeah                                      -- Non-kosher mammal (pig, camel, etc.)
-  | chayahTehorah                                      -- Kosher wild game (deer, etc.)
-  | ofTahor                                            -- Kosher poultry (chicken, turkey, etc.)
-  | dagTahor                                           -- Kosher fish
-  | chagavTahor                                        -- Kosher locusts
-  | human                                              -- Human (*chalav ishah*, YD 87:4)
+  | behemahTehorah (species : KosherLivestock) -- Kosher domesticated livestock (cow, sheep, goat)
+  | behemahTemeah                              -- Non-kosher mammal (pig, camel, etc.)
+  | chayahTehorah                              -- Kosher wild game (deer, etc.)
+  | ofTahor                                    -- Kosher poultry (chicken, turkey, etc.)
+  | dagTahor                                   -- Kosher fish
+  | chagavTahor                                -- Kosher locusts
+  | human                                      -- Human (*chalav ishah*, YD 87:4)
+  deriving DecidableEq, Repr
+
+/-- Slaughter / vital-integrity status of an animal (YD 1–60: *Hilchos Shechitah* & *Treifos*).
+Orthogonal to biological species (`AnimalKind`): applies uniformly to *behemah*, *chayah*, and *of*,
+and is designed to be produced directly by future *Hilchos Shechitah* (YD 1–28) & *Treifos* (YD 29–60)
+evaluators rather than duplicating species constructors. -/
+inductive ShechitaStatus where
+  | kosher   -- Validly *shechted* (or healthy live animal; fish/locusts require no *shechitah*)
+  | neveilah -- Died without valid *shechitah* (YD 1–28; Devarim 14:21)
+  | treifah  -- Fatal organic defect (*treifah*, YD 29–60; Shemos 22:30)
   deriving DecidableEq, Repr
 
 /-- SA & Rema YD 87:5 *gadarim* for an unlaid egg found inside a slaughtered hen:
@@ -38,7 +48,7 @@ structure UnlaidEggState where
   attachedToGidin : Bool
   deriving DecidableEq, Repr
 
-/-- Anatomical / developmental part of an animal, orthogonal to `AnimalKind`. -/
+/-- Anatomical / developmental part of an animal, orthogonal to `AnimalKind` and `ShechitaStatus`. -/
 inductive AnimalPart where
   | flesh                              -- Standard meat / flesh
   | shalilFetus                        -- Fetus found inside slaughtered mother (YD 87:7)
@@ -49,22 +59,24 @@ inductive AnimalPart where
   | eggUnlaid (state : UnlaidEggState) -- Full SA & Nosei Keilim YD 87:5 unlaid-egg *gadarim*
   deriving DecidableEq, Repr
 
-/-- A concrete meat / animal-derived food item (`Cheftza`). -/
+/-- A concrete meat / animal-derived food item (`Cheftza`): pure 3-axis product of species,
+anatomy, and slaughter/vital status (defaults to `.kosher`). -/
 structure MeatPortion where
-  kind : AnimalKind
-  part : AnimalPart
+  kind   : AnimalKind
+  part   : AnimalPart
+  status : ShechitaStatus := .kosher
   deriving DecidableEq, Repr
 
-/-- Milk or milk-like liquid substance with explicit provenance. -/
+/-- Milk or milk-like liquid substance with explicit provenance and orthogonal animal status. -/
 inductive MilkSubstance where
-  | liveAnimalMilk (source : AnimalKind) (isMotherOfMeat : Bool) -- YD 87:2–4
-  | deadAnimalMilk (source : AnimalKind)                         -- YD 87:6 *chalav meisah*
-  | maleAnimalMilk (source : AnimalKind)                         -- YD 87:6 *chalav zachar*
-  | rawWheyNesiuvai                                              -- YD 87:8 first-drainage whey
-  | boiledClearWheyWater                                         -- YD 87:6 & 87:8 clear whey water
-  | stomachMilkTzalul                                            -- YD 87:9 liquid stomach milk
-  | stomachMilkKarush                                            -- YD 87:9–10 curdled stomach milk (*pirsha*)
-  | pareveSubstitute                                             -- Rema YD 87:3 almond/oat/soy milk
+  | liveAnimalMilk (source : AnimalKind) (isMotherOfMeat : Bool) (status : ShechitaStatus := .kosher) -- YD 87:2–4, 81:1
+  | deadAnimalMilk (source : AnimalKind) (status : ShechitaStatus := .kosher)                         -- YD 87:6 *chalav meisah*
+  | maleAnimalMilk (source : AnimalKind) (status : ShechitaStatus := .kosher)                         -- YD 87:6 *chalav zachar*
+  | rawWheyNesiuvai                                                                                    -- YD 87:8 first-drainage whey
+  | boiledClearWheyWater                                                                               -- YD 87:6 & 87:8 clear whey water
+  | stomachMilkTzalul                                                                                  -- YD 87:9 liquid stomach milk
+  | stomachMilkKarush                                                                                  -- YD 87:9–10 curdled stomach milk (*pirsha*)
+  | pareveSubstitute                                                                                   -- Rema YD 87:3 almond/oat/soy milk
   deriving DecidableEq, Repr
 
 /-- Heat / culinary cooking methods ONLY (excludes cold/uncooked). -/
