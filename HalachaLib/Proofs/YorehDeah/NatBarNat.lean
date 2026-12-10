@@ -1,4 +1,5 @@
 import HalachaLib.Spec.YorehDeah.NatBarNat
+import HalachaLib.Text.YorehDeah.NatBarNat
 
 /-!
 # `HalachaLib.Proofs.YorehDeah.NatBarNat` — Derivations, Soundness Proofs & Receipts (YD 95–96, 103)
@@ -9,7 +10,8 @@ All proof machinery, constructive `Type`-valued derivations (`CookInUtensilDeriv
 proofs, *L'Kuli Alma* universality proofs, and 4-part `PsakReceipt` entrypoints for
 *Nat bar Nat*, *Davar Charif*, and *Eino Ben Yomo* (SA & Rema YD 95–96, 103).
 
-Strictly separated from `HalachaLib.Spec.YorehDeah.NatBarNat` via a one-way import boundary.
+Strictly separated from `HalachaLib.Spec.YorehDeah.NatBarNat` and `HalachaLib.Text.YorehDeah.NatBarNat`
+via a one-way import boundary.
 -/
 
 namespace HalachaLib.YorehDeah.NatBarNat
@@ -32,25 +34,29 @@ theorem evalEatCookedPareveWithTree_eval
   rcases pot with ⟨abs, byo, dirty⟩
   cases companion with
   | nonKosherIssur iss =>
-    simp [evalEatCookedPareveWithTree, evalEatCookedPareveWith]
+    simp [evalEatCookedPareveWithTree, evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+          NatBarNatOutcome.toScopedVerdict]
   | pareve | meat | dairy =>
     cases abs with
     | pareve =>
-      simp [evalEatCookedPareveWithTree, evalEatCookedPareveWith, cookPareveInUtensil,
+      simp [evalEatCookedPareveWithTree, evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+            NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
             Seif103_5_6.classifyUtensilTransfer]
     | nonKosherIssur iss =>
       cases dirty <;> cases byo <;> cases isCharif <;> cases ctx <;>
         cases h_cr : v disputeCharifEinoBenYomo.id <;>
-        simp [evalEatCookedPareveWithTree, evalEatCookedPareveWith, cookPareveInUtensil,
+        simp [evalEatCookedPareveWithTree, evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+              NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
               Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
-              Bind.bind, Pure.pure, h_cr]
+              Seif103_5_6.evalLifgamIssurOutcome, Bind.bind, Pure.pure, h_cr]
     | meat | dairy =>
       cases dirty <;> cases byo <;> cases isCharif <;> cases ctx <;>
         cases h_cr : v disputeCharifEinoBenYomo.id <;>
         cases h_nr : v disputeNatBarNatLchatchila.id <;>
-        simp [evalEatCookedPareveWithTree, evalEatCookedPareveWith, cookPareveInUtensil,
+        simp [evalEatCookedPareveWithTree, evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+              NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
               Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
-              Seif95_1_2.evalSecondDegreeConflict,
+              Seif95_1_2.evalSecondDegreeConflictOutcome,
               FlavorKind.conflictsBasarBeChalav, Bind.bind, Pure.pure, h_cr, h_nr]
 
 /-- **Universal *L'Kuli Alma* Outcome Theorem (`NatBarNat`):**
@@ -123,10 +129,12 @@ theorem uncooked_meat_dairy_companion_never_doraisa
       cases byo <;> cases dirty <;> cases isCharif <;> cases ctx <;>
         cases h_nr : ‹NatBarNatLchatchilaRule›.permitsLchatchila <;>
         cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
-        simp [evalEatCookedPareveWith, cookPareveInUtensil,
+        simp [evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+              NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
               Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
-              Seif95_1_2.evalDirectResidueBbcConflict, Seif95_1_2.evalSecondDegreeConflict,
-              Seif96.evalCharifMeatDairyConflict, FlavorKind.conflictsBasarBeChalav,
+              Seif95_1_2.evalDirectResidueBbcConflictOutcome,
+              Seif95_1_2.evalSecondDegreeConflictOutcome,
+              Seif96.evalCharifMeatDairyConflictOutcome, FlavorKind.conflictsBasarBeChalav,
               ScopedVerdict.floorRuling, h_nr, h_cr]
 
 /-- **Systemic No-Downgrade Invariant (*Davar Charif*):**
@@ -147,10 +155,12 @@ theorem charif_never_weakens_ruling
       cases dirty
       · cases byo
         · cases ctx <;> cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
-            simp [evalEatCookedPareveWith, cookPareveInUtensil,
+            simp [evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+                  NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
                   Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
-                  Seif103_5_6.evalLifgamIssur, ScopedVerdict.floorRuling, Ruling.severity, h_cr]
-        · simp [evalEatCookedPareveWith, cookPareveInUtensil,
+                  Seif103_5_6.evalLifgamIssurOutcome, ScopedVerdict.floorRuling, Ruling.severity, h_cr]
+        · simp [evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+                NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
                 Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
                 ScopedVerdict.floorRuling, Ruling.severity]
       · exact Nat.le_refl _
@@ -158,14 +168,17 @@ theorem charif_never_weakens_ruling
       cases dirty
       · cases byo
         · cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
-            simp [evalEatCookedPareveWith, cookPareveInUtensil,
+            simp [evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+                  NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
                   Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
-                  Seif96.evalCharifMeatDairyConflict, FlavorKind.conflictsBasarBeChalav,
+                  Seif96.evalCharifMeatDairyConflictOutcome, FlavorKind.conflictsBasarBeChalav,
                   ScopedVerdict.floorRuling, Ruling.severity, h_cr]
         · cases ctx <;> cases cooked <;> cases h_nr : ‹NatBarNatLchatchilaRule›.permitsLchatchila <;>
-            simp [evalEatCookedPareveWith, cookPareveInUtensil,
+            simp [evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+                  NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
                   Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
-                  Seif95_1_2.evalSecondDegreeConflict, Seif96.evalCharifMeatDairyConflict,
+                  Seif95_1_2.evalSecondDegreeConflictOutcome,
+                  Seif96.evalCharifMeatDairyConflictOutcome,
                   FlavorKind.conflictsBasarBeChalav, ScopedVerdict.floorRuling, Ruling.severity, h_nr]
       · exact Nat.le_refl _
 
@@ -188,21 +201,25 @@ theorem dirty_pot_never_weakens_ruling
       cases byo
       · cases isCharif <;> cases ctx <;>
           cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
-          simp [evalEatCookedPareveWith, cookPareveInUtensil,
+          simp [evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+                NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
                 Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
-                Seif103_5_6.evalLifgamIssur, ScopedVerdict.floorRuling, Ruling.severity, h_cr]
+                Seif103_5_6.evalLifgamIssurOutcome, ScopedVerdict.floorRuling, Ruling.severity, h_cr]
       · cases isCharif <;>
-          simp [evalEatCookedPareveWith, cookPareveInUtensil,
+          simp [evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+                NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
                 Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
                 ScopedVerdict.floorRuling, Ruling.severity]
     | meat | dairy =>
       cases byo <;> cases isCharif <;> cases ctx <;> cases cooked <;>
         cases h_nr : ‹NatBarNatLchatchilaRule›.permitsLchatchila <;>
         cases h_cr : ‹CharifRejuvenatesEinoBenYomoRule›.rejuvenatesStaleTaste <;>
-        simp [evalEatCookedPareveWith, cookPareveInUtensil,
+        simp [evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+              NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
               Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
-              Seif95_1_2.evalDirectResidueBbcConflict, Seif95_1_2.evalSecondDegreeConflict,
-              Seif96.evalCharifMeatDairyConflict, FlavorKind.conflictsBasarBeChalav,
+              Seif95_1_2.evalDirectResidueBbcConflictOutcome,
+              Seif95_1_2.evalSecondDegreeConflictOutcome,
+              Seif96.evalCharifMeatDairyConflictOutcome, FlavorKind.conflictsBasarBeChalav,
               ScopedVerdict.floorRuling, Ruling.severity, h_nr, h_cr]
 
 /-- **Theorem 1 (*Nat bar Nat d'Issura* is ALWAYS *Assur D'Oraisa L'Kuli Alma*, YD 95:1):**
@@ -217,7 +234,8 @@ theorem nat_bar_nat_dissura_always_assur_kuli_alma
     (evalEatCookedPareveWith ⟨.nonKosherIssur iss, true, dirty⟩ isCharif companion ctx cooked).floorRuling =
       .assur .doraisa := by
   cases companion <;> cases dirty <;> cases isCharif <;>
-    simp [evalEatCookedPareveWith, cookPareveInUtensil,
+    simp [evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+          NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
           Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
           ScopedVerdict.floorRuling]
 
@@ -236,9 +254,11 @@ theorem charif_in_ben_yomo_breaks_nat_bar_nat_kuli_alma
     (evalEatCookedPareveWith ⟨.dairy, true, dirty⟩ true .meat ctx true).floorRuling =
       .assur .doraisa := by
   cases dirty <;>
-    simp [evalEatCookedPareveWith, cookPareveInUtensil,
+    simp [evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+          NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
           Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
-          Seif95_1_2.evalDirectResidueBbcConflict, Seif96.evalCharifMeatDairyConflict,
+          Seif95_1_2.evalDirectResidueBbcConflictOutcome,
+          Seif96.evalCharifMeatDairyConflictOutcome,
           FlavorKind.conflictsBasarBeChalav, ScopedVerdict.floorRuling]
 
 /-- **Theorem 3 (*Nat bar Nat d'Heteira B'Dieved* is *Mutar L'Kuli Alma*, YD 95:2):**
@@ -285,9 +305,10 @@ theorem clean_eino_ben_yomo_non_charif_bdieved_kuli_alma_mutar
   | nonKosherIssur iss => exact False.elim (h_comp_kosher iss rfl)
   | pareve | meat | dairy =>
     cases absorbed <;>
-      simp [evalEatCookedPareveWith, cookPareveInUtensil,
+      simp [evalEatCookedPareveWith, evalEatCookedPareveWithOutcome,
+            NatBarNatOutcome.toScopedVerdict, cookPareveInUtensil,
             Seif103_5_6.classifyUtensilTransfer, Seif103_5_6.classifyNonPareveTransfer,
-            Seif103_5_6.evalLifgamIssur, FlavorKind.conflictsBasarBeChalav,
+            Seif103_5_6.evalLifgamIssurOutcome, FlavorKind.conflictsBasarBeChalav,
             ScopedVerdict.floorRuling]
 
 /-- **Theorem 6 (*Charif* in Clean *Eino Ben Yomo* Dairy Pot — Exact Mechaber vs. Rema Split, YD 96):**
@@ -987,22 +1008,6 @@ theorem deriveNatBarNatStepTree_eval_floorRuling
       · simp only [↓reduceIte, Bind.bind, Pure.pure, DisputeTree.eval_bind,
                    DisputeTree.eval_leaf, mkNatBarNatCertifiedStep]
         exact @deriveCookAndEat_eq_eval ⟨true⟩ ⟨(DisputeTree.ask disputeCharifEinoBenYomo).eval v⟩ u isCharif _ ctx cookedWithCompanion
-
-def natBarNatCheckedDomains : List String :=
-  [ "Utensil Bliyos & Nat bar Nat (SA YD 95–96, 103)" ]
-
-def natBarNatUncheckedDomains : List String :=
-  [ "Shechita & Treifos (SA YD 1–60)"
-  , "Basar B'Chalav & Mar'is Ayin (SA & Rema YD 87:1–9)"
-  , "Waiting Times Between Meat & Dairy (SA YD 89)"
-  , "Chanan — Chatichah Na'asis Neveilah (SA & Rema YD 92:1–4)"
-  , "Ta'aruvos & Bitul b'Shishim in Multi-Ingredient Pots (SA YD 98–101)"
-  , "Bishul Akum, Chalav Akum & Tevilas Keilim (SA YD 113–120)" ]
-
-def natBarNatAssumedMetzius : List String :=
-  [ "Utensil absorption status, 24-hour Ben Yomo recency, and cleanliness (b'ein residue) reflect verified metzius."
-  , "Davar Charif classification (sharp/pungent vs. bland) reflects halachic food properties (YD 96)."
-  , "For non-kosher Ben Yomo pots (Nat bar Nat d'Issura), food volume is assumed < 60x against utensil walls (YD 95:1)." ]
 
 /-- **4-Part `PsakReceipt` Entrypoint (*Nat bar Nat*, *Davar Charif* & *Eino Ben Yomo*, SA YD 95–96, 103).** -/
 def evalNatBarNatReceipt

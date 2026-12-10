@@ -1,15 +1,16 @@
 import HalachaLib.Core
 import HalachaLib.Ontology
 import HalachaLib.YorehDeah.Siman87
+import HalachaLib.YorehDeah.Siman88
 import HalachaLib.YorehDeah.Taaruvos
 import HalachaLib.YorehDeah.NatBarNat
 import HalachaLib.YorehDeah.CompoundPsak
 
 /-!
-# `Tests.GoldenTeshuvos` — Compile-Time Audited Golden *She'eilos* Benchmark (14 Theorems, G1–G14)
+# `Tests.GoldenTeshuvos` — Compile-Time Audited Golden *She'eilos* Benchmark (16 Theorems, G1–G16)
 
 Externally grounded regression suite verifying proof-carrying 4-part `PsakReceipt`s
-across Yoreh De'ah Simanim 66, 79, 81, 87, 92, 95–96, 98–101, 103, and Multi-Siman
+across Yoreh De'ah Simanim 66, 79, 81, 87, 88, 92, 95–96, 98–101, 103, and Multi-Siman
 compound kitchen scenarios (`CompoundPsak`).
 
 Every theorem in this module is reduced directly in Lean 4's kernel via `decide`
@@ -22,6 +23,7 @@ namespace Tests.GoldenTeshuvos
 open HalachaLib
 open HalachaLib.Issurim
 open HalachaLib.YorehDeah.Siman87
+open HalachaLib.YorehDeah.Siman88
 open HalachaLib.YorehDeah.Taaruvos
 open HalachaLib.YorehDeah.NatBarNat
 open HalachaLib.YorehDeah.CompoundPsak
@@ -326,6 +328,72 @@ theorem golden_14_audit_regressions_h1_h4_m1 :
     bloodBeryahIssurs = [.maachalosAsuros] ∧
     (rChananM1.positions.map (·.status)) = [.assurFloor (.doraisa .lav), .mutarScoped] ∧
     ("Hit Piece Status (YD 92:1)", "ASSUR (D'Oraisa — must be removed)") ∈ rChananM1.scenarioFacts := by
+  decide
+
+/-- **G15 (SA & Rema YD 88:1–2 — Shared Salt Forbids Even Strangers, Single Diner Always Forbidden, Unused vs. Eaten Bread Diff):**
+1. Sharing a salt dish (`sharedSaltDish := true`) forbids even two strangers *L'Kuli Alma*
+   (`ASSUR [FLOOR: D'Rabbanan]`, `REMA_SHACH.YD.88.2.shared_consumable`).
+2. A single diner eating meat with dairy on the same table is `ASSUR [FLOOR: D'Rabbanan]`
+   *L'Kuli Alma* even with separate tablecloths (`SA.YD.88.1.single_diner`).
+3. Two acquainted diners with dedicated unused bread vs. bread being eaten flip cleanly from
+   `MUTAR [SCOPED]` to `ASSUR [FLOOR: D'Rabbanan]` (`REMA.YD.88.2.bread_eaten_not_heker`),
+   captured by `diffReceipts`. -/
+theorem golden_15_siman88_shared_salt_single_diner_and_bread_heker_diff :
+    let scSharedSalt : TableScenario :=
+      ⟨.eatingTable, .kosherLivestock, .dairy, .twoStrangers, .separateTablecloths,
+       { sharedSaltDish := true }⟩
+    let scSingle : TableScenario :=
+      ⟨.eatingTable, .chayahOrOf, .dairy, .singleDiner, .separateTablecloths, {}⟩
+    let scUnusedBread : TableScenario :=
+      ⟨.eatingTable, .kosherLivestock, .dairy, .twoAcquainted, .dedicatedUnusedBread, {}⟩
+    let scEatenBread : TableScenario :=
+      { scUnusedBread with heker := .breadBeingEaten }
+    let rShared := evalSiman88Receipt "G15a: YD 88:2 Shared Salt Dish (Two Strangers)" scSharedSalt
+    let rSingle := evalSiman88Receipt "G15b: YD 88:1 Single Diner With Placemats" scSingle
+    let rUnused := evalSiman88Receipt "G15c: YD 88:2 Unused Bread Heker" scUnusedBread
+    let rEaten  := evalSiman88Receipt "G15d: YD 88:2 Bread Being Eaten" scEatenBread
+    let d := diffReceipts rUnused rEaten
+    rShared.isKuliAlma = true ∧
+    (rShared.positions.map (·.status)) = [.assurFloor .derabanan] ∧
+    (rShared.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["REMA_SHACH.YD.88.2.shared_consumable"] ∧
+    rSingle.isKuliAlma = true ∧
+    (rSingle.positions.map (·.status)) = [.assurFloor .derabanan] ∧
+    (rSingle.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["SA.YD.88.1.single_diner"] ∧
+    (rUnused.positions.map (·.status)) = [.mutarScoped] ∧
+    (rEaten.positions.map (·.status)) = [.assurFloor .derabanan] ∧
+    (rEaten.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["REMA.YD.88.2.bread_eaten_not_heker"] ∧
+    d.hasChanges = true ∧
+    d.statusChanges.isEmpty = false ∧
+    d.addedFindings = ["[L'Kuli Alma] Basar B'Chalav [D'Rabbanan] (REMA.YD.88.2.bread_eaten_not_heker)"] := by
+  decide
+
+/-- **G16 (SA, Rema, Shach, Taz, Bach & Maharshal YD 88:2 — Both Active *Machlokos*):**
+1. Unusual drinking vessel used during meal (`unusualDrinkingVesselUsed`) splits on
+   `disputeUnusualDrinkingVesselHeker`: Rema/Beis Yosef/Shach (`MUTAR [SCOPED]`) vs.
+   Bach (`ASSUR [FLOOR: D'Rabbanan]`, `BACH.YD.88.2.drinking_vessel_not_heker`).
+2. Acquainted strict non-siblings (`twoAcquaintedStrictNonSiblings`) with no *Heker* splits on
+   `disputeStrictNonSiblingsRequireHeker`: SA/Shach/Taz (`ASSUR [FLOOR: D'Rabbanan]`,
+   `SA.YD.88.2.strict_non_siblings_sa`) vs. Maharshal (`MUTAR [SCOPED]`). -/
+theorem golden_16_siman88_drinking_vessel_and_strict_non_siblings_machlokos :
+    let scVessel : TableScenario :=
+      ⟨.eatingTable, .kosherLivestock, .dairy, .twoAcquainted, .unusualDrinkingVesselUsed, {}⟩
+    let scStrict : TableScenario :=
+      ⟨.eatingTable, .kosherLivestock, .dairy, .twoAcquaintedStrictNonSiblings, .none, {}⟩
+    let rVessel := evalSiman88Receipt "G16a: YD 88:2 Unusual Drinking Vessel (Rema vs. Bach)" scVessel
+    let rStrict := evalSiman88Receipt "G16b: YD 88:2 Strict Non-Siblings Without Heker (SA vs. Maharshal)" scStrict
+    rVessel.isKuliAlma = false ∧
+    rVessel.activeDisputes = [disputeUnusualDrinkingVesselHeker] ∧
+    (rVessel.positions.map (·.status)) = [.mutarScoped, .assurFloor .derabanan] ∧
+    (rVessel.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["BACH.YD.88.2.drinking_vessel_not_heker"] ∧
+    rStrict.isKuliAlma = false ∧
+    rStrict.activeDisputes = [disputeStrictNonSiblingsRequireHeker] ∧
+    (rStrict.positions.map (·.status)) = [.assurFloor .derabanan, .mutarScoped] ∧
+    (rStrict.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["SA.YD.88.2.strict_non_siblings_sa"] := by
   decide
 
 end Tests.GoldenTeshuvos

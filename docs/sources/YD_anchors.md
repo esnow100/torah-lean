@@ -33,6 +33,8 @@ When auditing a `HalachaLib/Spec/YorehDeah/SimanXX.lean` `namespace SeifNN` bloc
 | `YD87:6.maleAnimalMilk` | Male Animal Milk (`חלב זכר`) | SA & Rema YD 87:6 | Rabbinic milk (*patur aval assur D'Rabbanan*) (Mechaber SA 87:6, Rambam/Rif, Tosafos/Rosh) | Not halachic milk at all (*mutar afilu b'achilah*) (Rema YD 87:6 *Yesh Omrim*) |
 | `YD87:8.rawWheyNesiuvai` | Raw First-Drainage Cheese Whey (`נסיובי דחלבא`) | SA YD 87:8 (*Yesh Mi She'omer*) | Torah-tier milk (*Assur D'Oraisa*) (Mechaber SA 87:8, Tosafos/Rosh, Rema) | Rabbinic-tier milk (*Assur D'Rabbanan*) (Rambam/Rif) |
 | `YD87:9.liquidStomachMilk` | Liquid Milk in Slaughtered Animal's Stomach (`חלב צלול בקיבה`) | SA & Rema YD 87:9 | *Assur D'Rabbanan* (Tosafos/Rosh, Rema YD 87:9) | Not halachic milk (*mutar*) (Mechaber SA 87:9, Rambam/Rif) |
+| `YD88:2.strictNonSiblingsRequireHeker` | Acquainted Non-Siblings Who Are Strict With Each Other (`מקפידין זה על זה`) | SA YD 88:2, Shach (s.k. 4) & Taz vs. Maharshal | *Heker* required even when strict (*makpidin*) (Mechaber SA 88:2, Rema, Shach s.k. 4, Taz) | Permitted without *Heker* when non-siblings are strict (*makpidin*) (Maharshal, cited in Shach s.k. 4) |
+| `YD88:2.unusualDrinkingVesselHeker` | Unusual Drinking Vessel Used During Meal as Table *Heker* (`כלי ששותין ממנו ואין דרכו להיות על השלחן`) | Rema & Beis Yosef (OC 173 / YD 88:2) & Shach (s.k. 6) vs. Bach | Valid *Heker* even while drinking from it (e.g., pitcher / individual vessel — not a single shared cup) (Rema YD 88:2, Beis Yosef OC 173, Shach s.k. 6) | Not a valid *Heker* if diners drink from it during the meal (even an unusual pitcher / individual vessel, not a shared cup) (Bach, cited in Shach s.k. 6) |
 | `YD92:4.chananOnOtherIssurim` | *Chanan* (`חתיכה נעשית נבלה`) on *She'ar Issurim* | SA & Rema YD 92:4 | Applies to all *issurim* (*D'Rabbanan* per Shach s.k. 19–21) (Rema YD 92:4, Tosafos/Rosh) | Applies ONLY to *Basar B'Chalav*; measure 60× vs. drop alone (Mechaber SA 92:4, Rambam/Rashba) |
 | `YD95:2.natBarNatLchatchila` | *Nat bar Nat d'Heteira* *L'Chatchila* (`נ"ט בר נ"ט דהיתרא`) | SA & Rema YD 95:1–2 | Permitted even *l'chatchila* with opposite food type (Mechaber SA 95:1–2, Rambam/Rashba) | Forbidden *l'chatchila*, permitted *b'dieved* (Rema YD 95:2, Tosafos/Rosh) |
 | `YD96.charifRejuvenatesEinoBenYomo` | *Davar Charif* in *Eino Ben Yomo* Utensil (`אחולי מחליא לשבח`) | SA & Rema YD 96 / 103:6 | *Charif* rejuvenates stale *bliyos* to *l'shvach* (Rema YD 96 & 103:6, Shach 96:18) | *Eino Ben Yomo* remains *Nat Lifgam* absent *duchka d'sakina* (Mechaber SA 96 & 103:6) |
@@ -49,7 +51,7 @@ When auditing a `HalachaLib/Spec/YorehDeah/SimanXX.lean` `namespace SeifNN` bloc
 
 ## Siman 66 — *Hilchos Dam* (Blood)
 
-Implemented in `HalachaLib/Issurim/BasicKashrus.lean` (`evalMeatBasicKashrus`, `deriveMeatBasicKashrus`, `evalSiman66FishBloodInDish`).
+Implemented in `HalachaLib/Spec/BasicKashrus.lean`, `HalachaLib/Text/BasicKashrus.lean`, and `HalachaLib/Proofs/BasicKashrus.lean` (re-exported by `HalachaLib/Issurim/BasicKashrus.lean`).
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|
@@ -61,7 +63,7 @@ Implemented in `HalachaLib/Issurim/BasicKashrus.lean` (`evalMeatBasicKashrus`, `
 
 ## Siman 79 — *Hilchos Ma'achalos Asuros* (Non-Kosher Species & Human Flesh)
 
-Implemented in `HalachaLib/Issurim/BasicKashrus.lean`.
+Implemented in `HalachaLib/Spec/BasicKashrus.lean`, `HalachaLib/Text/BasicKashrus.lean`, and `HalachaLib/Proofs/BasicKashrus.lean` (re-exported by `HalachaLib/Issurim/BasicKashrus.lean`).
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|
@@ -74,7 +76,7 @@ Implemented in `HalachaLib/Issurim/BasicKashrus.lean`.
 
 ## Siman 81 — *Hilchos Chalav* (Milk Provenance)
 
-Implemented in `HalachaLib/Issurim/BasicKashrus.lean`.
+Implemented in `HalachaLib/Spec/BasicKashrus.lean`, `HalachaLib/Text/BasicKashrus.lean`, and `HalachaLib/Proofs/BasicKashrus.lean` (re-exported by `HalachaLib/Issurim/BasicKashrus.lean`).
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|
@@ -88,7 +90,7 @@ Implemented in `HalachaLib/Issurim/BasicKashrus.lean`.
 
 ## Siman 87 — *Hilchos Basar B'Chalav* (`בשר בחלב`, Se'ifim 1–11)
 
-Implemented in `HalachaLib/YorehDeah/Siman87.lean` (and Wave-2 `Spec/YorehDeah/Siman87.lean` + `Proofs/YorehDeah/Siman87.lean`).
+Implemented in `HalachaLib/Spec/YorehDeah/Siman87.lean`, `HalachaLib/Text/YorehDeah/Siman87.lean`, and `HalachaLib/Proofs/YorehDeah/Siman87.lean` (re-exported by `HalachaLib/YorehDeah/Siman87.lean`).
 
 ### Se'if 1 — Core Torah & Rabbinic Framework (`בישול, אכילה, הנאה`)
 
@@ -192,9 +194,40 @@ Includes verbatim SA YD 87:5 (`אף על פי שהיא מעורה בגידים -
 
 ---
 
+## Siman 88 — *Eating Meat & Dairy on the Same Table / Table Heker* (`אכילת בשר וגבינה על שלחן אחד`, Se'ifim 1–2)
+
+Implemented in `HalachaLib/Spec/YorehDeah/Siman88.lean`, `HalachaLib/Text/YorehDeah/Siman88.lean`, and `HalachaLib/Proofs/YorehDeah/Siman88.lean` (re-exported by `HalachaLib/YorehDeah/Siman88.lean`).
+
+### Se'if 1 — Eating Table vs. Prep/Staging Table & Single Diner (`שלחן שאוכל עליו` vs. `שלחן שסודר עליו`)
+
+| Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
+|---|---|---|---|---|---|
+| `SA.YD.88.1.no_conflict` | `shulchan_aruch` / `YD` | SA YD 88:1; Shach s.k. 1 | When either meat (`בהמה`, `חיה`, `עוף`) or dairy (`גבינה` / `חלב`) is absent from the table (e.g., pareve/fish only), the table-separation decree does not apply. | `Not Applicable (Scoped)` | None (*L'Kuli Alma*) |
+| `SA.YD.88.1.prep_table` | `shulchan_aruch` / `YD` | SA YD 88:1 | On a prep or staging table where dishes are merely arranged rather than eaten (`אבל בשלחן שסודר עליו התבשיל מותר ליתן זה בצד זה`), placing meat and dairy side by side is permitted (assuming no shared consumables). | `Not Applicable (Scoped)` | None (*L'Kuli Alma*) |
+| `SA.YD.88.1.single_diner` | `shulchan_aruch` / `YD` | SA YD 88:1; Shach s.k. 1; Taz; Ba'er Heitev s.k. 1 | Even kosher wild game or poultry (`אפילו בשר חיה ועוף`) may not be brought onto an eating table with dairy (or vice versa, Shach s.k. 1), and a single diner (`יחיד`) eating alone is forbidden *D'Rabbanan* even with a *Heker* (`שמא יבא לאכלם מחמת שכחה`). | `D'Rabbanan` | None (*L'Kuli Alma*) |
+
+### Se'if 2 — Strangers, Acquainted Diners, *Heker* Validity & Shared Consumables
+
+| Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
+|---|---|---|---|---|---|
+| `SA.YD.88.2.strangers` | `shulchan_aruch` / `YD` | SA YD 88:2 | Two strangers who do not know each other (`אכסנאים שאין מכירין זה את זה`) may eat meat and dairy on the same table without a *Heker* (provided they do not share cup, bread, or salt). | `Not Applicable (Scoped)` | None (*L'Kuli Alma*) |
+| `SA.YD.88.2.acquainted_requires_heker` | `shulchan_aruch` / `YD` | SA YD 88:2 | Two acquainted diners (`שני בני אדם המכירים זה את זה`) eating meat and dairy on the same table require a valid *Heker* (neutral Step-1 premise anchor). | Neutral premise step (Step 1) | None (*L'Kuli Alma*) |
+| `SA.YD.88.2.strict_non_siblings_requires_heker` | `shulchan_aruch` / `YD` | SA YD 88:2; Shach s.k. 4; Taz | Acquainted non-siblings strict with each other (`מקפידין זה על זה`) still require a valid *Heker* per SA, Shach (s.k. 4) & Taz (neutral Step-1 premise anchor). | Neutral premise step (Step 1) | `YD88:2.strictNonSiblingsRequireHeker` |
+| `SA.YD.88.2.strict_non_siblings_sa` | `shulchan_aruch` / `YD` | SA YD 88:2; Shach s.k. 4; Taz | Two acquainted diners require a *Heker* even if they are non-siblings who are strict with each other (`אפילו הם מקפידים זה על זה`), contrary to Maharshal → *Assur D'Rabbanan* without a valid *Heker*. | `D'Rabbanan` (SA / Shach / Taz) | `YD88:2.strictNonSiblingsRequireHeker` |
+| `MAHARSHAL.YD.88.2.strict_non_siblings` | `nosei_keilim` / `YD` | Maharshal (cited in Shach YD 88:2 s.k. 4) | **Maharshal** permits acquainted non-siblings who are strict with each other (`מקפידין בשאינן אחין`) to eat meat and dairy on the same table without a *Heker*. | `Not Applicable (Scoped)` (Maharshal) | `YD88:2.strictNonSiblingsRequireHeker` |
+| `SA.YD.88.2.heker_valid` | `shulchan_aruch` / `YD` | SA & Rema YD 88:2; Shach s.k. 7 | A valid *Heker* (`היכר`) — separate tablecloths (`מפה שלו`), a dedicated unused bread loaf (`פת להכירא שאין אוכלין ממנו`), or an object not normally placed on the table (`מנורה` / vessel when not normally there) — permits acquainted diners to eat on the same table. | `Not Applicable (Scoped)` | None (*L'Kuli Alma*) |
+| `REMA.YD.88.2.bread_eaten_not_heker` | `rema` / `YD` | Rema YD 88:2 (citing *Aruch* & *Hagahos Asheri*) | Bread that diners are actually eating from during the meal (`אם אוכלים ממנו לא הוי היכר`) is NOT a valid *Heker* because meal bread is normally on the table anyway → *Assur D'Rabbanan*. | `D'Rabbanan` | None (*L'Kuli Alma*) |
+| `REMA.YD.88.2.drinking_vessel_heker` | `rema` / `YD` | Rema YD 88:2; Beis Yosef OC 173; Shach s.k. 6 | An unusual drinking vessel not normally kept on the table (e.g., pitcher / individual vessel — not a single shared cup; `כלי ששותין ממנו ובלאו הכי אין דרכו להיות על השלחן`) remains a valid *Heker* even if diners drink from it during the meal (`אף על פי ששותין מן הכלי`). | `Not Applicable (Scoped)` (Rema / Shach) | `YD88:2.unusualDrinkingVesselHeker` |
+| `BACH.YD.88.2.drinking_vessel_not_heker` | `nosei_keilim` / `YD` | Bach (cited in Shach YD 88:2 s.k. 6) | **Bach** rules that if diners drink from a vessel during the meal (even an unusual pitcher / individual vessel, not a shared cup; `אם שותין ממנו לא הוי היכר`), it is NOT a valid *Heker* → *Assur D'Rabbanan*. | `D'Rabbanan` (Bach) | `YD88:2.unusualDrinkingVesselHeker` |
+| `SHACH_TAZ.YD.88.2.usual_object_not_heker` | `nosei_keilim` / `YD` | Shach YD 88:2 (s.k. 7); Taz | An object normally kept on the table (such as a standard candelabra/menorah, `מנורה דוקא כשאין דרכה להיות שם`) is NOT a valid *Heker* → *Assur D'Rabbanan*. | `D'Rabbanan` | None (*L'Kuli Alma*) |
+| `SA.YD.88.2.no_heker` | `shulchan_aruch` / `YD` | SA YD 88:2 | Two acquainted diners (`שני בני אדם המכירים זה את זה`) eating meat and dairy on the same table with no *Heker* are forbidden *D'Rabbanan*. | `D'Rabbanan` | None (*L'Kuli Alma*) |
+| `REMA_SHACH.YD.88.2.shared_consumable` | `rema` / `YD` | Rema YD 88:2 (*Hagahos Asheri*, *Issur v'Heter*); Shach s.k. 8 | Sharing a drinking cup (`כלי אחד`), bread loaf (`פת אחד`), or salt dish (`כלי של מלח`) between meat and dairy diners is *Assur D'Rabbanan* *L'Kuli Alma* — **even on two separate tables and even for two strangers** (`אפי' בשתי שולחנות ואפי' שני אכסנאים אסור`) because food residue adheres. | `D'Rabbanan` | None (*L'Kuli Alma*) |
+
+---
+
 ## Siman 92 — *Chatichah Na'asis Neveilah* (`חתיכה נעשית נבלה — חנ"נ`, Se'ifim 1–4)
 
-Wave-2 canonical anchors for `HalachaLib/YorehDeah/Taaruvos.lean` (and `Spec/Proofs/YorehDeah/Siman92.lean`).
+Implemented in `HalachaLib/Spec/YorehDeah/Taaruvos.lean`, `HalachaLib/Text/YorehDeah/Taaruvos.lean`, and `HalachaLib/Proofs/YorehDeah/Taaruvos.lean` (re-exported by `HalachaLib/YorehDeah/Taaruvos.lean`).
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|
@@ -214,7 +247,7 @@ Wave-2 canonical anchors for `HalachaLib/YorehDeah/Taaruvos.lean` (and `Spec/Pro
 
 ## Simanim 95–96 — *Nat bar Nat* (`נותן טעם בר נותן טעם`) & *Davar Charif* (`דבר חריף`)
 
-Wave-2 canonical anchors for `HalachaLib/YorehDeah/NatBarNat.lean` (and `Spec/Proofs/YorehDeah/Siman95_96.lean`).
+Implemented in `HalachaLib/Spec/YorehDeah/NatBarNat.lean`, `HalachaLib/Text/YorehDeah/NatBarNat.lean`, and `HalachaLib/Proofs/YorehDeah/NatBarNat.lean` (re-exported by `HalachaLib/YorehDeah/NatBarNat.lean`).
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|
@@ -239,7 +272,7 @@ Wave-2 canonical anchors for `HalachaLib/YorehDeah/NatBarNat.lean` (and `Spec/Pr
 
 ## Simanim 98–101 — *Ta'aruvos*, *Bitul b'Shishim*, *Ein Mevatlin*, *Beryah* & *Davar Chashuv*
 
-Wave-2 canonical anchors for `HalachaLib/YorehDeah/Taaruvos.lean` (`evalCookedPotBitul` and `Spec/Proofs/YorehDeah/Siman98_101.lean`).
+Implemented in `HalachaLib/Spec/YorehDeah/Taaruvos.lean`, `HalachaLib/Text/YorehDeah/Taaruvos.lean`, and `HalachaLib/Proofs/YorehDeah/Taaruvos.lean` (re-exported by `HalachaLib/YorehDeah/Taaruvos.lean`).
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|
@@ -255,7 +288,7 @@ Wave-2 canonical anchors for `HalachaLib/YorehDeah/Taaruvos.lean` (`evalCookedPo
 
 ## Siman 103 — *Nosen Ta'am Lifgam* (`נותן טעם לפגם — נט"ל`) & *Eino Ben Yomo*
 
-Wave-2 canonical anchors for `HalachaLib/YorehDeah/NatBarNat.lean` (and `Spec/Proofs/YorehDeah/Siman103.lean`).
+Implemented in `HalachaLib/Spec/YorehDeah/NatBarNat.lean`, `HalachaLib/Text/YorehDeah/NatBarNat.lean`, and `HalachaLib/Proofs/YorehDeah/NatBarNat.lean` (re-exported by `HalachaLib/YorehDeah/NatBarNat.lean`).
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|

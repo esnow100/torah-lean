@@ -3,12 +3,12 @@ import HalachaLib
 /-!
 # `Cli.AskPsak` — Zero-Dependency Deterministic *Halacha* Query & Receipt CLI
 
-Evaluates structured Yoreh De'ah scenarios (`siman87`, `chanan`, `natbarnat`) and
+Evaluates structured Yoreh De'ah scenarios (`siman87`, `siman88`, `chanan`, `natbarnat`) and
 built-in presets (`--preset <name>`), emitting proof-carrying 4-part `PsakReceipt`s
 in Markdown (`--format md`, default) or canonical Schema v1 JSON (`--format json`).
 
-Also provides `--smoke` for CI verification of all 8 built-in presets across
-Simanim 87, 92, 95–96, and Multi-Siman `CompoundPsak`.
+Also provides `--smoke` for CI verification of all 9 built-in presets across
+Simanim 87, 88, 92, 95–96, and Multi-Siman `CompoundPsak`.
 -/
 
 namespace Cli.AskPsak
@@ -16,6 +16,7 @@ namespace Cli.AskPsak
 open HalachaLib
 open HalachaLib.Issurim
 open HalachaLib.YorehDeah.Siman87
+open HalachaLib.YorehDeah.Siman88
 open HalachaLib.YorehDeah.Taaruvos
 open HalachaLib.YorehDeah.NatBarNat
 open HalachaLib.YorehDeah.CompoundPsak
@@ -127,7 +128,7 @@ private def parseMetziusMapping (raw : String) : Except String MetziusMapping :=
   | _ =>
     .error s!"Invalid --map '{raw}' (expected 4 pipe-separated fields: userDetail|mappedGeder|exact/justified/safek|justification)"
 
-/-! ## Built-in Presets (8 Scenarios) -/
+/-! ## Built-in Presets (9 Scenarios) -/
 
 inductive PresetOutput where
   | single (receipt : PsakReceipt)
@@ -179,6 +180,18 @@ private def evalPreset (name : String) : Except String PresetOutput :=
       "SA, Rema, Shach & Taz YD 87:11 — Neveilah Rennet + Permitted Coagulant (Safek Sufficiency, 60x Met)"
       .forbiddenStomachSkinNeveilah 1000 10 true .safek
     .ok (.single r)
+  | "table-heker" =>
+    let sc : TableScenario :=
+      { role := .eatingTable
+        meat := .kosherLivestock
+        dairy := .dairy
+        diners := .twoAcquainted
+        heker := .unusualDrinkingVesselUsed
+        shared := {} }
+    let r := evalSiman88Receipt
+      "SA, Rema, Shach (s.k. 6) & Bach YD 88:2 — Two Acquainted Diners With Unusual Drinking Vessel Heker"
+      sc
+    .ok (.single r)
   | "chanan-window" =>
     let sc : ChananDropScenario :=
       { dropKind := .otherTorahIssur, dropVol := 2, pieceVol := 50,
@@ -211,7 +224,7 @@ private def evalPreset (name : String) : Except String PresetOutput :=
       sc
     .ok (.single r)
   | other =>
-    .error s!"Unknown preset '{other}'. Available presets: egg-meorah-bgidin, egg-soft-shell, almond-milk-diff, chalav-zachar, rennet-safek, chanan-window, nat-bar-nat-charif, compound-kitchen"
+    .error s!"Unknown preset '{other}'. Available presets: egg-meorah-bgidin, egg-soft-shell, almond-milk-diff, chalav-zachar, rennet-safek, table-heker, chanan-window, nat-bar-nat-charif, compound-kitchen"
 
 private def renderPreset (fmt : OutputFormat) : PresetOutput → String
   | .single r => renderReceipt fmt r
@@ -491,6 +504,120 @@ private def runNatBarNat (args : List String) : Except String String := do
   let r := (evalNatBarNatReceipt opts.title u opts.charif opts.eatenWith opts.ctx opts.cookedWith).withMetziusMappings opts.mappings
   pure (renderReceipt opts.format r)
 
+/-! ## `siman88` Subcommand -/
+
+private structure Siman88Opts where
+  title          : String := "Siman 88 (Table Heker, YD 88:1–2) Structured Query"
+  role           : TableRole := .eatingTable
+  meat           : TableMeatPresence := .kosherLivestock
+  dairy          : TableDairyPresence := .dairy
+  diners         : DinerSetup := .singleDiner
+  dinersExplicit : Bool := false
+  heker          : TableHeker := .none
+  hekerExplicit  : Bool := false
+  sharedCup      : Bool := false
+  sharedBread    : Bool := false
+  sharedSalt     : Bool := false
+  mappings       : List MetziusMapping := []
+  format         : OutputFormat := .md
+
+private def parseTableRole (val : String) : Except String TableRole :=
+  match val with
+  | "eating" | "eating_table" => .ok .eatingTable
+  | "prep" | "staging" | "prep_table" => .ok .prepOrStagingTable
+  | other => .error s!"Invalid --role '{other}' (expected: eating | prep)"
+
+private def parseTableMeat (val : String) : Except String TableMeatPresence :=
+  match val with
+  | "none" => .ok .none
+  | "livestock" | "behemah" | "beef" => .ok .kosherLivestock
+  | "chayah_of" | "chayah" | "of" | "poultry" => .ok .chayahOrOf
+  | "pareve_fish" | "pareve" | "fish" => .ok .pareveOrFish
+  | other => .error s!"Invalid --meat '{other}' (expected: none | livestock | chayah_of | pareve_fish)"
+
+private def parseTableDairy (val : String) : Except String TableDairyPresence :=
+  match val with
+  | "none" => .ok .none
+  | "dairy" | "cheese" | "milk" => .ok .dairy
+  | other => .error s!"Invalid --dairy '{other}' (expected: none | dairy)"
+
+private def parseDinerSetup (val : String) : Except String DinerSetup :=
+  match val with
+  | "single" | "single_diner" => .ok .singleDiner
+  | "strangers" | "two_strangers" => .ok .twoStrangers
+  | "acquainted" | "two_acquainted" => .ok .twoAcquainted
+  | "strict_non_siblings" | "makpidin" => .ok .twoAcquaintedStrictNonSiblings
+  | other => .error s!"Invalid --diners '{other}' (expected: single | strangers | acquainted | strict_non_siblings)"
+
+private def parseTableHeker (val : String) : Except String TableHeker :=
+  match val with
+  | "none" => .ok .none
+  | "tablecloths" | "separate_tablecloths" => .ok .separateTablecloths
+  | "unused_bread" | "dedicated_unused_bread" => .ok .dedicatedUnusedBread
+  | "eaten_bread" | "bread_being_eaten" => .ok .breadBeingEaten
+  | "unusual_vessel" | "drinking_vessel" | "unusual_drinking_vessel" => .ok .unusualDrinkingVesselUsed
+  | "unusual_object" | "object_not_normally_there" => .ok .objectNotNormallyThere
+  | "usual_object" | "object_normally_there" => .ok .objectNormallyThere
+  | other => .error s!"Invalid --heker '{other}' (expected: none | tablecloths | unused_bread | eaten_bread | unusual_vessel | unusual_object | usual_object)"
+
+private def parseSiman88Args : List String → Siman88Opts → Except String Siman88Opts
+  | [], opts => .ok opts
+  | "--title" :: val :: rest, opts =>
+    parseSiman88Args rest { opts with title := val }
+  | "--role" :: val :: rest, opts => do
+    let r ← parseTableRole val
+    parseSiman88Args rest { opts with role := r }
+  | "--meat" :: val :: rest, opts => do
+    let m ← parseTableMeat val
+    parseSiman88Args rest { opts with meat := m }
+  | "--dairy" :: val :: rest, opts => do
+    let d ← parseTableDairy val
+    parseSiman88Args rest { opts with dairy := d }
+  | "--diners" :: val :: rest, opts => do
+    let dn ← parseDinerSetup val
+    parseSiman88Args rest { opts with diners := dn, dinersExplicit := true }
+  | "--heker" :: val :: rest, opts => do
+    let hk ← parseTableHeker val
+    parseSiman88Args rest { opts with heker := hk, hekerExplicit := true }
+  | "--shared-cup" :: val :: rest, opts => do
+    let b ← parseBoolFlag "--shared-cup" val
+    parseSiman88Args rest { opts with sharedCup := b }
+  | "--shared-bread" :: val :: rest, opts => do
+    let b ← parseBoolFlag "--shared-bread" val
+    parseSiman88Args rest { opts with sharedBread := b }
+  | "--shared-salt" :: val :: rest, opts => do
+    let b ← parseBoolFlag "--shared-salt" val
+    parseSiman88Args rest { opts with sharedSalt := b }
+  | "--map" :: val :: rest, opts => do
+    let m ← parseMetziusMapping val
+    parseSiman88Args rest { opts with mappings := opts.mappings ++ [m] }
+  | "--format" :: val :: rest, opts => do
+    let f ← parseFormat val
+    parseSiman88Args rest { opts with format := f }
+  | [flag], _ =>
+    .error s!"Missing value for flag '{flag}' in `siman88`"
+  | flag :: _, _ =>
+    .error s!"Unknown flag '{flag}' for `siman88`"
+
+private def runSiman88 (args : List String) : Except String String := do
+  let opts ← parseSiman88Args args {}
+  if opts.role == .prepOrStagingTable && (opts.dinersExplicit || opts.hekerExplicit) then
+    .error "--diners and --heker are not applicable when --role prep is specified (SA YD 88:1 prep/staging tables do not take diner/Heker parameters; omit them or pass --role eating)."
+  else if opts.heker != .none && !opts.dinersExplicit then
+    .error "--heker was supplied without --diners. Specify --diners <single|strangers|acquainted|strict_non_siblings> explicitly (default --diners is 'single', where a Heker does not permit eating meat and dairy together per SA YD 88:1)."
+  else
+    let sc : TableScenario :=
+      { role := opts.role
+        meat := opts.meat
+        dairy := opts.dairy
+        diners := opts.diners
+        heker := opts.heker
+        shared := { sharedCup := opts.sharedCup
+                    sharedBread := opts.sharedBread
+                    sharedSaltDish := opts.sharedSalt } }
+    let r := (evalSiman88Receipt opts.title sc).withMetziusMappings opts.mappings
+    pure (renderReceipt opts.format r)
+
 /-! ## `--preset` Parser & `--smoke` Runner -/
 
 private structure PresetOpts where
@@ -515,6 +642,7 @@ private def smokePresets : List String :=
   , "almond-milk-diff"
   , "chalav-zachar"
   , "rennet-safek"
+  , "table-heker"
   , "chanan-window"
   , "nat-bar-nat-charif"
   , "compound-kitchen" ]
@@ -544,7 +672,7 @@ private def checkOneSmoke (name : String) : IO Bool := do
       return false
 
 private def runSmoke : IO UInt32 := do
-  IO.println "=== AskPsak CLI Smoke Suite (8 Presets: Markdown + JSON) ==="
+  IO.println "=== AskPsak CLI Smoke Suite (9 Presets: Markdown + JSON) ==="
   let mut allOk := true
   for name in smokePresets do
     let ok ← checkOneSmoke name
@@ -568,6 +696,7 @@ private def usageText : String :=
     , "  lake exe AskPsak --smoke"
     , "  lake exe AskPsak --preset <name> [--format md|json]"
     , "  lake exe AskPsak siman87   [flags...]"
+    , "  lake exe AskPsak siman88   [flags...]"
     , "  lake exe AskPsak chanan    [flags...]"
     , "  lake exe AskPsak natbarnat [flags...]"
     , ""
@@ -577,6 +706,7 @@ private def usageText : String :=
     , "  almond-milk-diff    Rema YD 87:3 Nafkah Minah diff (without vs. with visible almonds Heker)"
     , "  chalav-zachar       YD 87:6 beef cooked in male animal milk (Mechaber vs. Rema)"
     , "  rennet-safek        YD 87:11 neveilah rennet + permitted coagulant (safek, 60x met)"
+    , "  table-heker         YD 88:2 two acquainted diners with unusual drinking vessel (Rema/Shach vs. Bach)"
     , "  chanan-window       YD 92:4 2mL drop on 50mL piece in 1000mL unstirred pot"
     , "  nat-bar-nat-charif  YD 95–96 sharp onion cooked in clean ben yomo dairy pot + meat"
     , "  compound-kitchen    Multi-Siman receipt: YD 87 oat milk + YD 95 utensil + Metzius→Geder bridge"
@@ -593,6 +723,14 @@ private def usageText : String :=
     , "    --map \"<userDetail>|<mappedGeder>|<exact|justified|safek>|<justification>\" (repeatable)"
     , "    --format <md|json> (default: md)"
     , ""
+    , "  siman88:"
+    , "    --title <str>  --role <eating|prep>  --meat <none|livestock|chayah_of|pareve_fish>"
+    , "    --dairy <none|dairy>  --diners <single|strangers|acquainted|strict_non_siblings> (default: single)"
+    , "    --heker <none|tablecloths|unused_bread|eaten_bread|unusual_vessel|unusual_object|usual_object>"
+    , "    --shared-cup <true|false>  --shared-bread <true|false>  --shared-salt <true|false>"
+    , "    --map \"<userDetail>|<mappedGeder>|<exact|justified|safek>|<justification>\" (repeatable)"
+    , "    --format <md|json> (default: md)"
+    , ""
     , "  chanan:"
     , "    --title <str>  --drop-vol <nat>  --piece-vol <nat>  --pot-vol <nat>"
     , "    --stirred <true|false>  --hefsed <true|false>  --issur <bbc|other>  --format <md|json>"
@@ -603,11 +741,13 @@ private def usageText : String :=
     , "    --cooked-with <true|false>  --ctx <lchatchila|bdieved>  --format <md|json>"
     , ""
     , "EXAMPLES:"
+    , "  lake exe AskPsak --preset table-heker --format md"
     , "  lake exe AskPsak --preset egg-meorah-bgidin --format json"
     , "  lake exe AskPsak siman87 --meat-kind poultry --meat-part egg_unlaid \\"
     , "    --has-white true --has-hard-shell true --attached-to-gidin true \\"
     , "    --milk cow --action eat_cold --ctx lchatchila \\"
     , "    --map \"egg attached to sinews (מעורה בגידין)|UnlaidEggState.attachedToGidin=true|exact|Explicit SA YD 87:5 geder\""
+    , "  lake exe AskPsak siman88 --role eating --meat livestock --dairy dairy --diners acquainted --heker unusual_vessel"
     , "  lake exe AskPsak chanan --drop-vol 2 --piece-vol 50 --pot-vol 1000 --stirred false --issur other"
     , "  lake exe AskPsak natbarnat --pot-flavor dairy --ben-yomo true --charif true --eaten-with meat --ctx lchatchila" ]
 
@@ -620,6 +760,14 @@ def mainEntry (args : List String) : IO UInt32 := do
     runSmoke
   | "siman87" :: rest =>
     match runSiman87 rest with
+    | .ok out =>
+      IO.println out
+      return 0
+    | .error err =>
+      IO.eprintln s!"Error: {err}\nRun `lake exe AskPsak --help` for usage."
+      return 1
+  | "siman88" :: rest =>
+    match runSiman88 rest with
     | .ok out =>
       IO.println out
       return 0

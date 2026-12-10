@@ -1,5 +1,5 @@
 import HalachaLib.Spec.BasicKashrus
-import HalachaLib.Text.Ontology
+import HalachaLib.Text.BasicKashrus
 
 /-!
 # `HalachaLib.Proofs.BasicKashrus` — Constructive Derivations & Safety Theorems
@@ -13,6 +13,11 @@ adversarial safety invariants.
 namespace HalachaLib.Issurim
 
 open HalachaLib
+
+attribute [simp]
+  evalMeatBasicKashrusOutcome evalMilkBasicKashrusOutcome
+  Seif66_1_9_10.evalBloodEating Seif79_1.evalFleshEating Seif81_1_7.evalMilkEating
+  MeatBasicOutcome.toScopedVerdict MilkBasicOutcome.toScopedVerdict
 
 /-! ## Baseline Safety Theorems -/
 
@@ -36,7 +41,8 @@ theorem fish_blood_scales_heker_resolves_maris_ayin
     [MarisAyinOnDerabananRule] :
     (evalSiman66FishBloodInDish false).floorRuling = .assur .derabanan ∧
     (evalSiman66FishBloodInDish true).floorRuling = .mutar := by
-  simp [evalSiman66FishBloodInDish, applyMarisAyin, ScopedVerdict.floorRuling]
+  simp [evalSiman66FishBloodInDish, Seif66_1_9_10.evalFishBloodInDishRuling,
+        applyMarisAyin, ScopedVerdict.floorRuling]
 
 /-! ## Constructive Derivations & Fine-Grained *D'Oraisa* Severity -/
 

@@ -2,186 +2,112 @@ import HalachaLib.Core
 import HalachaLib.Ontology
 
 /-!
-# `HalachaLib.Spec.BasicKashrus` — Baseline *Ma'achalos Asuros* & *Dam* Specification
+# `HalachaLib.Spec.BasicKashrus` — Baseline *Ma'achalos Asuros* & *Dam* Specification (SA YD 66, 79, 81)
 
-Pure, human-auditable halachic specification for intrinsic dietary prohibitions
-that are orthogonal to *Basar B'Chalav* (strictly zero proof tactics, zero imports
-from `HalachaLib.Proofs.*`):
-- **Non-kosher mammal flesh/parts (`behemahTemeah`)**: *Assur D'Oraisa* to eat
-  (Vayikra 11 / SA YD 79), permitted in cooking and *hana'ah*.
-- **Non-kosher mammal milk**: *Assur D'Oraisa* to eat (*ha'yotzei min ha'tamei
-  tamei*, Bechoros 5b / SA YD 81:1), permitted in cooking and *hana'ah*.
-- **Animal & poultry blood (`dam`)**: *Assur D'Oraisa* (Kares) to eat
-  (Vayikra 17:10 / SA YD 66:1), permitted in cooking and *hana'ah*.
-  Fish and locust blood (`dagTahor`, `chagavTahor`) are excluded from Torah *dam*
-  (SA YD 66:9 — subject only to *Mar'is Ayin* when collected in a dish without scales).
-
-Combining this module with `Siman87` via `combineVerdicts` guarantees that
-single-topic exemptions (like SA YD 87:3 excluding pork from *Basar B'Chalav*)
-can NEVER cause the system to rule that eating pork or blood in milk is `MUTAR`.
+Pure, human-auditable halachic specification for intrinsic dietary prohibitions orthogonal to
+*Basar B'Chalav* (SA YD 66:1, 9–10; 79:1; 81:1, 5, 7). Pure types and Rule A exhaustive rules
+ONLY—zero strings, zero citation prose (`Text/BasicKashrus.lean`), and zero proofs
+(`Proofs/BasicKashrus.lean`).
 -/
 
 namespace HalachaLib.Issurim
 
 open HalachaLib
 
-/-! ## Canonical `SourceAnchor`s (SA YD 66, 79, 81) -/
+/-- Pure halachic outcome for baseline *Ma'achalos Asuros* & *Dam* on a `MeatPortion` (SA YD 66, 79). -/
+inductive MeatBasicOutcome where
+  | cookOrBenefitNotApplicable
+  | torahDam (tier : NormTier)           -- SA YD 66:1: mammal/game/poultry blood (Kares)
+  | humanBloodMarisAyin (tier : NormTier) -- SA YD 66:10: separated human blood (*Mar'is Ayin*)
+  | fishOrLocustBloodExcluded            -- SA YD 66:9: fish/locust blood excluded from Torah *Dam*
+  | nonKosherFlesh (tier : NormTier)     -- SA YD 79:1: non-kosher animal flesh/parts (*Lav*)
+  | humanFlesh (tier : NormTier)         -- SA YD 79:1 / Rambam MA 2:3: human flesh (*Issur Aseh*)
+  | kosherSpeciesExcluded                -- SA YD 79: kosher species
+  deriving DecidableEq, Repr
 
-def anchorYD79CookOrBenefit : SourceAnchor :=
-  { id := "SA.YD.79.cook_benefit"
-    corpus := .shulchanAruch
-    division := "YD"
-    ref := "SA YD 79 / 66 / 87:3"
-    principle := "Ma'achalos Asuros and Dam do not forbid cooking or hana'ah" }
+/-- Pure halachic outcome for baseline *Ma'achalos Asuros* on a `MilkSubstance` (SA YD 81). -/
+inductive MilkBasicOutcome where
+  | cookOrBenefitNotApplicable
+  | nonKosherMilk (tier : NormTier)      -- SA YD 81:1: non-kosher animal milk (*Lav*)
+  | kosherMilkExcluded                   -- SA YD 81:5: kosher animal milk
+  | humanMilkExcluded                    -- SA YD 81:7: expressed human milk
+  | nonAnimalLiquidExcluded              -- SA YD 81: whey, stomach milk, pareve substitute
+  deriving DecidableEq, Repr
 
-def anchorYD66TorahDam : SourceAnchor :=
-  { id := "SA.YD.66.1"
-    corpus := .shulchanAruch
-    division := "YD"
-    ref := "Vayikra 17:10 / SA YD 66:1"
-    principle := "Blood of beast, wild animal, or bird is Assur D'Oraisa (Kares) to eat" }
+/-! ## Isolated Se'if Micro-Modules (SA YD 66, 79, 81) -/
 
-def anchorYD66HumanBlood : SourceAnchor :=
-  { id := "SA.YD.66.10"
-    corpus := .shulchanAruch
-    division := "YD"
-    ref := "SA YD 66:10"
-    principle := "Separated human blood is Assur D'Rabbanan due to Mar'is Ayin" }
-
-def anchorYD66FishLocustBlood : SourceAnchor :=
-  { id := "SA.YD.66.9"
-    corpus := .shulchanAruch
-    division := "YD"
-    ref := "SA YD 66:9"
-    principle := "Blood of fish or locusts is excluded from Torah Dam (subject to Mar'is Ayin in a vessel)" }
-
-def anchorYD79NonKosherFlesh : SourceAnchor :=
-  { id := "SA.YD.79.1"
-    corpus := .shulchanAruch
-    division := "YD"
-    ref := "Vayikra 11 / SA YD 79"
-    principle := "Flesh/parts of a non-kosher animal are Assur D'Oraisa to eat" }
-
-def anchorYD79HumanFlesh : SourceAnchor :=
-  { id := "RAMBAM.MA.2.3"
-    corpus := .rambam
-    division := "Ma'achalos Asuros"
-    ref := "Rambam Ma'achalos Asuros 2:3 / SA YD 79:1"
-    principle := "Consuming human flesh/parts is forbidden (Issur Aseh D'Oraisa per Rambam; D'Rabbanan per Ramban/Rashba — fail-safe Assur)" }
-
-def anchorYD79KosherSpecies : SourceAnchor :=
-  { id := "SA.YD.79.kosher"
-    corpus := .shulchanAruch
-    division := "YD"
-    ref := "SA YD 79"
-    principle := "Kosher species meat portion has no baseline Ma'achalos Asuros prohibition" }
-
-def anchorYD81CookOrBenefit : SourceAnchor :=
-  { id := "SA.YD.81.1.cook_benefit"
-    corpus := .shulchanAruch
-    division := "YD"
-    ref := "SA YD 81:1 / 87:3"
-    principle := "Non-kosher milk is not forbidden in cooking or hana'ah by Ma'achalos Asuros" }
-
-def anchorYD81NonKosherMilk : SourceAnchor :=
-  { id := "SA.YD.81.1"
-    corpus := .shulchanAruch
-    division := "YD"
-    ref := "Bechoros 5b / SA YD 81:1"
-    principle := "Milk of a non-kosher animal is Assur D'Oraisa to consume" }
-
-def anchorYD81KosherMilk : SourceAnchor :=
-  { id := "SA.YD.81.kosher"
-    corpus := .shulchanAruch
-    division := "YD"
-    ref := "SA YD 81"
-    principle := "Milk from kosher species has no baseline Ma'achalos Asuros prohibition" }
-
-def anchorYD81HumanMilk : SourceAnchor :=
-  { id := "SA.YD.81.7"
-    corpus := .shulchanAruch
-    division := "YD"
-    ref := "SA YD 81:7"
-    principle := "Expressed human milk has no baseline Ma'achalos Asuros prohibition (subject to YD 87:4 Mar'is Ayin with meat)" }
-
-def anchorYD81NonAnimalLiquid : SourceAnchor :=
-  { id := "SA.YD.81.other"
-    corpus := .shulchanAruch
-    division := "YD"
-    ref := "SA YD 81"
-    principle := "Liquid has no baseline Ma'achalos Asuros prohibition" }
-
-/-! ## Baseline Dietary Evaluators (Exhaustive, Zero Wildcards) -/
+namespace Seif66_1_9_10
+/-! ### Se'if 66:1, 9–10 — *Hilchos Dam* (Blood of Beast, Bird, Fish, Locust & Human)
+> **שולחן ערוך יורה דעה סו:א:** דם בהמה חיה ועוף, בין טמאים בין טהורים, אסור. וכן דם שליל. אבל דם דגים וחגבים, מותר:
+> **סו:ט:** דם דגים, אף על פי שהוא מותר, אם קבצו בכלי אסור משום מראית עין. לפיכך, אם ניכר שהוא מדגים, כגון שיש בו קשקשים, מותר:
+> **סו:י:** דם אדם, אם פרש ממנו אסור משום מראית עין. לפיכך אם נשך הככר בשיניו ויצא דם משיניו על גבי הככר, צריך לגרדו. אבל שבין השיניים, מוצצו. -/
 
 /-- Does Torah blood prohibition (*dam*, SA YD 66:1) apply to this `AnimalKind`?
-Applies to kosher/non-kosher mammals, wild game, and poultry; NOT fish or locusts. -/
+Applies to kosher/non-kosher mammals, wild game, and poultry; NOT fish, locusts, or humans. -/
 def hasTorahBloodProhibition : AnimalKind → Bool
   | .behemahTehorah _ | .behemahTemeah | .chayahTehorah | .ofTahor => true
   | .dagTahor | .chagavTahor | .human => false
 
-/-- Check baseline *Ma'achalos Asuros* & *Dam* on the `MeatPortion` alone.
-Uses exhaustive pattern matching (no wildcard catch-alls on `AnimalKind` or
-`AnimalPart`, including `eggUnlaid`) so adding any new species or part forces explicit review. -/
-def evalMeatBasicKashrus (m : MeatPortion) (act : MixtureAction) : ScopedVerdict :=
+/-- Pure eating evaluation for blood (`AnimalPart.blood`) across all `AnimalKind`s (Rule A exhaustive). -/
+def evalBloodEating : AnimalKind → MeatBasicOutcome
+  | .behemahTehorah _ | .behemahTemeah | .chayahTehorah | .ofTahor => .torahDam .doraisa
+  | .human => .humanBloodMarisAyin .derabanan
+  | .dagTahor | .chagavTahor => .fishOrLocustBloodExcluded
+
+/-- Pure *Mar'is Ayin* ruling for fish blood collected in a dish (SA YD 66:9).
+Uses the exact same `applyMarisAyin` primitive from `HalachaLib.Core` as Rema YD 87:3. -/
+def evalFishBloodInDishRuling [MarisAyinOnDerabananRule] (hasScalesHeker : Bool) : Ruling :=
+  applyMarisAyin .mutar (some (.assur .doraisa)) hasScalesHeker true
+end Seif66_1_9_10
+
+namespace Seif79_1
+/-! ### Se'if 79:1 — Non-Kosher Animal & Human Flesh (*Ma'achalos Asuros*)
+> **שולחן ערוך יורה דעה עט:א:** סימני בהמה וחיה נתפרשו בתורה והם שני סימנים: מעלת גרה ופרסותיה סדוקות... (בשר אדם אסור לאכלו מן התורה) (ר״ן פרק אף על פי ורמב״ם פ״ב דמאכלות אסורות דין ג'...) -/
+
+/-- Pure eating evaluation for non-blood meat/egg portions across all `AnimalKind`s (Rule A exhaustive). -/
+def evalFleshEating : AnimalKind → MeatBasicOutcome
+  | .behemahTemeah => .nonKosherFlesh .doraisa
+  | .human => .humanFlesh .doraisa
+  | .behemahTehorah _ | .chayahTehorah | .ofTahor | .dagTahor | .chagavTahor => .kosherSpeciesExcluded
+end Seif79_1
+
+namespace Seif81_1_7
+/-! ### Se'if 81:1, 5, 7 — Milk of Non-Kosher, Kosher & Human Sources (*Chalav*)
+> **שולחן ערוך יורה דעה פא:א:** חלב בהמה וחיה טמאה או טריפה, וצירה, ומי רגליה -- אסורים כבשרה.
+> **פא:ה:** מי רגלי בהמה וחיה הטהורים, וחלב ומי חלב שלהן -- מותר.
+> **פא:ז:** חלב אשה מותר; והוא שפירש כגון שחלבתו לתוך כלי (או לתוך היד)... -/
+
+/-- Pure eating evaluation for a `MilkSubstance` across all sources (Rule A exhaustive). -/
+def evalMilkEating : MilkSubstance → MilkBasicOutcome
+  | .liveAnimalMilk src _ | .deadAnimalMilk src | .maleAnimalMilk src =>
+    match src with
+    | .behemahTemeah => .nonKosherMilk .doraisa
+    | .behemahTehorah _ | .chayahTehorah | .ofTahor | .dagTahor | .chagavTahor => .kosherMilkExcluded
+    | .human => .humanMilkExcluded
+  | .rawWheyNesiuvai | .boiledClearWheyWater | .stomachMilkTzalul
+  | .stomachMilkKarush | .pareveSubstitute =>
+    .nonAnimalLiquidExcluded
+end Seif81_1_7
+
+/-! ## Compose Layer — Pure Baseline Evaluators -/
+
+export Seif66_1_9_10 (hasTorahBloodProhibition)
+
+/-- Pure baseline *Ma'achalos Asuros* & *Dam* outcome on a `MeatPortion` (Rule A exhaustive). -/
+def evalMeatBasicKashrusOutcome (m : MeatPortion) (act : MixtureAction) : MeatBasicOutcome :=
   match act with
-  | .cook _ | .benefit _ =>
-    .notApplicable .maachalosAsuros anchorYD79CookOrBenefit.toCitation
+  | .cook _ | .benefit _ => .cookOrBenefitNotApplicable
   | .eat _ =>
     match m.part with
-    | .blood =>
-      match m.kind with
-      | .behemahTehorah _ | .behemahTemeah | .chayahTehorah | .ofTahor =>
-        .applies .dam .doraisa anchorYD66TorahDam.toCitation
-      | .human =>
-        .applies .marisAyin .derabanan anchorYD66HumanBlood.toCitation
-      | .dagTahor | .chagavTahor =>
-        .notApplicable .dam anchorYD66FishLocustBlood.toCitation
+    | .blood => Seif66_1_9_10.evalBloodEating m.kind
     | .flesh | .shalilFetus | .nonFleshStructural
     | .eggFinished | .eggUnfinishedYolkOnly | .eggUnlaid _ =>
-      match m.kind with
-      | .behemahTemeah =>
-        .applies .maachalosAsuros .doraisa anchorYD79NonKosherFlesh.toCitation
-      | .human =>
-        .applies .maachalosAsuros .doraisa anchorYD79HumanFlesh.toCitation
-      | .behemahTehorah _ | .chayahTehorah | .ofTahor | .dagTahor | .chagavTahor =>
-        .notApplicable .maachalosAsuros anchorYD79KosherSpecies.toCitation
+      Seif79_1.evalFleshEating m.kind
 
-/-- Check baseline *Ma'achalos Asuros* on the `MilkSubstance` alone.
-Matches exhaustively over every `MilkSubstance` and `AnimalKind`. -/
-def evalMilkBasicKashrus (liq : MilkSubstance) (act : MixtureAction) : ScopedVerdict :=
+/-- Pure baseline *Ma'achalos Asuros* outcome on a `MilkSubstance` (Rule A exhaustive). -/
+def evalMilkBasicKashrusOutcome (liq : MilkSubstance) (act : MixtureAction) : MilkBasicOutcome :=
   match act with
-  | .cook _ | .benefit _ =>
-    .notApplicable .maachalosAsuros anchorYD81CookOrBenefit.toCitation
-  | .eat _ =>
-    match liq with
-    | .liveAnimalMilk src _ | .deadAnimalMilk src | .maleAnimalMilk src =>
-      match src with
-      | .behemahTemeah =>
-        .applies .maachalosAsuros .doraisa anchorYD81NonKosherMilk.toCitation
-      | .behemahTehorah _ | .chayahTehorah | .ofTahor | .dagTahor | .chagavTahor =>
-        .notApplicable .maachalosAsuros anchorYD81KosherMilk.toCitation
-      | .human =>
-        .notApplicable .maachalosAsuros anchorYD81HumanMilk.toCitation
-    | .rawWheyNesiuvai | .boiledClearWheyWater | .stomachMilkTzalul
-    | .stomachMilkKarush | .pareveSubstitute =>
-      .notApplicable .maachalosAsuros anchorYD81NonAnimalLiquid.toCitation
-
-/-- Evaluate all baseline kashrus *issurim* on a `FoodMixture`. -/
-def evalBasicKashrus (mix : FoodMixture) (act : MixtureAction) : List ScopedVerdict :=
-  [evalMeatBasicKashrus mix.meat act, evalMilkBasicKashrus mix.liquid act]
-
-/-- Cross-Torah YD 66:9 showcase: Fish blood collected in a dish.
-Uses the exact same `applyMarisAyin` primitive from `HalachaLib.Core` as Rema YD 87:3! -/
-def evalSiman66FishBloodInDish
-    [MarisAyinOnDerabananRule]
-    (hasScalesHeker : Bool) : ScopedVerdict :=
-  let r := applyMarisAyin .mutar (some (.assur .doraisa)) hasScalesHeker true
-  match r with
-  | .mutar =>
-    .notApplicable .marisAyin
-      ⟨"SA YD 66:9", "Visible fish scales serve as a valid Heker resolving Mar'is Ayin for fish blood"⟩
-  | .assur tier =>
-    .applies .marisAyin tier
-      ⟨"SA YD 66:9", "Fish blood collected in a dish without scales is Assur D'Rabbanan due to Mar'is Ayin"⟩
+  | .cook _ | .benefit _ => .cookOrBenefitNotApplicable
+  | .eat _ => Seif81_1_7.evalMilkEating liq
 
 end HalachaLib.Issurim
