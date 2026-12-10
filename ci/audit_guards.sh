@@ -52,6 +52,11 @@ DOMAIN_SUM_TYPES: Set[str] = {
     "CheeseRennet",
     "UnlaidEggState",
     "RulingContext",
+    "TableRole",
+    "TableMeatPresence",
+    "TableDairyPresence",
+    "DinerSetup",
+    "TableHeker",
 }
 
 # Wrapper structs whose fields hold core domain sum types
@@ -61,6 +66,7 @@ DOMAIN_WRAPPER_TYPES: Dict[str, Set[str]] = {
     "ChananDropScenario": {"dropKind"},
     "CookedPot": {"ctx"},
     "Utensil": {"absorbed"},
+    "TableScenario": {"role", "meat", "dairy", "diners", "heker"},
 }
 
 ALL_DOMAIN_TYPE_NAMES: Set[str] = DOMAIN_SUM_TYPES | set(DOMAIN_WRAPPER_TYPES.keys())
@@ -72,6 +78,8 @@ DOMAIN_CONSTRUCTORS: Set[str] = {
     # AnimalKind
     "behemahTehorah", "behemahTemeah", "chayahTehorah", "ofTahor",
     "dagTahor", "chagavTahor", "human",
+    # ShechitaStatus
+    "kosher", "neveilah", "treifah",
     # AnimalPart
     "flesh", "shalilFetus", "nonFleshStructural", "blood",
     "eggFinished", "eggUnfinishedYolkOnly", "eggUnlaid",
@@ -98,6 +106,15 @@ DOMAIN_CONSTRUCTORS: Set[str] = {
     "kosherStomachSkinOrHaKeivah", "forbiddenStomachSkinNeveilah",
     # RulingContext
     "lchatchila", "bdieved",
+    # TableRole (YD 88)
+    "eatingTable", "prepOrStagingTable",
+    # TableMeatPresence (YD 88)
+    "kosherLivestock", "chayahOrOf", "pareveOrFish",
+    # DinerSetup (YD 88)
+    "singleDiner", "twoStrangers", "twoAcquainted", "twoAcquaintedStrictNonSiblings",
+    # TableHeker (YD 88)
+    "separateTablecloths", "dedicatedUnusedBread", "breadBeingEaten",
+    "unusualDrinkingVesselUsed", "objectNotNormallyThere", "objectNormallyThere",
 }
 
 ALLOW_WILDCARD_RE = re.compile(r"--\s*audit:allow-wildcard\(\s*[^)\s][^)]*\)")
@@ -497,7 +514,7 @@ def check_banned_constructs(root: Path, files: List[Path]) -> List[Violation]:
 
 
 # ------------------------------------------------------------------------------
-# Check 2: One-Way `Spec/` -> `Proofs/` & `Tests/` Import Boundary
+# Check 2: One-Way `Spec/` ↛ `Text/` & `Spec/`/`Text/` ↛ `Proofs/`/`Tests/`/`Cli/` Import Boundary
 # ------------------------------------------------------------------------------
 
 IMPORT_LINE_RE = re.compile(r"^\s*(?:(?:public|private|meta)\s+)*import\s+(.+)$")
@@ -533,10 +550,16 @@ def check_spec_import_boundary(root: Path, files: Optional[List[Path]] = None) -
                 if (
                     mod == "HalachaLib.Proofs"
                     or mod.startswith("HalachaLib.Proofs.")
+                    or mod == "HalachaLib.Pipelines"
+                    or mod.startswith("HalachaLib.Pipelines.")
                     or mod == "Tests"
                     or mod.startswith("Tests.")
                     or mod == "Cli"
                     or mod.startswith("Cli.")
+                    or (
+                        tier == "HalachaLib/Spec/"
+                        and (mod == "HalachaLib.Text" or mod.startswith("HalachaLib.Text."))
+                    )
                 ):
                     violations.append(
                         Violation(
@@ -1428,6 +1451,13 @@ def run_self_test(script_path: str) -> int:
     expect_fail(
         "Check 2: Spec/ importing Tests.*",
         {"HalachaLib/Spec/LeakTest.lean": "import Tests.AxiomAndShitaAudit\ndef x : Nat := 1\n"},
+        "spec-import-boundary",
+    )
+
+    # Negative Test 10b: Spec/ importing HalachaLib.Text.*
+    expect_fail(
+        "Check 2: Spec/ importing HalachaLib.Text.Ontology",
+        {"HalachaLib/Spec/LeakText.lean": "import HalachaLib.Text.Ontology\ndef x : Nat := 1\n"},
         "spec-import-boundary",
     )
 

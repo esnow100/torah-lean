@@ -1,16 +1,21 @@
 import HalachaLib.Core
 import HalachaLib.Ontology
 import HalachaLib.YorehDeah.Siman87
-import HalachaLib.YorehDeah.Taaruvos
-import HalachaLib.YorehDeah.NatBarNat
-import HalachaLib.YorehDeah.CompoundPsak
+import HalachaLib.YorehDeah.Siman88
+import HalachaLib.YorehDeah.Siman92
+import HalachaLib.YorehDeah.Siman95
+import HalachaLib.YorehDeah.Siman96
+import HalachaLib.Pipelines.BaselineKashrus
+import HalachaLib.Pipelines.PotBitul
+import HalachaLib.Pipelines.UtensilTransfer
+import HalachaLib.Pipelines.CompoundPsak
 
 /-!
-# `Tests.GoldenTeshuvos` — Compile-Time Audited Golden *She'eilos* Benchmark (14 Theorems, G1–G14)
+# `Tests.GoldenTeshuvos` — Compile-Time Audited Golden *She'eilos* Benchmark (16 Theorems, G1–G16)
 
 Externally grounded regression suite verifying proof-carrying 4-part `PsakReceipt`s
-across Yoreh De'ah Simanim 66, 79, 81, 87, 92, 95–96, 98–101, 103, and Multi-Siman
-compound kitchen scenarios (`CompoundPsak`).
+across Yoreh De'ah Simanim 66, 79, 81, 87, 88, 92, 95–96, 98–101, 103, and Multi-Siman
+compound kitchen scenarios (`Pipelines.CompoundPsak`).
 
 Every theorem in this module is reduced directly in Lean 4's kernel via `decide`
 (ZERO `native_decide`, ZERO `sorry`, ZERO custom axioms) and audited automatically
@@ -20,11 +25,13 @@ by `Tests.AxiomAndShitaAudit` via `Lean.collectAxioms`.
 namespace Tests.GoldenTeshuvos
 
 open HalachaLib
-open HalachaLib.Issurim
+open HalachaLib.Pipelines.BaselineKashrus
 open HalachaLib.YorehDeah.Siman87
-open HalachaLib.YorehDeah.Taaruvos
-open HalachaLib.YorehDeah.NatBarNat
-open HalachaLib.YorehDeah.CompoundPsak
+open HalachaLib.YorehDeah.Siman88
+open HalachaLib.YorehDeah.Siman92
+open HalachaLib.Pipelines.PotBitul
+open HalachaLib.Pipelines.UtensilTransfer
+open HalachaLib.Pipelines.CompoundPsak
 
 /-- **G1 (SA YD 87:5 vs. Shach s.k. 10 & Taz/Maharshal s.k. 6 `מעורה בגידין` + Yolk-Only *L'Kuli Alma*):**
 1. An unlaid egg with complete white + yolk still attached to the hen's sinews (`attachedToGidin = true`)
@@ -37,9 +44,9 @@ theorem golden_01_meorah_bgidin_machlokes_and_yolk_only_kuli_alma :
     let eggMeorah : UnlaidEggState := { hasWhite := true, hasHardShell := true, attachedToGidin := true }
     let eggYolk   : UnlaidEggState := { hasWhite := false, hasHardShell := false, attachedToGidin := true }
     let mixMeorah : FoodMixture :=
-      ⟨⟨.ofTahor, .eggUnlaid eggMeorah⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.ofTahor, .eggUnlaid eggMeorah, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let mixYolk : FoodMixture :=
-      ⟨⟨.ofTahor, .eggUnlaid eggYolk⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.ofTahor, .eggUnlaid eggYolk, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let rMeorah := evalSiman87Receipt "G1a: YD 87:5 Me'orah B'Gidin" mixMeorah (.eat .cold)
     let rYolk   := evalSiman87Receipt "G1b: YD 87:5 Yolk-Only Unlaid Egg" mixYolk (.eat .cold)
     rMeorah.isKuliAlma = false ∧
@@ -64,7 +71,7 @@ hasHardShell = false, attachedToGidin = false`) eaten with cow milk:
 theorem golden_02_soft_shell_unlaid_egg_lchatchila_vs_bdieved :
     let softEgg : UnlaidEggState := { hasWhite := true, hasHardShell := false, attachedToGidin := false }
     let mixLch : FoodMixture :=
-      ⟨⟨.ofTahor, .eggUnlaid softEgg⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.ofTahor, .eggUnlaid softEgg, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let mixBdi : FoodMixture := { mixLch with ctx := .bdieved }
     let rLch := evalSiman87Receipt "G2a: Soft-shell L'Chatchila" mixLch (.eat .cold)
     let rBdi := evalSiman87Receipt "G2b: Soft-shell B'Dieved" mixBdi (.eat .cold)
@@ -82,7 +89,7 @@ hasHardShell = true, attachedToGidin = false`) eaten with cow milk is `MUTAR [SC
 theorem golden_03_detached_hard_shell_unlaid_egg_mutar_kuli_alma :
     let hardEgg : UnlaidEggState := { hasWhite := true, hasHardShell := true, attachedToGidin := false }
     let mix : FoodMixture :=
-      ⟨⟨.ofTahor, .eggUnlaid hardEgg⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.ofTahor, .eggUnlaid hardEgg, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let r := evalSiman87Receipt "G3: Detached Hard-Shell Unlaid Egg" mix (.eat .cold)
     r.isKuliAlma = true ∧
     (r.positions.map (·.status)) = [.mutarScoped] := by
@@ -94,9 +101,9 @@ under *shem issur* `.dam` (`SA.YD.66.1`), whose severity rank strictly outranks 
 `ASSUR [FLOOR: D'Oraisa — Lav (Malkos)]` (`SA.YD.79.1`). -/
 theorem golden_04_blood_kares_strictly_outranks_pork_lav :
     let bloodInMilk : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .blood⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.behemahTehorah .shor, .blood, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let porkInMilk : FoodMixture :=
-      ⟨⟨.behemahTemeah, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+      ⟨⟨.behemahTemeah, .flesh, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
     let rBlood := evalSiman87Receipt "G4a: Cow Blood in Cow Milk" bloodInMilk (.eat (.cooked .fire))
     let rPork  := evalSiman87Receipt "G4b: Pork in Cow Milk" porkInMilk (.eat (.cooked .fire))
     rBlood.isKuliAlma = true ∧
@@ -111,7 +118,7 @@ Beef cooked in male cow milk (`maleAnimalMilk`) splits cleanly on `disputeMaleAn
 Mechaber (`true`) rules `ASSUR [FLOOR: D'Rabbanan]`, Rema (`false`) rules `MUTAR [SCOPED]`. -/
 theorem golden_05_chalav_zachar_mechaber_vs_rema :
     let mix : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .flesh⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩
+      ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .maleAnimalMilk (.behemahTehorah .shor), false, .bdieved⟩
     let r := evalSiman87Receipt "G5: Chalav Zachar (YD 87:6)" mix (.eat (.cooked .fire))
     r.isKuliAlma = false ∧
     r.activeDisputes = [disputeMaleAnimalMilk] ∧
@@ -123,7 +130,7 @@ Beef cooked in almond milk (`pareveSubstitute`) without vs. with visible almonds
 flips status from `ASSUR [FLOOR: D'Rabbanan]` to `MUTAR [SCOPED]`, and `diffReceipts`
 captures both the status flip and the removed `Mar'is Ayin` finding (`REMA.YD.87.3.almond`). -/
 theorem golden_06_almond_milk_heker_nafkah_minah_diff :
-    let almondNo  : FoodMixture := ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, false, .lchatchila⟩
+    let almondNo  : FoodMixture := ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .pareveSubstitute, false, .lchatchila⟩
     let almondYes : FoodMixture := { almondNo with hasHeker := true }
     let rNo  := evalSiman87Receipt "G6a: Almond Milk (No Heker)" almondNo (.eat (.cooked .fire))
     let rYes := evalSiman87Receipt "G6b: Almond Milk (With Heker)" almondYes (.eat (.cooked .fire))
@@ -224,7 +231,7 @@ mapping ("oat milk") stays untainted (`taintReasons = []`) and moves both domain
 `derech bishul`) forces non-empty `taintReasons`. -/
 theorem golden_12_compound_kitchen_and_metzius_taint :
     let beefOatHeker : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩
+      ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .pareveSubstitute, true, .lchatchila⟩
     let cleanDairyPot : Utensil := ⟨.dairy, true, false⟩
     let oatMap : MetziusMapping :=
       { userDetail := "oat milk"
@@ -262,7 +269,7 @@ always flagged by `diffReceipts` (`hasChanges = true`, non-empty `taintChanges`,
 `scopeChanges = ["metziusMappings changed"]`). -/
 theorem golden_13_compound_kitchen_taint_caught_by_diff :
     let beefOatHeker : FoodMixture :=
-      ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩
+      ⟨⟨.behemahTehorah .shor, .flesh, .kosher⟩, .pareveSubstitute, true, .lchatchila⟩
     let cleanDairyPot : Utensil := ⟨.dairy, true, false⟩
     let oatMap : MetziusMapping :=
       { userDetail := "oat milk"
@@ -327,5 +334,125 @@ theorem golden_14_audit_regressions_h1_h4_m1 :
     (rChananM1.positions.map (·.status)) = [.assurFloor (.doraisa .lav), .mutarScoped] ∧
     ("Hit Piece Status (YD 92:1)", "ASSUR (D'Oraisa — must be removed)") ∈ rChananM1.scenarioFacts := by
   decide
+
+/-- **G15 (SA & Rema YD 88:1–2 — Shared Salt Forbids Even Strangers, Single Diner Without Heker Always Forbidden, Unused vs. Eaten Bread Diff):**
+1. Sharing a salt dish (`sharedSaltDish := true`) forbids even two strangers *L'Kuli Alma*
+   (`ASSUR [FLOOR: D'Rabbanan]`, `REMA_SHACH.YD.88.2.shared_consumable`).
+2. A single diner eating meat with dairy on the same table WITHOUT a valid *Heker* is `ASSUR [FLOOR: D'Rabbanan]`
+   *L'Kuli Alma* (`SA.YD.88.1.single_diner`).
+3. Two acquainted diners with dedicated unused bread vs. bread being eaten flip cleanly from
+   `MUTAR [SCOPED]` to `ASSUR [FLOOR: D'Rabbanan]` (`REMA.YD.88.2.bread_eaten_not_heker`),
+   captured by `diffReceipts`. -/
+theorem golden_15_siman88_shared_salt_single_diner_and_bread_heker_diff :
+    let scSharedSalt : TableScenario :=
+      ⟨.eatingTable, .kosherLivestock, .dairy, .twoStrangers, .separateTablecloths,
+       { sharedSaltDish := true }⟩
+    let scSingle : TableScenario :=
+      ⟨.eatingTable, .chayahOrOf, .dairy, .singleDiner, .none, {}⟩
+    let scUnusedBread : TableScenario :=
+      ⟨.eatingTable, .kosherLivestock, .dairy, .twoAcquainted, .dedicatedUnusedBread, {}⟩
+    let scEatenBread : TableScenario :=
+      { scUnusedBread with heker := .breadBeingEaten }
+    let rShared := evalSiman88Receipt "G15a: YD 88:2 Shared Salt Dish (Two Strangers)" scSharedSalt
+    let rSingle := evalSiman88Receipt "G15b: YD 88:1 Single Diner Without Heker" scSingle
+    let rUnused := evalSiman88Receipt "G15c: YD 88:2 Unused Bread Heker" scUnusedBread
+    let rEaten  := evalSiman88Receipt "G15d: YD 88:2 Bread Being Eaten" scEatenBread
+    let d := diffReceipts rUnused rEaten
+    rShared.isKuliAlma = true ∧
+    (rShared.positions.map (·.status)) = [.assurFloor .derabanan] ∧
+    (rShared.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["REMA_SHACH.YD.88.2.shared_consumable"] ∧
+    rSingle.isKuliAlma = true ∧
+    (rSingle.positions.map (·.status)) = [.assurFloor .derabanan] ∧
+    (rSingle.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["SA.YD.88.1.single_diner"] ∧
+    (rUnused.positions.map (·.status)) = [.mutarScoped] ∧
+    (rEaten.positions.map (·.status)) = [.assurFloor .derabanan] ∧
+    (rEaten.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["REMA.YD.88.2.bread_eaten_not_heker"] ∧
+    d.hasChanges = true ∧
+    d.statusChanges.isEmpty = false ∧
+    d.addedFindings = ["[L'Kuli Alma] Basar B'Chalav [D'Rabbanan] (REMA.YD.88.2.bread_eaten_not_heker)"] := by
+  decide
+
+/-- **G16 (SA, Rema, Shach, Taz, Bach & Maharshal YD 88:2 — Both Active *Machlokos*):**
+1. Unusual drinking vessel used during meal (`unusualDrinkingVesselUsed`) splits on
+   `disputeUnusualDrinkingVesselHeker`: Rema/Beis Yosef/Shach (`MUTAR [SCOPED]`) vs.
+   Bach (`ASSUR [FLOOR: D'Rabbanan]`, `BACH.YD.88.2.drinking_vessel_not_heker`).
+2. Acquainted strict non-siblings (`twoAcquaintedStrictNonSiblings`) with no *Heker* splits on
+   `disputeStrictNonSiblingsRequireHeker`: SA/Shach/Taz (`ASSUR [FLOOR: D'Rabbanan]`,
+   `SA.YD.88.2.strict_non_siblings_sa`) vs. Maharshal (`MUTAR [SCOPED]`). -/
+theorem golden_16_siman88_drinking_vessel_and_strict_non_siblings_machlokos :
+    let scVessel : TableScenario :=
+      ⟨.eatingTable, .kosherLivestock, .dairy, .twoAcquainted, .unusualDrinkingVesselUsed, {}⟩
+    let scStrict : TableScenario :=
+      ⟨.eatingTable, .kosherLivestock, .dairy, .twoAcquaintedStrictNonSiblings, .none, {}⟩
+    let rVessel := evalSiman88Receipt "G16a: YD 88:2 Unusual Drinking Vessel (Rema vs. Bach)" scVessel
+    let rStrict := evalSiman88Receipt "G16b: YD 88:2 Strict Non-Siblings Without Heker (SA vs. Maharshal)" scStrict
+    rVessel.isKuliAlma = false ∧
+    rVessel.activeDisputes = [disputeUnusualDrinkingVesselHeker] ∧
+    (rVessel.positions.map (·.status)) = [.mutarScoped, .assurFloor .derabanan] ∧
+    (rVessel.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["BACH.YD.88.2.drinking_vessel_not_heker"] ∧
+    rStrict.isKuliAlma = false ∧
+    rStrict.activeDisputes = [disputeStrictNonSiblingsRequireHeker] ∧
+    (rStrict.positions.map (·.status)) = [.assurFloor .derabanan, .mutarScoped] ∧
+    (rStrict.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["SA.YD.88.2.strict_non_siblings_sa"] := by
+  decide
+
+/-- **G17 (DinOnline Real-World *Machlokos* & Orthogonal `ShechitaStatus` — Single Diner *Heker* & *Neveilah*/*Treifah* Cooked in Milk):**
+1. **YD 88:1–2 Single Diner With Placemats:** Splits cleanly on `disputeSingleDinerHeker`:
+   Chochmas Adam (Klal 40:11) → `MUTAR [SCOPED]`; Ba'er Heitev (88:2 s.k. 1) & Aruch HaShulchan (88:8)
+   → `ASSUR [FLOOR: D'Rabbanan]` (`BAER_HEITEV.YD.88.1.single_diner_heker_strict`).
+2. **YD 87:3 & YD 79 *Neveilah* Beef Cooked in Cow Milk (`status := .neveilah`):**
+   - Cooking over fire: *L'Kuli Alma* `ASSUR [FLOOR: D'Oraisa — Lav]` (`RAMBAM.MA.9.6.neveilah_cook`).
+   - Eating: *L'Kuli Alma* `ASSUR [FLOOR: D'Oraisa — Lav]` (`DEVARIM.14.21.neveilah` via Siman 79).
+   - Deriving *hana'ah* after fire-cooking: Splits cleanly on `disputeNeveilahInMilkHanaah`:
+     Chasam Sofer (YD 92) / Kanfei Yonah / Rashba → `ASSUR [FLOOR: D'Oraisa — Lav]` (`CHASAM_SOFER.YD.92.neveilah_hanaah_assur`);
+     Rambam (*Perush HaMishnayos* Kerisus 3:4) / Dagul Merevava / Aruch HaShulchan (87:12) → `MUTAR [SCOPED]`.
+3. **Orthogonal `ShechitaStatus` across Poultry (*Treifah*) & Milk (SA YD 81:1 *Treifah* Cow Milk):**
+   - Eating *treifah* chicken in almond milk → *L'Kuli Alma* `ASSUR [FLOOR: D'Oraisa — Lav]` (`SHEMOS.22.30.treifah`).
+   - Eating kosher fish with *treifah* cow milk → *L'Kuli Alma* `ASSUR [FLOOR: D'Oraisa — Lav]` (`SA.YD.81.1`). -/
+theorem golden_17_dinonline_machlokos_single_diner_heker_and_neveilah_in_milk :
+    let scSingleHeker : TableScenario :=
+      ⟨.eatingTable, .kosherLivestock, .dairy, .singleDiner, .separateTablecloths, {}⟩
+    let mixNev : FoodMixture :=
+      ⟨⟨.behemahTehorah .shor, .flesh, .neveilah⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .bdieved⟩
+    let mixTreifahChicken : FoodMixture :=
+      ⟨⟨.ofTahor, .flesh, .treifah⟩, .pareveSubstitute, false, .bdieved⟩
+    let mixTreifahMilk : FoodMixture :=
+      ⟨⟨.dagTahor, .flesh, .kosher⟩, .liveAnimalMilk (.behemahTehorah .shor) false .treifah, false, .bdieved⟩
+    let rSingleHeker    := evalSiman88Receipt "G17a: YD 88:1 Single Diner With Placemats (Chochmas Adam vs. Ba'er Heitev)" scSingleHeker
+    let rNevCook        := evalSiman87Receipt "G17b: YD 87:3 Neveilah Beef Cooked in Cow Milk (Cook)" mixNev (.cook .fire)
+    let rNevEat         := evalSiman87Receipt "G17c: YD 87:3 Neveilah Beef Cooked in Cow Milk (Eat)" mixNev (.eat (.cooked .fire))
+    let rNevHanaah      := evalSiman87Receipt "G17d: YD 87:3 Neveilah Beef Fire-Cooked in Cow Milk (Hana'ah)" mixNev (.benefit (.cooked .fire))
+    let rTreifahChicken := evalSiman87Receipt "G17e: YD 79 Treifah Chicken (Orthogonal ShechitaStatus)" mixTreifahChicken (.eat .cold)
+    let rTreifahMilk    := evalSiman87Receipt "G17f: YD 81:1 Treifah Cow Milk (Orthogonal ShechitaStatus)" mixTreifahMilk (.eat .cold)
+    rSingleHeker.isKuliAlma = false ∧
+    rSingleHeker.activeDisputes = [disputeSingleDinerHeker] ∧
+    (rSingleHeker.positions.map (·.status)) = [.mutarScoped, .assurFloor .derabanan] ∧
+    (rSingleHeker.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["BAER_HEITEV.YD.88.1.single_diner_heker_strict"] ∧
+    rNevCook.isKuliAlma = true ∧
+    (rNevCook.positions.map (·.status)) = [.assurFloor (.doraisa .lav)] ∧
+    (rNevCook.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["RAMBAM.MA.9.6.neveilah_cook"] ∧
+    rNevEat.isKuliAlma = true ∧
+    (rNevEat.positions.map (·.status)) = [.assurFloor (.doraisa .lav)] ∧
+    (rNevEat.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["DEVARIM.14.21.neveilah"] ∧
+    rNevHanaah.isKuliAlma = false ∧
+    rNevHanaah.activeDisputes = [disputeNeveilahInMilkHanaah] ∧
+    (rNevHanaah.positions.map (·.status)) = [.assurFloor (.doraisa .lav), .mutarScoped] ∧
+    (rNevHanaah.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["CHASAM_SOFER.YD.92.neveilah_hanaah_assur"] ∧
+    rTreifahChicken.isKuliAlma = true ∧
+    (rTreifahChicken.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["SHEMOS.22.30.treifah"] ∧
+    rTreifahMilk.isKuliAlma = true ∧
+    (rTreifahMilk.positions.flatMap (fun p => p.activeFindings.map (fun f => f.anchor.id))) =
+      ["SA.YD.81.1"] := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end Tests.GoldenTeshuvos

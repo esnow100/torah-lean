@@ -29,12 +29,17 @@ def prettyEpistemic : Epistemic → String
   | .vadaiFalse => "Certain: No (Vadai)"
   | .safek      => "Uncertain (Safek)"
 
-/-! ## 2. Active *Machlokes* Display Metadata (`DisputeMeta`, 7 Axes) -/
+/-! ## 2. Active *Machlokes* Display Metadata (`DisputeMeta`, 8 Axes) -/
 
 def disputeMarisAyinOnDerabanan : DisputeMeta :=
   { id := "Core.marisAyinOnDerabanan", title := "Mar'is Ayin on D'Rabbanan Prohibitions", source := "Rema YD 87:3 & Nosei Keilim"
     trueLabel := "Mar'is Ayin applies even when resembled case is D'Rabbanan", trueAnchors := ["Stringent meta-rule (Yeish Mar'is Ayin b'Derabanan)"]
     falseLabel := "Ein Mar'is Ayin b'Derabanan (no Mar'is Ayin for Rabbinic cases)", falseAnchors := ["Rema (YD 87:3)", "Shach", "Pri Chadash"] }
+
+def disputeNeveilahInMilkHanaah : DisputeMeta :=
+  { id := "YD87:3.neveilahInMilkHanaah", title := "Deriving Benefit (Hana'ah) from Neveilah Kosher Livestock Fire-Cooked in Milk", source := "Chasam Sofer (YD 92) & Kanfei Yonah vs. Rambam (Kerisus 3:4), Dagul Merevava & Aruch HaShulchan (87:12)"
+    trueLabel := "Assur D'Oraisa b'hana'ah (issur hana'ah takes effect on neveilah cooked in milk)", trueAnchors := ["Chasam Sofer (Shu\"t YD 92)", "Kanfei Yonah (YD 87)", "Pri Megadim / Rashba / Ra'ah"]
+    falseLabel := "Mutar b'hana'ah (ein issur chal al issur — Basar B'Chalav does not take effect on neveilah)", falseAnchors := ["Rambam (Perush HaMishnayos Kerisus 3:4)", "Dagul Merevava (YD 87:1)", "Aruch HaShulchan (YD 87:12)"] }
 
 def disputeMarisAyinOnTemeah : DisputeMeta :=
   { id := "YD87:4.marisAyinOnTemeah", title := "Cooking Non-Kosher Meat/Milk L'Chatchila (Mar'is Ayin)", source := "SA YD 87:3 vs. Rema YD 87:4"
@@ -66,7 +71,7 @@ def disputeLiquidStomachMilk : DisputeMeta :=
     trueLabel := "Assur D'Rabbanan", trueAnchors := ["Tosafos/Rosh", "Rema (YD 87:9)"]
     falseLabel := "Not halachic milk (mutar)", falseAnchors := ["Mechaber (SA 87:9)", "Rambam/Rif"] }
 
-/-! ## 3. Primary-Source Citation Anchors (`SourceAnchor`, 44 Cards by Se'if) -/
+/-! ## 3. Primary-Source Citation Anchors (`SourceAnchor`, 48 Cards by Se'if) -/
 
 def Seif01.anchorTorah : SourceAnchor :=
   { id := "SA.YD.87.1.torah", corpus := .shulchanAruch, division := "YD", ref := "SA YD 87:1–2", principle := "Fire-cooked kosher livestock flesh with kosher livestock milk is Assur D'Oraisa (Lav — cooking, eating, and hana'ah)" }
@@ -78,6 +83,14 @@ def Seif01.anchorHanaah : SourceAnchor :=
 def Seif02.anchorLivestock : SourceAnchor :=
   { id := "SA.YD.87.2.livestock", corpus := .shulchanAruch, division := "YD", ref := "SA YD 87:2", principle := "Kosher domesticated livestock (shor, seh, ez) flesh and live milk carry Torah Basar B'Chalav status" }
 
+def Seif03a.anchorNeveilahCookTorah : SourceAnchor :=
+  { id := "RAMBAM.MA.9.6.neveilah_cook", corpus := .rambam, division := "Ma'achalos Asuros", ref := "Rambam Ma'achalos Asuros 9:6 / Aruch HaShulchan YD 87:12", principle := "Cooking neveilah/treifah kosher livestock flesh in kosher milk over fire is Assur D'Oraisa (Lav) L'Kuli Alma" }
+def Seif03a.anchorNeveilahEatEinIssur : SourceAnchor :=
+  { id := "RAMBAM.MA.9.6.neveilah_eat_ein_issur", corpus := .rambam, division := "Ma'achalos Asuros", ref := "Rambam Ma'achalos Asuros 9:6", principle := "Basar B'Chalav eating lashes do not take effect on neveilah (ein issur chal al issur); eating remains Assur D'Oraisa (Lav) under Neveilah (Devarim 14:21 / YD 79)" }
+def Seif03a.anchorNeveilahHanaahAssur : SourceAnchor :=
+  { id := "CHASAM_SOFER.YD.92.neveilah_hanaah_assur", corpus := .noseiKeilim, division := "YD", ref := "Shu\"t Chasam Sofer YD 92 / Kanfei Yonah / Rashba", principle := "Deriving hana'ah from neveilah kosher livestock fire-cooked in milk is Assur D'Oraisa (issur hana'ah applies to neveilah)" }
+def Seif03a.anchorNeveilahHanaahMutar : SourceAnchor :=
+  { id := "RAMBAM.KERISUS.3.4.neveilah_hanaah_mutar", corpus := .rambam, division := "Perush HaMishnayos", ref := "Rambam Perush HaMishnayos Kerisus 3:4 / Dagul Merevava / Aruch HaShulchan YD 87:12", principle := "Deriving hana'ah from neveilah kosher livestock fire-cooked in milk is Mutar (ein issur chal al issur)" }
 def Seif03a.anchorChayahOf : SourceAnchor :=
   { id := "SA.YD.87.3.chayah_of", corpus := .shulchanAruch, division := "YD", ref := "SA YD 87:3", principle := "Wild game (chayah) and poultry (of) are Assur D'Rabbanan to eat with milk, and permitted in cooking and hana'ah" }
 def Seif03a.anchorChayahMilk : SourceAnchor :=

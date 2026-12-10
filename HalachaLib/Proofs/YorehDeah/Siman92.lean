@@ -1,150 +1,25 @@
-import HalachaLib.Spec.YorehDeah.Taaruvos
+import HalachaLib.Spec.YorehDeah.Siman92
+import HalachaLib.Text.YorehDeah.Siman92
 
 /-!
-# `HalachaLib.Proofs.YorehDeah.Taaruvos` — Derivations, Soundness Proofs & Receipts (YD 92, 98–101)
+# `HalachaLib.Proofs.YorehDeah.Siman92` — Derivations, Soundness Proofs & Receipts (YD 92:1–4)
 
-All proof machinery, constructive `Type`-valued derivations (`PotBitulDeriv`, `ChananDeriv`),
-strong soundness theorems (`derivePotBitul_eq_eval`, `deriveChanan_eq_eval`), arithmetic and
-structural invariants, trace-equivalence proofs, *L'Kuli Alma* universality proofs, and 4-part
-`PsakReceipt` entrypoints for *Ta'aruvos*, *Bitul b'Shishim*, and *Chanan* (YD 92, 98–101).
+All proof machinery, constructive `Type`-valued derivations (`ChananDeriv`), strong soundness
+theorems (`deriveChanan_eq_eval`, `deriveChananStepTree_eval_floorRuling`), arithmetic and
+divergence-window invariants, trace-equivalence proofs, *L'Kuli Alma* universality proofs, and
+4-part `PsakReceipt` entrypoint for *Chatichah Na'asis Neveilah (Chanan)* (SA & Rema YD 92:1–4).
 
-Strictly separated from `HalachaLib.Spec.YorehDeah.Taaruvos` via a one-way import boundary.
+Strictly separated from `HalachaLib.Spec.YorehDeah.Siman92` and `HalachaLib.Text.YorehDeah.Siman92`
+via a one-way import boundary.
 -/
 
-namespace HalachaLib.YorehDeah.Taaruvos
+namespace HalachaLib.YorehDeah.Siman92
 
 open HalachaLib
 
-/-! ## 1. Arithmetic & Structural Theorems on Multi-Ingredient Pots (SA YD 98–101) -/
+/-! ## 1. Trace Equivalence, *L'Kuli Alma* & Arithmetic Theorems (SA & Rema YD 92:1–4) -/
 
-private theorem foldl_add_shift {α : Type} (xs : List α) (f : α → Nat) (init : Nat) :
-    xs.foldl (fun acc x => acc + f x) init = init + xs.foldl (fun acc x => acc + f x) 0 := by
-  induction xs generalizing init with
-  | nil => simp
-  | cons x rest ih =>
-    simp only [List.foldl_cons, Nat.zero_add]
-    rw [ih (init + f x), ih (f x)]
-    omega
-
-theorem totalPermittedVol_cons_permitted (x : PotIngredient) (xs : List PotIngredient)
-    (h_perm : x.isForbidden = false) :
-    totalPermittedVol (x :: xs) = x.volume + totalPermittedVol xs := by
-  unfold totalPermittedVol
-  simp only [List.foldl_cons, h_perm, Bool.false_eq_true, ↓reduceIte, Nat.zero_add]
-  have h_eq :
-      (fun acc (y : PotIngredient) => if y.isForbidden then acc else acc + y.volume) =
-      (fun acc (y : PotIngredient) => acc + if y.isForbidden then 0 else y.volume) := by
-    funext acc y
-    cases y.isForbidden <;> simp
-  rw [h_eq, foldl_add_shift]
-
-theorem totalForbiddenVol_cons_permitted (x : PotIngredient) (xs : List PotIngredient)
-    (h_perm : x.isForbidden = false) :
-    totalForbiddenVol (x :: xs) = totalForbiddenVol xs := by
-  unfold totalForbiddenVol
-  simp [List.foldl_cons, h_perm]
-
-/-- **Pot Bitul Monotonicity Theorem:** Adding any permitted ingredient to a pot
-that already has 60× volume ALWAYS preserves 60× nullification! -/
-theorem pot_bitul_monotone_in_permitted
-    (x : PotIngredient) (xs : List PotIngredient)
-    (h_perm : x.isForbidden = false)
-    (h_60 : hasSixtyFold (totalPermittedVol xs) (totalForbiddenVol xs) = true) :
-    hasSixtyFold (totalPermittedVol (x :: xs)) (totalForbiddenVol (x :: xs)) = true := by
-  rw [totalPermittedVol_cons_permitted x xs h_perm,
-      totalForbiddenVol_cons_permitted x xs h_perm]
-  rw [Nat.add_comm]
-  exact adding_permitted_preserves_sixty_fold _ x.volume _ h_60
-
-private theorem tier_le_strictest
-    (x : PotIngredient) (xs : List PotIngredient) (iss : IssurId) (tier : NormTier)
-    (hmem : x ∈ xs) (hforb : x.status = .forbidden iss tier) :
-    (Ruling.assur tier).severity ≤ (Ruling.assur (strictestForbiddenTier xs)).severity := by
-  cases tier with
-  | derabanan =>
-    cases strictestForbiddenTier xs <;> simp [Ruling.severity]
-  | doraisa =>
-    have h_st : strictestForbiddenTier xs = .doraisa := by
-      unfold strictestForbiddenTier
-      split
-      · rfl
-      · next h =>
-        exfalso
-        apply h
-        rw [List.any_eq_true]
-        exact ⟨x, hmem, by simp [hforb]⟩
-    rw [h_st]
-    exact Nat.le_refl _
-
-/-- **Beryah Invariant Theorem (SA YD 100:1):** If a pot contains ANY whole
-forbidden *Beryah* (`vol > 0`), `evalCookedPotBitul` ALWAYS forbids the pot at a
-tier at least as strict as the *Beryah*'s own tier — no matter how many permitted
-ingredients or how large their volumes are! -/
-theorem beryah_never_nullified_at_any_volume
-    (b : PotIngredient) (others : List PotIngredient)
-    (iss : IssurId) (tier : NormTier) (intent : Bool) (ctx : RulingContext)
-    (h_forb : b.status = .forbidden iss tier)
-    (h_pos : 0 < b.volume)
-    (h_beryah : b.isBeryah = true) :
-    ∃ t, (evalCookedPotBitul ⟨b :: others, intent, ctx⟩).floorRuling = .assur t ∧
-      (Ruling.assur tier).severity ≤ (Ruling.assur t).severity := by
-  have hb_forb : b.isForbidden = true := by
-    rcases b with ⟨n, st, v, ber, ch, ma⟩
-    simp only at h_forb
-    subst h_forb
-    rfl
-  have hb_keep : (b.isForbidden && decide (b.volume > 0)) = true := by
-    simp [hb_forb, h_pos]
-  have hforb_cons : (b :: others).filter (fun x => x.isForbidden && x.volume > 0) =
-      b :: others.filter (fun x => x.isForbidden && x.volume > 0) := by
-    simp [hb_keep]
-  unfold evalCookedPotBitul
-  dsimp only
-  rw [hforb_cons]
-  simp only [List.isEmpty_cons, Bool.false_eq_true, ↓reduceIte]
-  cases h60 : hasSixtyFold (totalPermittedVol (b :: others)) (totalForbiddenVol (b :: others)) with
-  | false =>
-    refine ⟨strictestForbiddenTier (b :: others.filter (fun x => x.isForbidden && x.volume > 0)),
-            ?_, tier_le_strictest b _ iss tier (List.mem_cons_self ..) h_forb⟩
-    simp [Seif98_99.evalRatioAndEinMevatlin, h60, ScopedVerdict.floorRuling]
-  | true =>
-    have hlock : Seif100_101.detectLock (b :: others.filter (fun x => x.isForbidden && x.volume > 0)) =
-        some .beryah := by
-      unfold Seif100_101.detectLock
-      simp [h_beryah]
-    have hb_mem_locked : b ∈ lockedItems (b :: others.filter (fun x => x.isForbidden && x.volume > 0)) .beryah := by
-      unfold lockedItems
-      simp [h_beryah]
-    refine ⟨strictestForbiddenTier (lockedItems (b :: others.filter (fun x => x.isForbidden && x.volume > 0)) .beryah),
-            ?_, tier_le_strictest b _ iss tier hb_mem_locked h_forb⟩
-    simp [hlock, Seif100_101.evalLockVerdict, ScopedVerdict.floorRuling]
-
-/-- **Systemic No-Downgrade Invariant (*Ein Mevatlin*):**
-Setting `intentionalNullification := true` can NEVER weaken a pot's ruling
-severity (e.g., it can NEVER downgrade a `< 60×` *D'Oraisa* mixture to *D'Rabbanan*). -/
-theorem intentional_nullification_never_weakens_pot_ruling (pot : CookedPot) :
-    (evalCookedPotBitul { pot with intentionalNullification := false }).floorRuling.severity ≤
-    (evalCookedPotBitul { pot with intentionalNullification := true }).floorRuling.severity := by
-  rcases pot with ⟨ings, intent, ctx⟩
-  unfold evalCookedPotBitul
-  dsimp only
-  split
-  · exact Nat.le_refl _
-  · cases h60 : hasSixtyFold (totalPermittedVol ings) (totalForbiddenVol ings) with
-    | false =>
-      simp [Seif98_99.evalRatioAndEinMevatlin, h60, ScopedVerdict.floorRuling, Ruling.severity]
-    | true =>
-      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-      cases hlock : Seif100_101.detectLock (ings.filter (fun x => x.isForbidden && x.volume > 0)) with
-      | some lock =>
-        cases lock <;> exact Nat.le_refl _
-      | none =>
-        unfold Seif98_99.evalRatioAndEinMevatlin
-        cases ctx <;> simp [h60, ScopedVerdict.floorRuling, Ruling.severity]
-
-/-! ## 2. Trace Equivalence, *L'Kuli Alma* & Arithmetic Theorems for *Chanan* (SA YD 92:1–4) -/
-
-/-- **Exact Trace Equivalence Theorem (`Taaruvos`):**
+/-- **Exact Trace Equivalence Theorem (`Siman92`):**
 Evaluating `evalChananRestOfPotTree sc` under ANY valuation `v` yields the
 exact same `ScopedVerdict` as `evalChananRestOfPot sc` under `ChananOnOtherIssurimRule`. -/
 theorem evalChananRestOfPotTree_eval (sc : ChananDropScenario) (v : String → Bool) :
@@ -156,15 +31,16 @@ theorem evalChananRestOfPotTree_eval (sc : ChananDropScenario) (v : String → B
   · cases hs : sc.stirredOrCovered
     · cases hp : hasSixtyFold sc.pieceVol sc.dropVol
       · cases hk : sc.dropKind
-        · simp [evalChananRestOfPot, Seif92_1_4.evalRestOfPot,
-                Seif92_1_4.effectiveForbiddenVol, Seif92_1_4.chananAppliesForKind,
+        · simp [evalChananRestOfPot, Seif01_04.evalRestOfPot, Seif01_04.evalRestOfPotOutcome,
+                Seif01_04.effectiveForbiddenVol, Seif01_04.chananAppliesForKind,
                 h0, hs, hp, hk]
         · simp only [Bool.false_or, Bool.false_eq_true, ↓reduceIte, Bind.bind, Pure.pure,
                      DisputeTree.eval_bind, DisputeTree.eval_leaf]
           rw [DisputeTree.eval_ask]
-      · simp [evalChananRestOfPot, Seif92_1_4.evalRestOfPot, h0, hs, hp]
-    · simp [evalChananRestOfPot, Seif92_1_4.evalRestOfPot, h0, hs]
-  · simp [evalChananRestOfPot, Seif92_1_4.evalRestOfPot, h0]
+      · simp [evalChananRestOfPot, Seif01_04.evalRestOfPot, Seif01_04.evalRestOfPotOutcome, h0, hs, hp]
+    · cases h60 : hasSixtyFold (sc.pieceVol + sc.restOfPotVol) sc.dropVol <;>
+        simp [evalChananRestOfPot, Seif01_04.evalRestOfPot, Seif01_04.evalRestOfPotOutcome, h0, hs, h60]
+  · simp [evalChananRestOfPot, Seif01_04.evalRestOfPot, Seif01_04.evalRestOfPotOutcome, h0]
 
 /-- **Universal *L'Kuli Alma* Outcome Theorem (`Chanan`):**
 Whenever `evalChananResolution sc` is *L'Kuli Alma*, BOTH `ruling` and
@@ -204,13 +80,13 @@ theorem chanan_amplifies_required_volume
   have h_no60 : hasSixtyFold sc.pieceVol sc.dropVol = false :=
     below_sixty_fold_fails_bitul sc.pieceVol sc.dropVol h_drop_pos h_piece_lt
   have h_eff : effectiveForbiddenVolForPot sc = sc.pieceVol + sc.dropVol := by
-    unfold effectiveForbiddenVolForPot Seif92_1_4.effectiveForbiddenVol
+    unfold effectiveForbiddenVolForPot Seif01_04.effectiveForbiddenVol
     cases h_chanan_on with
     | inl h_milk =>
-      simp [h_ne, h_unstirred, h_no60, h_milk, Seif92_1_4.chananAppliesForKind]
+      simp [h_ne, h_unstirred, h_no60, h_milk, Seif01_04.chananAppliesForKind]
     | inr h_rem =>
       cases hk : sc.dropKind <;>
-        simp [h_ne, h_unstirred, h_no60, h_rem, Seif92_1_4.chananAppliesForKind]
+        simp [h_ne, h_unstirred, h_no60, h_rem, Seif01_04.chananAppliesForKind]
   exact ⟨h_eff, by omega⟩
 
 /-- **Theorem 2 (Exact Mechaber vs. Rema *Chanan* Divergence Window — SA YD 92:4):**
@@ -241,11 +117,12 @@ theorem chanan_divergence_window
   have h_no60_chanan : hasSixtyFold sc.restOfPotVol (sc.pieceVol + sc.dropVol) = false :=
     below_sixty_fold_fails_bitul sc.restOfPotVol (sc.pieceVol + sc.dropVol) (by omega) h_lt_chanan
   constructor
-  · simp [evalChananRestOfPot, Seif92_1_4.evalRestOfPot,
-          Seif92_1_4.chananAppliesForKind, h_other, h_ne, h_unstirred,
+  · simp [evalChananRestOfPot, Seif01_04.evalRestOfPot, Seif01_04.evalRestOfPotOutcome,
+          Seif01_04.chananAppliesForKind, h_other, h_ne, h_unstirred,
           h_no60_piece, h_60_whole, ScopedVerdict.floorRuling]
-  · simp [evalChananRestOfPot, Seif92_1_4.evalRestOfPot, Seif92_1_4.effectiveForbiddenVol,
-          Seif92_1_4.chananAppliesForKind, h_other, h_ne, h_unstirred,
+  · simp [evalChananRestOfPot, Seif01_04.evalRestOfPot, Seif01_04.evalRestOfPotOutcome,
+          Seif01_04.effectiveForbiddenVol,
+          Seif01_04.chananAppliesForKind, h_other, h_ne, h_unstirred,
           h_no_hm, h_no60_piece, h_60_drop, h_no60_chanan, ScopedVerdict.floorRuling]
 
 /-- **M1 Regression (SA YD 92:4 *Ein Chanan b'She'ar Issurim*):**
@@ -276,20 +153,20 @@ theorem chanan_shear_issur_with_60x_against_drop_never_doraisa
   have h_60_whole : hasSixtyFold (sc.pieceVol + sc.restOfPotVol) sc.dropVol = true := by
     unfold hasSixtyFold; simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq]
     right; omega
-  unfold evalChananRestOfPot Seif92_1_4.evalRestOfPot
+  unfold evalChananRestOfPot Seif01_04.evalRestOfPot Seif01_04.evalRestOfPotOutcome
   by_cases h0 : sc.dropVol = 0
   · simp [h0, ScopedVerdict.floorRuling]
   · have h_ne : (sc.dropVol == 0) = false := by simp [h0]
     cases hs : sc.stirredOrCovered
     · cases hp : hasSixtyFold sc.pieceVol sc.dropVol
       · cases hr : chananRule.appliesToOtherIssurim
-        · simp [Seif92_1_4.chananAppliesForKind,
+        · simp [Seif01_04.chananAppliesForKind,
                 h_other, h_ne, hr, h_60_whole, ScopedVerdict.floorRuling]
         · cases hc : hasSixtyFold sc.restOfPotVol (sc.pieceVol + sc.dropVol)
           · cases sc.hefsedMerubah <;>
-              simp [Seif92_1_4.effectiveForbiddenVol, Seif92_1_4.chananAppliesForKind,
+              simp [Seif01_04.effectiveForbiddenVol, Seif01_04.chananAppliesForKind,
                     h_other, h_ne, hs, hp, hr, h_60_rest, hc, ScopedVerdict.floorRuling]
-          · simp [Seif92_1_4.effectiveForbiddenVol, Seif92_1_4.chananAppliesForKind,
+          · simp [Seif01_04.effectiveForbiddenVol, Seif01_04.chananAppliesForKind,
                   h_other, h_ne, hs, hp, hr, hc, ScopedVerdict.floorRuling]
       · simp [h_ne, ScopedVerdict.floorRuling]
     · simp [h_ne, h_60_whole, ScopedVerdict.floorRuling]
@@ -306,8 +183,8 @@ theorem hit_piece_assur_when_unstirred_below_60x
   have h_ne : (sc.dropVol == 0) = false := by simp only [beq_eq_false_iff_ne]; omega
   have h_no60 : hasSixtyFold sc.pieceVol sc.dropVol = false :=
     below_sixty_fold_fails_bitul sc.pieceVol sc.dropVol h_drop_pos h_piece_lt
-  simp [evalChananHitPiece, Seif92_1_4.evalHitPiece, h_ne, h_unstirred, h_no60,
-        ScopedVerdict.floorRuling]
+  simp [evalChananHitPiece, Seif01_04.evalHitPiece, Seif01_04.evalHitPieceOutcome,
+        h_ne, h_unstirred, h_no60, ScopedVerdict.floorRuling]
 
 /-- **Theorem 3 (Stirring / Covering Prevents *Chanan* — SA YD 92:1–2):**
 Even when `pieceVol < 60 * dropVol` AND `restOfPotVol < 60 * (pieceVol + dropVol)`
@@ -320,7 +197,7 @@ theorem stirring_saves_pot_from_chanan
     (h_stir : sc.stirredOrCovered = true)
     (h_60_whole : sc.pieceVol + sc.restOfPotVol ≥ 60 * sc.dropVol) :
     (evalChananRestOfPot sc).floorRuling = .mutar := by
-  unfold evalChananRestOfPot Seif92_1_4.evalRestOfPot
+  unfold evalChananRestOfPot Seif01_04.evalRestOfPot Seif01_04.evalRestOfPotOutcome
   by_cases h0 : sc.dropVol = 0
   · simp [h0, ScopedVerdict.floorRuling]
   · have h_ne : (sc.dropVol == 0) = false := by simp [h0]
@@ -354,19 +231,7 @@ theorem milk_drop_chanan_is_kuli_alma
         DisputeTree.simplify, DisputeTree.pruneWith, DisputeTree.reduce,
         DisputeTree.toResolution, DisputeTree.toPositions, HalachicResolution.isKuliAlma]
 
-/-! ## 3. Constructive `Type`-Valued Derivations (`PotBitulDeriv`, `ChananDeriv`) & Receipts -/
-
-/-- Map an `(IssurId, NormTier)` pair to its canonical fine-grained `ProhibitionSeverity` rung
-without ever overclaiming a stronger penalty than warranted. -/
-def issurSeverity (iss : IssurId) : NormTier → ProhibitionSeverity
-  | .derabanan => .derabanan
-  | .doraisa =>
-    match iss with
-    | .dam             => .doraisa .kares
-    | .basarBeChalav   => .doraisa .lav
-    | .maachalosAsuros => .doraisa .lav
-    | .marisAyin       => .doraisa .unspecified
-    | .custom _        => .doraisa .unspecified
+/-! ## 2. Constructive `Type`-Valued Derivation (`ChananDeriv`), Soundness & Receipt -/
 
 /-- Predicate distinguishing open `PosekBoundary` verdicts from closed formal verdicts. -/
 def isNeedsPosek : ScopedVerdict → Bool
@@ -380,279 +245,6 @@ private theorem hasSixtyFold_iff_ge (perm forb : Nat) :
   cases forb with
   | zero => simp
   | succ n => simp
-
-/-! ### 3.1 Constructive Multi-Ingredient Pot *Bitul b'Shishim* Derivation (`PotBitulDeriv`) -/
-
-/-- Emit distinct `IssurFinding`s for every forbidden item in `items`, preserving
-all active *shemos issur* and fine-grained `ProhibitionSeverity` rungs (e.g., BOTH
-`Ma'achalos Asuros [Lav]` AND `Dam [Kares]`). -/
-def findingsForPotItems (items : List PotIngredient) (anchor : SourceAnchor) : List IssurFinding :=
-  (items.filterMap fun x =>
-    match x.status with
-    | .permitted => none
-    | .forbidden iss tier => some ⟨iss, issurSeverityForPot iss tier, anchor⟩).eraseDups
-
-/-- Constructive `Type`-valued derivation for multi-ingredient pot *Bitul b'Shishim*
-(SA YD 98–101), carrying exact `Nat` arithmetic witnesses (`permittedVol`, `forbiddenVol`,
-`60 * forbiddenVol`, and `permittedVol ≥ 60 * forbiddenVol` or `permittedVol < 60 * forbiddenVol`).
-Checks `< 60×` first (all forbidden items fail to nullify), and when `≥ 60×` attributes any
-non-nullifiable lock strictly to its locked subset (`lockedItems`). -/
-inductive PotBitulDeriv
-    (pot : List PotIngredient) (ctx : RulingContext) (intentional : Bool) :
-    ScopedVerdict → Type where
-  | no_forbidden
-      (h_empty : (pot.filter (fun x => x.isForbidden && x.volume > 0)).isEmpty = true) :
-      PotBitulDeriv pot ctx intentional
-        (.notApplicable (.custom "Taaruvos") anchorYD98_no_issur.toCitation)
-  | below_sixty_fold
-      (forbItems : List PotIngredient)
-      (h_forb : forbItems = pot.filter (fun x => x.isForbidden && x.volume > 0))
-      (h_ne : forbItems.isEmpty = false)
-      (permittedVol forbiddenVol : Nat)
-      (h_perm : permittedVol = totalPermittedVol pot)
-      (h_fvol : forbiddenVol = totalForbiddenVol pot)
-      (h_lt : permittedVol < 60 * forbiddenVol) :
-      PotBitulDeriv pot ctx intentional
-        (.applies (primaryForbiddenIssur forbItems) (strictestForbiddenTier forbItems)
-          anchorYD98_1_below_60.toCitation)
-  | beryah_lock
-      (forbItems locked : List PotIngredient)
-      (h_forb : forbItems = pot.filter (fun x => x.isForbidden && x.volume > 0))
-      (h_ne : forbItems.isEmpty = false)
-      (permittedVol forbiddenVol : Nat)
-      (h_perm : permittedVol = totalPermittedVol pot)
-      (h_fvol : forbiddenVol = totalForbiddenVol pot)
-      (h_ge : permittedVol ≥ 60 * forbiddenVol)
-      (h_ber : forbItems.any (fun x => x.isBeryah) = true)
-      (h_locked : locked = lockedItems forbItems .beryah) :
-      PotBitulDeriv pot ctx intentional
-        (.applies (primaryForbiddenIssur locked) (strictestForbiddenTier locked)
-          anchorYD100_1_beryah.toCitation)
-  | davar_chashuv_lock
-      (forbItems locked : List PotIngredient)
-      (h_forb : forbItems = pot.filter (fun x => x.isForbidden && x.volume > 0))
-      (h_ne : forbItems.isEmpty = false)
-      (permittedVol forbiddenVol : Nat)
-      (h_perm : permittedVol = totalPermittedVol pot)
-      (h_fvol : forbiddenVol = totalForbiddenVol pot)
-      (h_ge : permittedVol ≥ 60 * forbiddenVol)
-      (h_no_ber : forbItems.any (fun x => x.isBeryah) = false)
-      (h_chashuv : forbItems.any (fun x => x.isDavarChashuv) = true)
-      (h_locked : locked = lockedItems forbItems .davarChashuv) :
-      PotBitulDeriv pot ctx intentional
-        (.applies (primaryForbiddenIssur locked) (strictestForbiddenTier locked)
-          anchorYD101_1_davar_chashuv.toCitation)
-  | sole_maamid_lock
-      (forbItems locked : List PotIngredient)
-      (h_forb : forbItems = pot.filter (fun x => x.isForbidden && x.volume > 0))
-      (h_ne : forbItems.isEmpty = false)
-      (permittedVol forbiddenVol : Nat)
-      (h_perm : permittedVol = totalPermittedVol pot)
-      (h_fvol : forbiddenVol = totalForbiddenVol pot)
-      (h_ge : permittedVol ≥ 60 * forbiddenVol)
-      (h_no_ber : forbItems.any (fun x => x.isBeryah) = false)
-      (h_no_chashuv : forbItems.any (fun x => x.isDavarChashuv) = false)
-      (h_maamid : forbItems.any (fun x => x.isSoleMaamid) = true)
-      (h_locked : locked = lockedItems forbItems .soleMaamid) :
-      PotBitulDeriv pot ctx intentional
-        (.applies (primaryForbiddenIssur locked) (strictestForbiddenTier locked)
-          anchorYD99_maamid_sole.toCitation)
-  | ein_mevatlin_lchatchila
-      (forbItems : List PotIngredient)
-      (h_forb : forbItems = pot.filter (fun x => x.isForbidden && x.volume > 0))
-      (h_ne : forbItems.isEmpty = false)
-      (permittedVol forbiddenVol : Nat)
-      (h_perm : permittedVol = totalPermittedVol pot)
-      (h_fvol : forbiddenVol = totalForbiddenVol pot)
-      (h_ge : permittedVol ≥ 60 * forbiddenVol)
-      (h_no_ber : forbItems.any (fun x => x.isBeryah) = false)
-      (h_no_chashuv : forbItems.any (fun x => x.isDavarChashuv) = false)
-      (h_no_maamid : forbItems.any (fun x => x.isSoleMaamid) = false)
-      (h_ein : (intentional || ctx == .lchatchila) = true) :
-      PotBitulDeriv pot ctx intentional
-        (.applies (primaryForbiddenIssur forbItems) .derabanan
-          anchorYD99_5_ein_mevatlin.toCitation)
-  | bitul_bshishim_ok
-      (forbItems : List PotIngredient)
-      (h_forb : forbItems = pot.filter (fun x => x.isForbidden && x.volume > 0))
-      (h_ne : forbItems.isEmpty = false)
-      (permittedVol forbiddenVol : Nat)
-      (h_perm : permittedVol = totalPermittedVol pot)
-      (h_fvol : forbiddenVol = totalForbiddenVol pot)
-      (h_ge : permittedVol ≥ 60 * forbiddenVol)
-      (h_no_ber : forbItems.any (fun x => x.isBeryah) = false)
-      (h_no_chashuv : forbItems.any (fun x => x.isDavarChashuv) = false)
-      (h_no_maamid : forbItems.any (fun x => x.isSoleMaamid) = false)
-      (h_no_ein : (intentional || ctx == .lchatchila) = false) :
-      PotBitulDeriv pot ctx intentional
-        (.notApplicable (primaryForbiddenIssur forbItems)
-          anchorYD98_1_bitul_ok.toCitation)
-
-def PotBitulDeriv.findings
-    {pot : List PotIngredient} {ctx : RulingContext} {intentional : Bool} {v : ScopedVerdict} :
-    PotBitulDeriv pot ctx intentional v → List IssurFinding
-  | .no_forbidden _ => []
-  | .below_sixty_fold forbItems _ _ _ _ _ _ _ =>
-    findingsForPotItems forbItems anchorYD98_1_below_60
-  | .beryah_lock _ locked _ _ _ _ _ _ _ _ _ =>
-    findingsForPotItems locked anchorYD100_1_beryah
-  | .davar_chashuv_lock _ locked _ _ _ _ _ _ _ _ _ _ =>
-    findingsForPotItems locked anchorYD101_1_davar_chashuv
-  | .sole_maamid_lock _ locked _ _ _ _ _ _ _ _ _ _ _ =>
-    findingsForPotItems locked anchorYD99_maamid_sole
-  | .ein_mevatlin_lchatchila forbItems _ _ _ _ _ _ _ _ _ _ _ =>
-    [⟨primaryForbiddenIssur forbItems, .derabanan, anchorYD99_5_ein_mevatlin⟩]
-  | .bitul_bshishim_ok _ _ _ _ _ _ _ _ _ _ _ _ => []
-
-def PotBitulDeriv.toDerivationNode
-    {pot : List PotIngredient} {ctx : RulingContext} {intentional : Bool} {v : ScopedVerdict} :
-    PotBitulDeriv pot ctx intentional v → DerivationNode
-  | .no_forbidden _ =>
-    .node "Taaruvos.pot.no_forbidden"
-      "No positive-volume forbidden ingredients in pot -> Not Applicable"
-      anchorYD98_no_issur
-      [("permittedVol", toString (totalPermittedVol pot)), ("forbiddenVol", "0")] [] []
-  | .below_sixty_fold forbItems _ _ permV forbV _ _ _ =>
-    let iss := primaryForbiddenIssur forbItems
-    let sev := issurSeverityForPot iss (strictestForbiddenTier forbItems)
-    .node "Taaruvos.pot.below_sixty_fold"
-      s!"Insufficient 60x volume for Bitul b'Shishim -> ASSUR ({sev.pretty})"
-      anchorYD98_1_below_60
-      [("permittedVol", toString permV),
-       ("forbiddenVol", toString forbV),
-       ("threshold_60x", s!"60 * {forbV} = {60 * forbV}"),
-       ("witness", s!"{permV} < {60 * forbV}")] [] []
-  | .beryah_lock _ locked _ _ permV forbV _ _ _ _ _ =>
-    let iss := primaryForbiddenIssur locked
-    let sev := issurSeverityForPot iss (strictestForbiddenTier locked)
-    .node "Taaruvos.pot.beryah_lock"
-      s!"Whole forbidden creature (Beryah) is never nullified -> ASSUR ({sev.pretty})"
-      anchorYD100_1_beryah
-      [("permittedVol", toString permV),
-       ("forbiddenVol", toString forbV),
-       ("lock", "Beryah (YD 100:1)")] [] []
-  | .davar_chashuv_lock _ locked _ _ permV forbV _ _ _ _ _ _ =>
-    let iss := primaryForbiddenIssur locked
-    let sev := issurSeverityForPot iss (strictestForbiddenTier locked)
-    .node "Taaruvos.pot.davar_chashuv_lock"
-      s!"Dignified forbidden piece (Davar Chashuv) is not nullified -> ASSUR ({sev.pretty})"
-      anchorYD101_1_davar_chashuv
-      [("permittedVol", toString permV),
-       ("forbiddenVol", toString forbV),
-       ("lock", "Davar Chashuv (YD 101:1)")] [] []
-  | .sole_maamid_lock _ locked _ _ permV forbV _ _ _ _ _ _ _ =>
-    let iss := primaryForbiddenIssur locked
-    let sev := issurSeverityForPot iss (strictestForbiddenTier locked)
-    .node "Taaruvos.pot.sole_maamid_lock"
-      s!"Intrinsically forbidden sole Ma'amid is never nullified -> ASSUR ({sev.pretty})"
-      anchorYD99_maamid_sole
-      [("permittedVol", toString permV),
-       ("forbiddenVol", toString forbV),
-       ("lock", "Davar HaMa'amid (YD 87:11 / 99)")] [] []
-  | .ein_mevatlin_lchatchila _ _ _ permV forbV _ _ _ _ _ _ _ =>
-    .node "Taaruvos.pot.ein_mevatlin_lchatchila"
-      "60x volume exists, but Ein Mevatlin Issur L'Chatchila forbids relying on bitul -> ASSUR (D'Rabbanan)"
-      anchorYD99_5_ein_mevatlin
-      [("permittedVol", toString permV),
-       ("forbiddenVol", toString forbV),
-       ("threshold_60x", s!"60 * {forbV} = {60 * forbV}"),
-       ("witness", s!"{permV} >= {60 * forbV}"),
-       ("intentionalNullification", toString intentional),
-       ("context", ctx.pretty)] [] []
-  | .bitul_bshishim_ok _ _ _ permV forbV _ _ _ _ _ _ _ =>
-    .node "Taaruvos.pot.bitul_bshishim_ok"
-      "Nullified in 60x b'dieved (Bitul b'Shishim) with no non-nullifiable lock -> Not Applicable"
-      anchorYD98_1_bitul_ok
-      [("permittedVol", toString permV),
-       ("forbiddenVol", toString forbV),
-       ("threshold_60x", s!"60 * {forbV} = {60 * forbV}"),
-       ("witness", s!"{permV} >= {60 * forbV}")] [] []
-
-/-- Exhaustive constructive deriver for multi-ingredient pot *Bitul b'Shishim* (SA YD 98–101). -/
-def derivePotBitul
-    (pot : List PotIngredient) (ctx : RulingContext) (intentional : Bool) :
-    Σ v : ScopedVerdict, PotBitulDeriv pot ctx intentional v :=
-  let forbItems := pot.filter (fun x => x.isForbidden && x.volume > 0)
-  if h_empty : forbItems.isEmpty = true then
-    ⟨_, .no_forbidden h_empty⟩
-  else
-    have h_ne : forbItems.isEmpty = false := Bool.eq_false_iff.mpr h_empty
-    let permV := totalPermittedVol pot
-    let forbV := totalForbiddenVol pot
-    if h_ge : permV ≥ 60 * forbV then
-      if h_ber : forbItems.any (fun x => x.isBeryah) = true then
-        ⟨_, .beryah_lock forbItems (lockedItems forbItems .beryah) rfl h_ne
-              permV forbV rfl rfl h_ge h_ber rfl⟩
-      else
-        have h_no_ber : forbItems.any (fun x => x.isBeryah) = false := Bool.eq_false_iff.mpr h_ber
-        if h_chashuv : forbItems.any (fun x => x.isDavarChashuv) = true then
-          ⟨_, .davar_chashuv_lock forbItems (lockedItems forbItems .davarChashuv) rfl h_ne
-                permV forbV rfl rfl h_ge h_no_ber h_chashuv rfl⟩
-        else
-          have h_no_chashuv : forbItems.any (fun x => x.isDavarChashuv) = false :=
-            Bool.eq_false_iff.mpr h_chashuv
-          if h_maamid : forbItems.any (fun x => x.isSoleMaamid) = true then
-            ⟨_, .sole_maamid_lock forbItems (lockedItems forbItems .soleMaamid) rfl h_ne
-                  permV forbV rfl rfl h_ge h_no_ber h_no_chashuv h_maamid rfl⟩
-          else
-            have h_no_maamid : forbItems.any (fun x => x.isSoleMaamid) = false :=
-              Bool.eq_false_iff.mpr h_maamid
-            if h_ein : (intentional || ctx == .lchatchila) = true then
-              ⟨_, .ein_mevatlin_lchatchila forbItems rfl h_ne
-                    permV forbV rfl rfl h_ge h_no_ber h_no_chashuv h_no_maamid h_ein⟩
-            else
-              have h_no_ein : (intentional || ctx == .lchatchila) = false :=
-                Bool.eq_false_iff.mpr h_ein
-              ⟨_, .bitul_bshishim_ok forbItems rfl h_ne
-                    permV forbV rfl rfl h_ge h_no_ber h_no_chashuv h_no_maamid h_no_ein⟩
-    else
-      have h_lt : permV < 60 * forbV := Nat.lt_of_not_ge h_ge
-      ⟨_, .below_sixty_fold forbItems rfl h_ne permV forbV rfl rfl h_lt⟩
-
-/-- **Strong Soundness Theorem (`PotBitulDeriv`):**
-`derivePotBitul` produces the EXACT same `floorRuling` as `evalPotBitul` across ALL pots,
-contexts, and `intentional` flags! -/
-theorem derivePotBitul_eq_eval
-    (pot : List PotIngredient) (ctx : RulingContext) (intentional : Bool) :
-    (derivePotBitul pot ctx intentional).1.floorRuling =
-      (evalPotBitul pot ctx intentional).floorRuling := by
-  unfold derivePotBitul evalPotBitul evalCookedPotBitul
-  dsimp only
-  by_cases h_empty : (pot.filter (fun x => x.isForbidden && x.volume > 0)).isEmpty = true
-  · simp [h_empty, ScopedVerdict.floorRuling]
-  · simp only [h_empty]
-    by_cases h_ge : totalPermittedVol pot ≥ 60 * totalForbiddenVol pot
-    · have h60 : hasSixtyFold (totalPermittedVol pot) (totalForbiddenVol pot) = true :=
-        (hasSixtyFold_iff_ge _ _).mpr h_ge
-      simp only [h_ge, ↓reduceDIte, h60, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-      unfold Seif100_101.detectLock
-      by_cases h_ber : ((pot.filter (fun x => x.isForbidden && x.volume > 0)).any (fun x => x.isBeryah)) = true
-      · simp [h_ber, Seif100_101.evalLockVerdict, ScopedVerdict.floorRuling]
-      · simp only [h_ber]
-        by_cases h_ch : ((pot.filter (fun x => x.isForbidden && x.volume > 0)).any (fun x => x.isDavarChashuv)) = true
-        · simp [h_ch, Seif100_101.evalLockVerdict, ScopedVerdict.floorRuling]
-        · simp only [h_ch]
-          by_cases h_ma : ((pot.filter (fun x => x.isForbidden && x.volume > 0)).any (fun x => x.isSoleMaamid)) = true
-          · simp [h_ma, Seif100_101.evalLockVerdict, ScopedVerdict.floorRuling]
-          · simp only [h_ma]
-            unfold Seif98_99.evalRatioAndEinMevatlin
-            simp only [h60, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-            by_cases h_ein : (intentional || ctx == .lchatchila) = true
-            · simp [h_ein, ScopedVerdict.floorRuling]
-            · simp [h_ein, ScopedVerdict.floorRuling]
-    · have h60 : hasSixtyFold (totalPermittedVol pot) (totalForbiddenVol pot) = false := by
-        cases h : hasSixtyFold (totalPermittedVol pot) (totalForbiddenVol pot) with
-        | false => rfl
-        | true => exact False.elim (h_ge ((hasSixtyFold_iff_ge _ _).mp h))
-      simp [h_ge, h60, Seif98_99.evalRatioAndEinMevatlin, ScopedVerdict.floorRuling]
-
-/-- Package a `PotBitulDeriv` into a proof-carrying `CertifiedStep`. -/
-def derivePotBitulStep
-    (pot : List PotIngredient) (ctx : RulingContext) (intentional : Bool) : CertifiedStep :=
-  let d := derivePotBitul pot ctx intentional
-  { verdict := d.1, findings := d.2.findings, derivation := d.2.toDerivationNode }
-
-/-! ### 3.2 Constructive *Chanan* Derivation (`ChananDeriv`) & Soundness -/
 
 /-- Constructive `Type`-valued derivation for SA & Rema YD 92:1–4 *Chanan* drop evaluation,
 carrying exact `Nat` arithmetic witnesses (`dropVol`, `pieceVol`, `restOfPotVol`, `effectiveVol`,
@@ -751,7 +343,7 @@ inductive ChananDeriv [chananRule : ChananOnOtherIssurimRule] (sc : ChananDropSc
       (hlt_eff : sc.restOfPotVol < 60 * effectiveVol)
       (hhm : sc.hefsedMerubah = true) :
       ChananDeriv sc (.needsPosek .maachalosAsuros (.assur .derabanan)
-        Seif92_1_4.hefsedMerubahQuestion anchorYD92_4_hefsed_merubah.toCitation)
+        Seif01_04.hefsedMerubahQuestion anchorYD92_4_hefsed_merubah.toCitation)
 
 def ChananDeriv.findings
     [ChananOnOtherIssurimRule] {sc : ChananDropScenario} {v : ScopedVerdict} :
@@ -760,7 +352,7 @@ def ChananDeriv.findings
   | .stirred_covered_bitul_ok _ _ _ => []
   | .stirred_covered_below_60 _ _ _ =>
     let iss := sc.dropKind.issurId
-    [⟨iss, issurSeverity iss .doraisa, anchorYD92_1_2_stirred_covered_below60⟩]
+    [⟨iss, issurSeverityForPot iss .doraisa, anchorYD92_1_2_stirred_covered_below60⟩]
   | .piece_local_bitul_ok _ _ _ => []
   | .bbc_chanan_bitul_ok _ _ _ _ _ _ _ => []
   | .bbc_chanan_doraisa _ _ _ _ _ _ _ =>
@@ -946,7 +538,7 @@ theorem deriveChanan_eq_eval
     (deriveChananDrop sc).1.floorRuling = (evalChananDrop sc).floorRuling ∧
     isNeedsPosek (deriveChananDrop sc).1 = isNeedsPosek (evalChananDrop sc) := by
   rcases sc with ⟨dk, dv, pv, rv, stir, hm⟩
-  unfold deriveChananDrop evalChananDrop evalChananRestOfPot Seif92_1_4.evalRestOfPot
+  unfold deriveChananDrop evalChananDrop evalChananRestOfPot Seif01_04.evalRestOfPot Seif01_04.evalRestOfPotOutcome
   dsimp only
   by_cases h0 : dv = 0
   · simp [h0, ScopedVerdict.floorRuling, isNeedsPosek]
@@ -973,15 +565,15 @@ theorem deriveChanan_eq_eval
           | false => rfl
           | true => exact False.elim (hpiece ((hasSixtyFold_iff_ge _ _).mp h))
         simp only [hpiece, ↓reduceDIte, hp60, Bool.false_eq_true, ↓reduceIte]
-        have heff_eq : Seif92_1_4.effectiveForbiddenVol ⟨dk, dv, pv, rv, false, hm⟩ =
-            if Seif92_1_4.chananAppliesForKind dk then pv + dv else dv := by
-          unfold Seif92_1_4.effectiveForbiddenVol
+        have heff_eq : Seif01_04.effectiveForbiddenVol ⟨dk, dv, pv, rv, false, hm⟩ =
+            if Seif01_04.chananAppliesForKind dk then pv + dv else dv := by
+          unfold Seif01_04.effectiveForbiddenVol
           simp [h_ne, hp60]
         cases dk with
         | milkOnMeat =>
-          simp only [Seif92_1_4.chananAppliesForKind, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+          simp only [Seif01_04.chananAppliesForKind, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
           rw [heff_eq]
-          simp only [Seif92_1_4.chananAppliesForKind, ↓reduceIte]
+          simp only [Seif01_04.chananAppliesForKind, ↓reduceIte]
           by_cases h60 : rv ≥ 60 * (pv + dv)
           · have hr60 : hasSixtyFold rv (pv + dv) = true := (hasSixtyFold_iff_ge _ _).mpr h60
             simp [h60, hr60, ScopedVerdict.floorRuling, isNeedsPosek]
@@ -991,7 +583,7 @@ theorem deriveChanan_eq_eval
               | true => exact False.elim (h60 ((hasSixtyFold_iff_ge _ _).mp h))
             simp [h60, hr60, ScopedVerdict.floorRuling, isNeedsPosek]
         | otherTorahIssur =>
-          simp only [Seif92_1_4.chananAppliesForKind]
+          simp only [Seif01_04.chananAppliesForKind]
           by_cases h60_whole : pv + rv ≥ 60 * dv
           · have hw60 : hasSixtyFold (pv + rv) dv = true := (hasSixtyFold_iff_ge _ _).mpr h60_whole
             simp only [h60_whole, ↓reduceDIte]
@@ -1002,7 +594,7 @@ theorem deriveChanan_eq_eval
             | true =>
               simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
               rw [heff_eq]
-              simp only [Seif92_1_4.chananAppliesForKind, ↓reduceIte]
+              simp only [Seif01_04.chananAppliesForKind, ↓reduceIte]
               by_cases h60_drop : rv ≥ 60 * dv
               · have hd60 : hasSixtyFold rv dv = true := (hasSixtyFold_iff_ge _ _).mpr h60_drop
                 simp only [h60_drop, ↓reduceDIte]
@@ -1013,8 +605,7 @@ theorem deriveChanan_eq_eval
                     cases h : hasSixtyFold rv (pv + dv) with
                     | false => rfl
                     | true => exact False.elim (h60_eff ((hasSixtyFold_iff_ge _ _).mp h))
-                  simp only [h60_eff, ↓reduceDIte, he60, Bool.false_eq_true, ↓reduceIte, hd60,
-                             Bool.true_and, beq_self_eq_true]
+                  simp only [h60_eff, ↓reduceDIte, he60, Bool.false_eq_true, ↓reduceIte, hd60]
                   cases hm <;> simp [ScopedVerdict.floorRuling, isNeedsPosek]
               · have hd60 : hasSixtyFold rv dv = false := by
                   cases h : hasSixtyFold rv dv with
@@ -1051,7 +642,7 @@ theorem deriveChanan_eq_eval
             | true =>
               simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
               rw [heff_eq]
-              simp [Seif92_1_4.chananAppliesForKind, hd60, he60, ScopedVerdict.floorRuling, isNeedsPosek]
+              simp [Seif01_04.chananAppliesForKind, hd60, he60, ScopedVerdict.floorRuling, isNeedsPosek]
 
 /-- Package a `ChananDeriv` into a proof-carrying `CertifiedStep`. -/
 def mkChananCertifiedStep
@@ -1102,8 +693,9 @@ theorem deriveChananStepTree_eval_floorRuling
                      mkChananCertifiedStep]
           have hfalse := @deriveChanan_eq_eval ⟨false⟩ sc
           rw [hfalse.1, hfalse.2]
-          simp [evalChananDrop, evalChananRestOfPot, Seif92_1_4.evalRestOfPot,
-                Seif92_1_4.effectiveForbiddenVol, Seif92_1_4.chananAppliesForKind,
+          simp [evalChananDrop, evalChananRestOfPot, Seif01_04.evalRestOfPot,
+                Seif01_04.evalRestOfPotOutcome,
+                Seif01_04.effectiveForbiddenVol, Seif01_04.chananAppliesForKind,
                 h0, hs, hp, hk]
         · cases hw : hasSixtyFold (sc.pieceVol + sc.restOfPotVol) sc.dropVol
           · simp only [Bool.false_or, Bool.false_eq_true, ↓reduceIte, Bool.not_false,
@@ -1121,8 +713,9 @@ theorem deriveChananStepTree_eval_floorRuling
               below_sixty_fold_fails_bitul sc.restOfPotVol (sc.pieceVol + sc.dropVol)
                 (by omega) (by omega)
             cases v disputeChananOnOtherIssurim.id <;>
-              simp [evalChananDrop, evalChananRestOfPot, Seif92_1_4.evalRestOfPot,
-                    Seif92_1_4.effectiveForbiddenVol, Seif92_1_4.chananAppliesForKind,
+              simp [evalChananDrop, evalChananRestOfPot, Seif01_04.evalRestOfPot,
+                    Seif01_04.evalRestOfPotOutcome,
+                    Seif01_04.effectiveForbiddenVol, Seif01_04.chananAppliesForKind,
                     h0, hs, hp, hk, hw, hd60, he60, ScopedVerdict.floorRuling, isNeedsPosek]
           · simp only [Bool.false_or, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
                        Bind.bind, Pure.pure, DisputeTree.eval_bind, DisputeTree.eval_leaf,
@@ -1133,92 +726,20 @@ theorem deriveChananStepTree_eval_floorRuling
                    mkChananCertifiedStep]
         have hfalse := @deriveChanan_eq_eval ⟨false⟩ sc
         rw [hfalse.1, hfalse.2]
-        simp [evalChananDrop, evalChananRestOfPot, Seif92_1_4.evalRestOfPot, h0, hs, hp]
+        simp [evalChananDrop, evalChananRestOfPot, Seif01_04.evalRestOfPot,
+              Seif01_04.evalRestOfPotOutcome, h0, hs, hp]
     · simp only [Bool.false_or, Bool.true_or, ↓reduceIte, DisputeTree.eval_leaf,
                  mkChananCertifiedStep]
       have hfalse := @deriveChanan_eq_eval ⟨false⟩ sc
       rw [hfalse.1, hfalse.2]
-      simp [evalChananDrop, evalChananRestOfPot, Seif92_1_4.evalRestOfPot, h0, hs]
+      cases h60 : hasSixtyFold (sc.pieceVol + sc.restOfPotVol) sc.dropVol <;>
+        simp [evalChananDrop, evalChananRestOfPot, Seif01_04.evalRestOfPot,
+              Seif01_04.evalRestOfPotOutcome, h0, hs, h60]
   · simp only [Bool.true_or, ↓reduceIte, DisputeTree.eval_leaf, mkChananCertifiedStep]
     have hfalse := @deriveChanan_eq_eval ⟨false⟩ sc
     rw [hfalse.1, hfalse.2]
-    simp [evalChananDrop, evalChananRestOfPot, Seif92_1_4.evalRestOfPot, h0]
-
-/-! ### 3.3 4-Part `PsakReceipt` Entrypoints (`Taaruvos` & `Chanan`) -/
-
-def potBitulCheckedDomains : List String :=
-  [ "Ta'aruvos & Bitul b'Shishim (SA YD 98–101)" ]
-
-def potBitulUncheckedDomains : List String :=
-  [ "Shechita & Treifos (SA YD 1–60)"
-  , "Basar B'Chalav & Mar'is Ayin (SA & Rema YD 87:1–9)"
-  , "Chanan — Chatichah Na'asis Neveilah (SA & Rema YD 92:1–4)"
-  , "Utensil Bliyos & Nat bar Nat (SA YD 95–96, 103)"
-  , "Tola'im / Insects & Bedikas Tola'im (SA YD 84)"
-  , "Bishul Akum, Chalav Akum & Tevilas Keilim (SA YD 113–120)" ]
-
-def potBitulAssumedMetzius : List String :=
-  [ "All ingredient volumes are measured accurately in identical units."
-  , "Non-nullifiable flags (Beryah, Davar Chashuv, Sole Ma'amid) reflect verified physical metzius."
-  , "No unlisted forbidden ingredients or utensil bliyos are present." ]
-
-/-- **4-Part `PsakReceipt` Entrypoint (Multi-Ingredient Pot *Bitul b'Shishim*, SA YD 98–101).** -/
-def evalPotBitulReceipt
-    (title : String) (pot : List PotIngredient) (ctx : RulingContext) (intentional : Bool) :
-    PsakReceipt :=
-  composeCompoundReceipt
-    title
-    (potToScenarioFacts pot ctx intentional)
-    [.leaf (derivePotBitulStep pot ctx intentional)]
-    potBitulCheckedDomains
-    potBitulUncheckedDomains
-    potBitulAssumedMetzius
-
-/-- **H1 Regression 1 (Pork before Blood Preserves *Kares* & All Active *Shemos Issur*):**
-In `[broth 50, pork 1, blood 1]` (`50 < 120`), list order NEVER drops *Dam* (*Kares*):
-the receipt emits `.assurFloor (.doraisa .kares)` AND preserves findings for BOTH
-`.maachalosAsuros` and `.dam`! -/
-theorem pot_bitul_pork_before_blood_preserves_kares :
-    let pot : List PotIngredient :=
-      [ ⟨"broth", .permitted, 50, false, false, false⟩,
-        ⟨"pork",  .forbidden .maachalosAsuros .doraisa, 1, false, false, false⟩,
-        ⟨"blood", .forbidden .dam .doraisa, 1, false, false, false⟩ ]
-    let r := evalPotBitulReceipt "H1a: Pork + Blood (<60x)" pot .bdieved false
-    let issurs := r.positions.flatMap (fun p => p.activeFindings.map (fun f => f.issur))
-    (r.positions.map (·.status)) = [.assurFloor (.doraisa .kares)] ∧
-    .dam ∈ issurs ∧
-    .maachalosAsuros ∈ issurs := by
-  decide
-
-/-- **H1 Regression 2 (Rabbinic *Beryah* Does NOT Escalate Nullified Blood):**
-In `[broth 1000, blood 1, rabbinic_beryah 1]` (`1000 ≥ 120`), blood is nullified in 60×
-while only the Rabbinic *Beryah* remains locked: the receipt emits `.assurFloor .derabanan`
-(NOT `D'Oraisa — Kares`) with finding strictly for `.maachalosAsuros` (NOT `.dam`)! -/
-theorem pot_bitul_rabbinic_beryah_does_not_escalate_nullified_blood :
-    let pot : List PotIngredient :=
-      [ ⟨"broth", .permitted, 1000, false, false, false⟩,
-        ⟨"blood", .forbidden .dam .doraisa, 1, false, false, false⟩,
-        ⟨"rabbinic_beryah", .forbidden .maachalosAsuros .derabanan, 1, true, false, false⟩ ]
-    let r := evalPotBitulReceipt "H1b: Nullified Blood + Rabbinic Beryah (>=60x)" pot .bdieved false
-    let issurs := r.positions.flatMap (fun p => p.activeFindings.map (fun f => f.issur))
-    (r.positions.map (·.status)) = [.assurFloor .derabanan] ∧
-    issurs = [.maachalosAsuros] := by
-  decide
-
-def chananCheckedDomains : List String :=
-  [ "Chanan — Chatichah Na'asis Neveilah (SA & Rema YD 92:1–4)" ]
-
-def chananUncheckedDomains : List String :=
-  [ "Shechita & Treifos (SA YD 1–60)"
-  , "Basar B'Chalav & Mar'is Ayin (SA & Rema YD 87:1–9)"
-  , "Ta'aruvos & Bitul b'Shishim in Multi-Ingredient Pots (SA YD 98–101)"
-  , "Utensil Bliyos & Nat bar Nat (SA YD 95–96, 103)"
-  , "Bishul Akum, Chalav Akum & Tevilas Keilim (SA YD 113–120)" ]
-
-def chananAssumedMetzius : List String :=
-  [ "Drop, hit piece, and rest-of-pot volumes are measured accurately in identical units."
-  , "Stirring/covering (gi'es/kis'ah) timing and Hefsed Merubah flags reflect verified metzius."
-  , "Note: when unstirred and pieceVol < 60 * dropVol, the hit piece itself is Assur D'Oraisa (SA YD 92:1) and must be removed; this receipt evaluates the rest of the pot." ]
+    simp [evalChananDrop, evalChananRestOfPot, Seif01_04.evalRestOfPot,
+          Seif01_04.evalRestOfPotOutcome, h0]
 
 /-- **4-Part `PsakReceipt` Entrypoint (*Chanan* Drop Scenario, SA & Rema YD 92:1–4).** -/
 def evalChananReceipt (title : String) (sc : ChananDropScenario) : PsakReceipt :=
@@ -1230,4 +751,4 @@ def evalChananReceipt (title : String) (sc : ChananDropScenario) : PsakReceipt :
     chananUncheckedDomains
     chananAssumedMetzius
 
-end HalachaLib.YorehDeah.Taaruvos
+end HalachaLib.YorehDeah.Siman92
