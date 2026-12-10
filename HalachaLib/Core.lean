@@ -1169,4 +1169,1204 @@ theorem kosher_maamid_nullified_in_60x
       simp [h_60]
     simp [h_ne, h_sf]
 
+/-! ## 6. Proof-Carrying Derivations, Fine-Grained Severity & 4-Part `PsakReceipt` -/
+
+/-- Canonical halachic source corpus (cross-Torah: section/chelek lives in `SourceAnchor.section`). -/
+inductive SourceCorpus where
+  | chumash
+  | talmudBavli
+  | rambam
+  | shulchanAruch
+  | rema
+  | shach
+  | taz
+  | noseiKeilim
+  deriving DecidableEq, Repr
+
+def SourceCorpus.pretty : SourceCorpus → String
+  | .chumash       => "Chumash"
+  | .talmudBavli   => "Talmud Bavli"
+  | .rambam        => "Rambam"
+  | .shulchanAruch => "Shulchan Aruch"
+  | .rema          => "Rema"
+  | .shach         => "Shach"
+  | .taz           => "Taz"
+  | .noseiKeilim   => "Nosei Keilim"
+
+def SourceCorpus.jsonTag : SourceCorpus → String
+  | .chumash       => "chumash"
+  | .talmudBavli   => "talmud_bavli"
+  | .rambam        => "rambam"
+  | .shulchanAruch => "shulchan_aruch"
+  | .rema          => "rema"
+  | .shach         => "shach"
+  | .taz           => "taz"
+  | .noseiKeilim   => "nosei_keilim"
+
+/-- Typed primary-source anchor binding a derivation step to a canonical textual source. -/
+structure SourceAnchor where
+  id : String           -- canonical key, e.g. "SA.YD.87.1", "REMA.YD.87.3", "SA.YD.79.1"
+  corpus : SourceCorpus -- e.g. .shulchanAruch, .rema, .shach
+  division : String     -- chelek / tractate / book, e.g. "YD", "OC", "Bechoros", "Vayikra"
+  ref : String          -- human ref, e.g. "SA YD 87:1–2"
+  principle : String    -- concise canonical halachic rule
+  deriving DecidableEq, Repr
+
+/-- Bridge a typed `SourceAnchor` to legacy `Citation` for backwards compatibility. -/
+def SourceAnchor.toCitation (a : SourceAnchor) : Citation :=
+  ⟨a.ref, a.principle⟩
+
+/-- Fine-grained Torah severity rungs (ordered from lightest to strictest).
+`unspecified` is the honest bottom rung when only coarse `NormTier.doraisa` is known
+without a specific penalty classification, preventing any overclaim to *Lav (Malkos)*. -/
+inductive DoraisaRung where
+  | unspecified           -- Honest floor when only coarse D'Oraisa is known (never overclaims Lav/Malkos)
+  | issurAseh             -- Positive-commandment implication (e.g., Rambam on human flesh, YD 79:1)
+  | lav                   -- Negative prohibition / Malkos (e.g., Basar B'Chalav, Ma'achalos Asuros)
+  | kares                 -- Excision (e.g., Dam YD 66:1, Cheilev, Chametz)
+  | misahBiyedeiShamayim  -- Death at the hands of Heaven
+  | chenek                -- Arba Misos Beis Din: Chenek
+  | hereg                 -- Arba Misos Beis Din: Hereg
+  | sereifah              -- Arba Misos Beis Din: Sereifah
+  | sekilah               -- Arba Misos Beis Din: Sekilah (strictest rung)
+  deriving DecidableEq, Repr
+
+def DoraisaRung.rank : DoraisaRung → Nat
+  | .unspecified          => 2
+  | .issurAseh            => 3
+  | .lav                  => 4
+  | .kares                => 5
+  | .misahBiyedeiShamayim => 6
+  | .chenek               => 7
+  | .hereg                => 8
+  | .sereifah             => 9
+  | .sekilah              => 10
+
+def DoraisaRung.pretty : DoraisaRung → String
+  | .unspecified          => "Unspecified Rung"
+  | .issurAseh            => "Issur Aseh"
+  | .lav                  => "Lav (Malkos)"
+  | .kares                => "Kares"
+  | .misahBiyedeiShamayim => "Misah B'Yedei Shamayim"
+  | .chenek               => "Chenek"
+  | .hereg                => "Hereg"
+  | .sereifah             => "Sereifah"
+  | .sekilah              => "Sekilah"
+
+def DoraisaRung.jsonTag : DoraisaRung → String
+  | .unspecified          => "unspecified"
+  | .issurAseh            => "issur_aseh"
+  | .lav                  => "lav"
+  | .kares                => "kares"
+  | .misahBiyedeiShamayim => "misah_biyedei_shamayim"
+  | .chenek               => "chenek"
+  | .hereg                => "hereg"
+  | .sereifah             => "sereifah"
+  | .sekilah              => "sekilah"
+
+/-- Fine-grained prohibition severity refining `NormTier`. -/
+inductive ProhibitionSeverity where
+  | derabanan
+  | doraisa (rung : DoraisaRung)
+  deriving DecidableEq, Repr
+
+def ProhibitionSeverity.rank : ProhibitionSeverity → Nat
+  | .derabanan => 1
+  | .doraisa r => r.rank
+
+def ProhibitionSeverity.toNormTier : ProhibitionSeverity → NormTier
+  | .derabanan => .derabanan
+  | .doraisa _ => .doraisa
+
+def ProhibitionSeverity.pretty : ProhibitionSeverity → String
+  | .derabanan => "D'Rabbanan"
+  | .doraisa r => s!"D'Oraisa — {r.pretty}"
+
+def ProhibitionSeverity.jsonTag : ProhibitionSeverity → String
+  | .derabanan => "derabanan"
+  | .doraisa r => s!"doraisa:{r.jsonTag}"
+
+/-- Supremum (strictest) of two `ProhibitionSeverity` values. -/
+def ProhibitionSeverity.max (s1 s2 : ProhibitionSeverity) : ProhibitionSeverity :=
+  if s2.rank > s1.rank then s2 else s1
+
+theorem ProhibitionSeverity.rank_pos (s : ProhibitionSeverity) : 1 ≤ s.rank := by
+  cases s with
+  | derabanan => decide
+  | doraisa r => cases r <;> decide
+
+theorem ProhibitionSeverity.max_never_weakens_left (s1 s2 : ProhibitionSeverity) :
+    s1.rank ≤ (s1.max s2).rank := by
+  unfold ProhibitionSeverity.max
+  split <;> omega
+
+theorem ProhibitionSeverity.max_never_weakens_right (s1 s2 : ProhibitionSeverity) :
+    s2.rank ≤ (s1.max s2).rank := by
+  unfold ProhibitionSeverity.max
+  split <;> omega
+
+theorem ProhibitionSeverity.derabanan_lt_doraisa (r : DoraisaRung) :
+    ProhibitionSeverity.derabanan.rank < (ProhibitionSeverity.doraisa r).rank := by
+  cases r <;> decide
+
+def IssurId.pretty : IssurId → String
+  | .maachalosAsuros => "Ma'achalos Asuros"
+  | .dam             => "Dam (Blood)"
+  | .basarBeChalav   => "Basar B'Chalav"
+  | .marisAyin       => "Mar'is Ayin"
+  | .custom name     => name
+
+def IssurId.jsonTag : IssurId → String
+  | .maachalosAsuros => "maachalos_asuros"
+  | .dam             => "dam"
+  | .basarBeChalav   => "basar_bechalav"
+  | .marisAyin       => "maris_ayin"
+  | .custom name     => name
+
+/-- One concrete active prohibition finding, preserving BOTH its *shem issur*
+(reason/category) AND its exact `ProhibitionSeverity` rung for *nafkah minah* preservation. -/
+structure IssurFinding where
+  issur : IssurId
+  severity : ProhibitionSeverity
+  anchor : SourceAnchor
+  deriving DecidableEq, Repr
+
+/-- Constructive, inspectable proof tree rendered directly from a Siman's `Type`-valued
+inductive derivation — binding human-readable *teshuvah* steps to kernel-checked proofs.
+`disputesUsed` is a `List DisputeSide` so a single step consulting multiple axes
+(e.g. `MarisAyinOnTemeah` + `MarisAyinOnDerabanan`) preserves every active fork. -/
+inductive DerivationNode where
+  | node
+      (ruleId : String)
+      (conclusion : String)
+      (anchor : SourceAnchor)
+      (witnesses : List (String × String))
+      (disputesUsed : List DisputeSide)
+      (premises : List DerivationNode)
+  deriving Repr
+
+def DerivationNode.ruleId : DerivationNode → String
+  | .node r _ _ _ _ _ => r
+
+def DerivationNode.conclusion : DerivationNode → String
+  | .node _ c _ _ _ _ => c
+
+def DerivationNode.anchor : DerivationNode → SourceAnchor
+  | .node _ _ a _ _ _ => a
+
+def DerivationNode.witnesses : DerivationNode → List (String × String)
+  | .node _ _ _ w _ _ => w
+
+def DerivationNode.disputesUsed : DerivationNode → List DisputeSide
+  | .node _ _ _ _ ds _ => ds
+
+def DerivationNode.premises : DerivationNode → List DerivationNode
+  | .node _ _ _ _ _ ps => ps
+
+/-- Structural equality on `DerivationNode` (avoiding `partial` so everything remains kernel-reducible). -/
+def DerivationNode.beq : DerivationNode → DerivationNode → Bool
+  | .node r1 c1 a1 w1 d1 p1, .node r2 c2 a2 w2 d2 p2 =>
+    r1 == r2 && c1 == c2 && a1 == a2 && w1 == w2 && d1 == d2 &&
+      beqList p1 p2
+where
+  beqList : List DerivationNode → List DerivationNode → Bool
+    | [], [] => true
+    | x :: xs, y :: ys => DerivationNode.beq x y && beqList xs ys
+    | _, _ => false
+
+instance : BEq DerivationNode := ⟨DerivationNode.beq⟩
+
+/-- Flatten all `ruleId`s in pre-order (useful for structural diffing & regression assertions). -/
+def DerivationNode.collectRuleIds : DerivationNode → List String
+  | .node r _ _ _ _ ps => r :: collectRuleIdsList ps
+where
+  collectRuleIdsList : List DerivationNode → List String
+    | [] => []
+    | x :: xs => x.collectRuleIds ++ collectRuleIdsList xs
+
+/-- One halachic module's proof-carrying output: pairs its `ScopedVerdict` with
+fine-grained `IssurFinding`s and its constructive `DerivationNode` tree. -/
+structure CertifiedStep where
+  verdict : ScopedVerdict
+  findings : List IssurFinding
+  derivation : DerivationNode
+  deriving Repr
+
+/-- Combined multi-module proof-carrying evaluation, keeping every active *shem issur*
+(`activeFindings`) and every module's constructive proof tree (`derivations`). -/
+structure CertifiedPsak where
+  result : PsakResult
+  activeFindings : List IssurFinding
+  derivations : List DerivationNode
+  deriving Repr
+
+/-- Observable outcome key for `CertifiedPsak` dispute sensitivity:
+compares `ruling`, `posekBoundaries`, AND `(issur, severity)` pairs of `activeFindings`
+(deliberately ignoring cosmetic `SourceAnchor` differences so *L'Kuli Alma* outcomes
+with identical *shemos issur* and severity rungs collapse cleanly, while any difference
+in *shem issur* or *D'Oraisa* rung is NEVER collapsed!). -/
+def CertifiedPsak.outcomeKey (cp : CertifiedPsak) :
+    Ruling × List PosekBoundary × List (IssurId × ProhibitionSeverity) :=
+  (cp.result.ruling, cp.result.posekBoundaries,
+    cp.activeFindings.map (fun f => (f.issur, f.severity)))
+
+@[simp] def combineCertifiedStep (acc : CertifiedPsak) (s : CertifiedStep) : CertifiedPsak :=
+  { result := combineStep acc.result s.verdict
+    activeFindings := acc.activeFindings ++ s.findings
+    derivations := acc.derivations ++ [s.derivation] }
+
+def emptyCertifiedPsak : CertifiedPsak :=
+  { result := { ruling := .mutar, activeIssurim := [], posekBoundaries := [], receipts := [] }
+    activeFindings := []
+    derivations := [] }
+
+def combineCertifiedSteps (steps : List CertifiedStep) : CertifiedPsak :=
+  steps.foldl combineCertifiedStep emptyCertifiedPsak
+
+private theorem foldl_combineCertifiedSteps_result
+    (acc : CertifiedPsak) (steps : List CertifiedStep) :
+    (steps.foldl combineCertifiedStep acc).result =
+    (steps.map (·.verdict)).foldl combineStep acc.result := by
+  induction steps generalizing acc with
+  | nil => rfl
+  | cons s rest ih =>
+    simp only [List.foldl_cons, List.map_cons, combineCertifiedStep]
+    exact ih _
+
+/-- **Certified Composition Soundness:** `combineCertifiedSteps` produces the EXACT
+same `PsakResult` as `combineVerdicts` over the underlying verdicts. -/
+theorem combineCertifiedSteps_result_eq_combineVerdicts (steps : List CertifiedStep) :
+    (combineCertifiedSteps steps).result = combineVerdicts (steps.map (·.verdict)) :=
+  foldl_combineCertifiedSteps_result emptyCertifiedPsak steps
+
+theorem combineCertifiedStep_congr_outcomeKey
+    (acc1 acc2 : CertifiedPsak) (s : CertifiedStep)
+    (h : acc1.outcomeKey = acc2.outcomeKey) :
+    (combineCertifiedStep acc1 s).outcomeKey = (combineCertifiedStep acc2 s).outcomeKey := by
+  have hr : acc1.result.ruling = acc2.result.ruling := congrArg Prod.fst h
+  have h2 := congrArg Prod.snd h
+  have hb : acc1.result.posekBoundaries = acc2.result.posekBoundaries := congrArg Prod.fst h2
+  have hf : acc1.activeFindings.map (fun f => (f.issur, f.severity)) =
+            acc2.activeFindings.map (fun f => (f.issur, f.severity)) := congrArg Prod.snd h2
+  have h_step := combineStep_congr_outcomeKey acc1.result acc2.result s.verdict
+    (Prod.ext hr hb)
+  have hr' : (combineStep acc1.result s.verdict).ruling = (combineStep acc2.result s.verdict).ruling :=
+    congrArg Prod.fst h_step
+  have hb' : (combineStep acc1.result s.verdict).posekBoundaries = (combineStep acc2.result s.verdict).posekBoundaries :=
+    congrArg Prod.snd h_step
+  simp only [combineCertifiedStep, CertifiedPsak.outcomeKey, List.map_append, hr', hb', hf]
+
+/-- Structural equivalence of two `DisputeTree CertifiedPsak` trees up to
+`CertifiedPsak.outcomeKey` (`ruling`, `posekBoundaries`, AND `(issur, severity)` findings). -/
+def DisputeTree.sameCertifiedOutcome :
+    DisputeTree CertifiedPsak → DisputeTree CertifiedPsak → Bool
+  | .leaf r1, .leaf r2 => r1.outcomeKey == r2.outcomeKey
+  | .branch d1 t1 e1, .branch d2 t2 e2 =>
+    d1.id == d2.id && t1.sameCertifiedOutcome t2 && e1.sameCertifiedOutcome e2
+  | _, _ => false
+
+theorem DisputeTree.sameCertifiedOutcome_eval (t1 t2 : DisputeTree CertifiedPsak)
+    (h : t1.sameCertifiedOutcome t2 = true) (v : String → Bool) :
+    (t1.eval v).outcomeKey = (t2.eval v).outcomeKey := by
+  induction t1 generalizing t2 with
+  | leaf r1 =>
+    cases t2 with
+    | leaf r2 =>
+      simp only [DisputeTree.sameCertifiedOutcome, beq_iff_eq] at h
+      exact h
+    | branch _ _ _ => simp [DisputeTree.sameCertifiedOutcome] at h
+  | branch d1 l1 r1 ihl ihr =>
+    cases t2 with
+    | leaf _ => simp [DisputeTree.sameCertifiedOutcome] at h
+    | branch d2 l2 r2 =>
+      simp only [DisputeTree.sameCertifiedOutcome, Bool.and_eq_true, beq_iff_eq] at h
+      rcases h with ⟨⟨hid, hl⟩, hr⟩
+      simp only [DisputeTree.eval_branch, hid]
+      cases v d2.id
+      · exact ihr r2 hr
+      · exact ihl l2 hl
+
+/-- Pairwise *M'Mah Nafshach* (*L'Kuli Alma* convergence) merger for derivations from two
+branches of dispute `d` that proved identical `outcomeKey`s:
+- Identical module derivations (`d1 == d2`) are kept once cleanly.
+- Differing module derivations (`d1 != d2`) are wrapped in an explicit
+  `Core.kuli_alma_convergence` node presenting BOTH sides — never dropping a module's
+  derivation AND never silently leaking one *shita* as unanimous! -/
+private def mergeDerivationLists (d : DisputeMeta) :
+    List DerivationNode → List DerivationNode → List DerivationNode
+  | [], [] => []
+  | d1 :: rest1, d2 :: rest2 =>
+    let merged :=
+      if d1 == d2 then d1
+      else
+        let convAnchor : SourceAnchor :=
+          { id := s!"CONVERGENCE.{d.id}"
+            corpus := .noseiKeilim
+            division := "Machlokes"
+            ref := d.source
+            principle := s!"M'Mah Nafshach: both sides of {d.title} yield the same halachic outcome" }
+        .node "Core.kuli_alma_convergence"
+          s!"Both sides of {d.title} converge to the same outcome (*L'Kuli Alma*)"
+          convAnchor
+          [("dispute", d.id), ("convergence", "L'Kuli Alma")]
+          []
+          [d1, d2]
+    merged :: mergeDerivationLists d rest1 rest2
+  | xs, [] => xs
+  | [], ys => ys
+
+/-- Merge two `DisputeTree CertifiedPsak` subtrees with identical `outcomeKey`s under
+collapsed dispute `d`, preserving shared receipts and applying pairwise *M'Mah Nafshach*
+convergence over derivations so no module proof is ever dropped and no single *shita* leaks. -/
+def DisputeTree.mergeCertified (d : DisputeMeta) :
+    DisputeTree CertifiedPsak → DisputeTree CertifiedPsak → DisputeTree CertifiedPsak
+  | .leaf r1, .leaf r2 =>
+    let sharedReceipts := r1.result.receipts.filter (fun c => r2.result.receipts.contains c)
+    let mergedDerivs := mergeDerivationLists d r1.derivations r2.derivations
+    .leaf { r1 with
+              result := { r1.result with receipts := sharedReceipts }
+              derivations := mergedDerivs }
+  | .branch d1 t1 e1, .branch _ t2 e2 =>
+    .branch d1 (t1.mergeCertified d t2) (e1.mergeCertified d e2)
+  | t1, _ => t1
+
+theorem DisputeTree.mergeCertified_eval_outcomeKey
+    (d : DisputeMeta) (t1 t2 : DisputeTree CertifiedPsak) (v : String → Bool) :
+    ((t1.mergeCertified d t2).eval v).outcomeKey = (t1.eval v).outcomeKey := by
+  induction t1 generalizing t2 with
+  | leaf r1 =>
+    cases t2 with
+    | leaf r2 => rfl
+    | branch _ _ _ => rfl
+  | branch d1 l1 r1 ihl ihr =>
+    cases t2 with
+    | leaf _ => rfl
+    | branch _ l2 r2 =>
+      simp only [DisputeTree.mergeCertified, DisputeTree.eval_branch]
+      cases v d1.id
+      · exact ihr r2
+      · exact ihl l2
+
+/-- Bottom-up reduction for `DisputeTree CertifiedPsak`, collapsing branches whose
+`ruling`, `posekBoundaries`, AND `(issur, severity)` findings are identical via
+pairwise *M'Mah Nafshach* derivation convergence. -/
+def DisputeTree.reduceCertified : DisputeTree CertifiedPsak → DisputeTree CertifiedPsak
+  | .leaf r => .leaf r
+  | .branch d t e =>
+    let t' := t.reduceCertified
+    let e' := e.reduceCertified
+    if t'.sameCertifiedOutcome e' then t'.mergeCertified d e' else .branch d t' e'
+
+theorem DisputeTree.reduceCertified_eval_outcomeKey (v : String → Bool)
+    (t : DisputeTree CertifiedPsak) :
+    (t.reduceCertified.eval v).outcomeKey = (t.eval v).outcomeKey := by
+  induction t with
+  | leaf r => rfl
+  | branch d l r ihl ihr =>
+    simp only [DisputeTree.reduceCertified, DisputeTree.eval_branch]
+    cases h_same : l.reduceCertified.sameCertifiedOutcome r.reduceCertified
+    · simp only [Bool.false_eq_true, ↓reduceIte, DisputeTree.eval_branch]
+      cases v d.id
+      · exact ihr
+      · exact ihl
+    · simp only [↓reduceIte]
+      rw [DisputeTree.mergeCertified_eval_outcomeKey]
+      cases v d.id
+      · rw [DisputeTree.sameCertifiedOutcome_eval l.reduceCertified r.reduceCertified h_same v]
+        exact ihr
+      · exact ihl
+
+def DisputeTree.simplifyCertified (t : DisputeTree CertifiedPsak) : DisputeTree CertifiedPsak :=
+  (t.pruneWith []).reduceCertified
+
+theorem DisputeTree.simplifyCertified_eval_outcomeKey (v : String → Bool)
+    (t : DisputeTree CertifiedPsak) :
+    (t.simplifyCertified.eval v).outcomeKey = (t.eval v).outcomeKey := by
+  unfold DisputeTree.simplifyCertified
+  rw [DisputeTree.reduceCertified_eval_outcomeKey]
+  rw [DisputeTree.pruneWith_eval v [] (fun _ h => by cases h)]
+
+/-- Compose a list of proof-carrying module trees into a unified `DisputeTree CertifiedPsak`. -/
+def combineCertifiedTrees (ts : List (DisputeTree CertifiedStep)) : DisputeTree CertifiedPsak :=
+  ts.foldl
+    (fun accT st => (accT.bind (fun acc => st.map (combineCertifiedStep acc))).simplifyCertified)
+    (.leaf emptyCertifiedPsak)
+
+private theorem foldl_combineCertifiedTrees_eval_outcomeKey
+    (v : String → Bool)
+    (accT : DisputeTree CertifiedPsak)
+    (acc0 : CertifiedPsak)
+    (h_acc : (accT.eval v).outcomeKey = acc0.outcomeKey)
+    (ts : List (DisputeTree CertifiedStep)) :
+    ((ts.foldl (fun t st => (t.bind (fun acc => st.map (combineCertifiedStep acc))).simplifyCertified) accT).eval v).outcomeKey =
+    ((ts.map (·.eval v)).foldl combineCertifiedStep acc0).outcomeKey := by
+  induction ts generalizing accT acc0 with
+  | nil => exact h_acc
+  | cons st rest ih =>
+    simp only [List.foldl_cons, List.map_cons]
+    apply ih
+    rw [DisputeTree.simplifyCertified_eval_outcomeKey, DisputeTree.eval_bind, DisputeTree.eval_map]
+    exact combineCertifiedStep_congr_outcomeKey (accT.eval v) acc0 (st.eval v) h_acc
+
+/-- **Compositional Certified-Tree Soundness:**
+`combineCertifiedTrees` preserves `ruling`, `posekBoundaries`, AND `(issur, severity)` findings
+for EVERY valuation `v` and ANY list of modules. -/
+theorem combineCertifiedTrees_eval_outcomeKey
+    (v : String → Bool)
+    (ts : List (DisputeTree CertifiedStep)) :
+    ((combineCertifiedTrees ts).eval v).outcomeKey =
+    (combineCertifiedSteps (ts.map (·.eval v))).outcomeKey :=
+  foldl_combineCertifiedTrees_eval_outcomeKey v _ _ rfl ts
+
+/-- Anti-overclaiming status tier for a certified halachic position:
+- `assurFloor maxSeverity`: proved AT LEAST `ASSUR` at `maxSeverity` (unchecked domains
+  cannot permit it, but may still add stricter *D'Oraisa* rungs or additional *shemos issur*).
+- `mutarScoped`: permitted ONLY within checked domains — never an unqualified `MUTAR`.
+- `needsPosek formalFloor`: open `PosekBoundary` requires human rabbinic judgment, while
+  preserving the exact fine-grained `Option ProhibitionSeverity` formal floor (e.g., *Kares*). -/
+inductive ReceiptStatusTier where
+  | assurFloor (maxSeverity : ProhibitionSeverity)
+  | mutarScoped
+  | needsPosek (formalFloor : Option ProhibitionSeverity)
+  deriving DecidableEq, Repr
+
+def ReceiptStatusTier.pretty : ReceiptStatusTier → String
+  | .assurFloor sev         => s!"ASSUR [FLOOR: {sev.pretty}]"
+  | .mutarScoped            => "MUTAR [SCOPED — checked domains only]"
+  | .needsPosek none        => "POSEK BOUNDARY [Formal Floor: MUTAR (SCOPED)]"
+  | .needsPosek (some sev)  => s!"POSEK BOUNDARY [Formal Floor: ASSUR ({sev.pretty})]"
+
+def ReceiptStatusTier.jsonTag : ReceiptStatusTier → String
+  | .assurFloor sev         => s!"assur_floor:{sev.jsonTag}"
+  | .mutarScoped            => "mutar_scoped"
+  | .needsPosek none        => "needs_posek:mutar_scoped"
+  | .needsPosek (some sev)  => s!"needs_posek:{sev.jsonTag}"
+
+/-- Strictest `ProhibitionSeverity` across a list of `IssurFinding`s, if non-empty. -/
+def maxFindingSeverity : List IssurFinding → Option ProhibitionSeverity
+  | [] => none
+  | f :: rest =>
+    match maxFindingSeverity rest with
+    | none => some f.severity
+    | some s => some (f.severity.max s)
+
+theorem maxFindingSeverity_dominates
+    (fs : List IssurFinding) (f : IssurFinding) (h_mem : f ∈ fs) :
+    ∃ s, maxFindingSeverity fs = some s ∧ f.severity.rank ≤ s.rank := by
+  induction fs with
+  | nil => cases h_mem
+  | cons hd tl ih =>
+    cases List.mem_cons.mp h_mem with
+    | inl h_eq =>
+      subst h_eq
+      unfold maxFindingSeverity
+      cases htl : maxFindingSeverity tl with
+      | none => exact ⟨f.severity, rfl, Nat.le_refl _⟩
+      | some s => exact ⟨f.severity.max s, rfl, ProhibitionSeverity.max_never_weakens_left f.severity s⟩
+    | inr h_tl =>
+      rcases ih h_tl with ⟨s, hs, hle⟩
+      unfold maxFindingSeverity
+      rw [hs]
+      exact ⟨hd.severity.max s, rfl,
+        Nat.le_trans hle (ProhibitionSeverity.max_never_weakens_right hd.severity s)⟩
+
+/-- Compute the strictest witnessed `ProhibitionSeverity` floor from `ruling` + `findings`.
+Never overclaims `.lav` when only coarse `NormTier.doraisa` is known (uses `.unspecified`),
+and never drops an active `IssurFinding` even if `ruling = .mutar`. -/
+def effectiveFloorSeverity (r : Ruling) (findings : List IssurFinding) :
+    Option ProhibitionSeverity :=
+  let baseOpt : Option ProhibitionSeverity :=
+    match r with
+    | .mutar => none
+    | .assur .derabanan => some .derabanan
+    | .assur .doraisa   => some (.doraisa .unspecified)
+  match baseOpt, maxFindingSeverity findings with
+  | none, none         => none
+  | some b, none       => some b
+  | none, some f       => some f
+  | some b, some f     => some (b.max f)
+
+/-- Compute the anti-overclaiming `ReceiptStatusTier` from a `PsakResult` and its
+`IssurFinding`s:
+- Any open `PosekBoundary` surfaces `.needsPosek (effectiveFloorSeverity res.ruling findings)`
+  (preserving fine-grained rungs like *Kares*!).
+- Otherwise, any prohibition (from `res.ruling` or `findings`) surfaces `.assurFloor sev`.
+- Only when both `res.ruling = .mutar`, `findings = []`, and `posekBoundaries = []` does
+  it emit `.mutarScoped`. -/
+def deriveStatusTier (res : PsakResult) (findings : List IssurFinding) : ReceiptStatusTier :=
+  let floorSev := effectiveFloorSeverity res.ruling findings
+  if !res.posekBoundaries.isEmpty then
+    .needsPosek floorSev
+  else
+    match floorSev with
+    | none     => .mutarScoped
+    | some sev => .assurFloor sev
+
+/-- **Anti-Overclaiming Theorem 1:** Whenever any `PosekBoundary` is open,
+`deriveStatusTier` NEVER emits `.mutarScoped` — it always surfaces `.needsPosek`
+preserving the exact `effectiveFloorSeverity`. -/
+theorem deriveStatusTier_never_mutar_when_posek_open
+    (res : PsakResult) (findings : List IssurFinding)
+    (h_open : res.posekBoundaries ≠ []) :
+    deriveStatusTier res findings =
+      .needsPosek (effectiveFloorSeverity res.ruling findings) := by
+  unfold deriveStatusTier
+  cases hb : res.posekBoundaries with
+  | nil => exact False.elim (h_open hb)
+  | cons _ _ => simp
+
+/-- **Anti-Overclaiming Theorem 2 (Strong Floor & Dominance Guarantee):**
+Whenever `res.ruling = .assur t` with no open `PosekBoundary`, `deriveStatusTier`
+ALWAYS emits `.assurFloor sev` such that:
+1. `sev` is at least as strict as `t` (`t = .doraisa → sev.toNormTier = .doraisa`), AND
+2. `sev` dominates EVERY `f ∈ findings` (`f.severity.rank ≤ sev.rank`) — a stricter
+   rung like *Kares* can NEVER be downgraded! -/
+theorem deriveStatusTier_preserves_assur_floor
+    (res : PsakResult) (findings : List IssurFinding) (t : NormTier)
+    (h_assur : res.ruling = .assur t)
+    (h_closed : res.posekBoundaries = []) :
+    ∃ sev,
+      deriveStatusTier res findings = .assurFloor sev ∧
+      (t = .doraisa → sev.toNormTier = .doraisa) ∧
+      (∀ f, f ∈ findings → f.severity.rank ≤ sev.rank) := by
+  unfold deriveStatusTier effectiveFloorSeverity
+  simp only [h_closed, List.isEmpty_nil, Bool.not_true, Bool.false_eq_true, ↓reduceIte, h_assur]
+  cases t with
+  | derabanan =>
+    cases hmf : maxFindingSeverity findings with
+    | none =>
+      refine ⟨.derabanan, rfl, (fun h => nomatch h), ?_⟩
+      intro f hf
+      rcases maxFindingSeverity_dominates findings f hf with ⟨s, hs, _⟩
+      rw [hmf] at hs; cases hs
+    | some s =>
+      refine ⟨ProhibitionSeverity.derabanan.max s, rfl, (fun h => nomatch h), ?_⟩
+      intro f hf
+      rcases maxFindingSeverity_dominates findings f hf with ⟨s', hs', hle⟩
+      rw [hmf] at hs'; cases hs'
+      exact Nat.le_trans hle (ProhibitionSeverity.max_never_weakens_right .derabanan s)
+  | doraisa =>
+    cases hmf : maxFindingSeverity findings with
+    | none =>
+      refine ⟨.doraisa .unspecified, rfl, (fun _ => rfl), ?_⟩
+      intro f hf
+      rcases maxFindingSeverity_dominates findings f hf with ⟨s, hs, _⟩
+      rw [hmf] at hs; cases hs
+    | some s =>
+      refine ⟨(ProhibitionSeverity.doraisa .unspecified).max s, rfl, ?_, ?_⟩
+      · intro _
+        unfold ProhibitionSeverity.max
+        cases s with
+        | derabanan => decide
+        | doraisa r =>
+          split <;> rfl
+      · intro f hf
+        rcases maxFindingSeverity_dominates findings f hf with ⟨s', hs', hle⟩
+        rw [hmf] at hs'; cases hs'
+        exact Nat.le_trans hle (ProhibitionSeverity.max_never_weakens_right (.doraisa .unspecified) s)
+
+/-- **Anti-Overclaiming Theorem 3:** Any active `IssurFinding` in `findings` prevents
+`deriveStatusTier` from ever returning `.mutarScoped` — even if `res.ruling` were `.mutar`. -/
+theorem deriveStatusTier_never_mutar_when_finding_present
+    (res : PsakResult) (findings : List IssurFinding)
+    (f : IssurFinding) (hf : f ∈ findings) :
+    deriveStatusTier res findings ≠ .mutarScoped := by
+  unfold deriveStatusTier effectiveFloorSeverity
+  rcases maxFindingSeverity_dominates findings f hf with ⟨s, hs, _⟩
+  rw [hs]
+  cases hb : res.posekBoundaries.isEmpty with
+  | false =>
+    simp only [Bool.not_false, ↓reduceIte]
+    intro h; cases h
+  | true =>
+    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    cases res.ruling with
+    | mutar => intro h; cases h
+    | assur t => cases t <;> (intro h; cases h)
+
+/-- One certified halachic position in a `PsakReceipt`. -/
+structure CertifiedPosition where
+  assumptions : List DisputeSide
+  status : ReceiptStatusTier
+  result : PsakResult
+  activeFindings : List IssurFinding
+  derivations : List DerivationNode
+  deriving Repr
+
+/-- Flatten a simplified `DisputeTree CertifiedPsak` into `CertifiedPosition`s. -/
+def DisputeTree.toCertifiedPositions (assumps : List DisputeSide) :
+    DisputeTree CertifiedPsak → List CertifiedPosition
+  | .leaf cp =>
+    [{ assumptions := assumps
+       status := deriveStatusTier cp.result cp.activeFindings
+       result := cp.result
+       activeFindings := cp.activeFindings
+       derivations := cp.derivations }]
+  | .branch d onTrue onFalse =>
+    onTrue.toCertifiedPositions (assumps ++ [⟨d, true⟩]) ++
+    onFalse.toCertifiedPositions (assumps ++ [⟨d, false⟩])
+
+/-- Classification confidence of one *Metzius* → *Geder* intake mapping:
+- `exactGeder`: direct physical match to an explicit Shulchan Aruch *geder* (e.g., `מעורה בגידין`).
+- `justifiedAbstraction`: real-world modern *metzius* mapped to a finite SA *geder* with explicit rationale
+  (e.g., `"oat milk" ↦ pareveSubstitute` under Rema YD 87:3).
+- `contestedSafek`: mapping is disputed among contemporary *poskim* and must surface a `PosekBoundary`
+  or `Safek` flag rather than silent assumption. -/
+inductive MetziusMappingStatus where
+  | exactGeder
+  | justifiedAbstraction
+  | contestedSafek
+  deriving DecidableEq, Repr
+
+def MetziusMappingStatus.pretty : MetziusMappingStatus → String
+  | .exactGeder           => "Exact SA Geder"
+  | .justifiedAbstraction => "Justified Metzius→Geder Abstraction"
+  | .contestedSafek       => "Contested / Safek Mapping (Requires Posek Review)"
+
+def MetziusMappingStatus.jsonTag : MetziusMappingStatus → String
+  | .exactGeder           => "exact_geder"
+  | .justifiedAbstraction => "justified_abstraction"
+  | .contestedSafek       => "contested_safek"
+
+/-- One auditable entry in the *Metzius* → *Geder* intake bridge explaining how a concrete
+user detail was mapped into a finite formal Se'if input predicate. -/
+structure MetziusMapping where
+  userDetail : String
+  mappedGeder : String
+  status : MetziusMappingStatus
+  justification : String
+  deriving DecidableEq, Repr
+
+/-- 4-Part Anneal-style Human-Readable & Machine-Checkable *Psak* Receipt:
+1. Proven Ruling, Active *Shemos Issur* & Constructive Derivations (`positions`)
+2. Scenario Facts (`scenarioFacts`) & *Metzius* → *Geder* Bridge (`metziusMappings`)
+3. Explicit Scope Boundary (`checkedDomains` vs. `uncheckedDomains`)
+4. TCB Assumptions & Taint (`assumedMetzius`, `taintReasons`) -/
+structure PsakReceipt where
+  schemaVersion : Nat := 1
+  title : String
+  scenarioFacts : List (String × String)
+  metziusMappings : List MetziusMapping := []
+  checkedDomains : List String
+  uncheckedDomains : List String
+  assumedMetzius : List String
+  taintReasons : List String := []
+  positions : List CertifiedPosition
+  deriving Repr
+
+/-- Attach explicit *Metzius* → *Geder* intake mappings to a `PsakReceipt`.
+Any `.contestedSafek` mapping automatically:
+1. Records a visible receipt-level taint flag in `taintReasons`, AND
+2. Appends an explicit `PosekBoundary` to every position and recomputes `status` via
+   `deriveStatusTier` so a contested mapping NEVER silently emits `.mutarScoped`! -/
+def PsakReceipt.withMetziusMappings (r : PsakReceipt) (ms : List MetziusMapping) : PsakReceipt :=
+  let contestedFlags :=
+    ms.filterMap fun m =>
+      match m.status with
+      | .contestedSafek =>
+        some s!"Contested Metzius→Geder mapping '{m.userDetail}' -> '{m.mappedGeder}' ({m.justification})"
+      | .exactGeder | .justifiedAbstraction => none
+  let contestedBoundaries : List PosekBoundary :=
+    ms.filterMap fun m =>
+      match m.status with
+      | .contestedSafek =>
+        some
+          { issur := .custom "Metzius→Geder Intake Bridge"
+            question := s!"Contested Metzius→Geder mapping '{m.userDetail}' -> '{m.mappedGeder}': {m.justification}"
+            citation := ⟨"Metzius→Geder Intake Bridge", s!"Poskim / human Posek must validate mapping '{m.userDetail}' -> '{m.mappedGeder}'"⟩ }
+      | .exactGeder | .justifiedAbstraction => none
+  let updatedPositions :=
+    if contestedBoundaries.isEmpty then r.positions
+    else
+      r.positions.map fun pos =>
+        let nextRes := { pos.result with posekBoundaries := pos.result.posekBoundaries ++ contestedBoundaries }
+        { pos with
+            result := nextRes
+            status := deriveStatusTier nextRes pos.activeFindings }
+  { r with
+      metziusMappings := r.metziusMappings ++ ms
+      taintReasons := (r.taintReasons ++ contestedFlags).eraseDups
+      positions := updatedPositions }
+
+private theorem filterMap_contested_nonempty
+    (ms : List MetziusMapping) (m : MetziusMapping)
+    (hm : m ∈ ms) (hstat : m.status = .contestedSafek)
+    (f : MetziusMapping → Option α)
+    (hf : ∀ x, x.status = .contestedSafek → (f x).isSome = true) :
+    (ms.filterMap f).isEmpty = false := by
+  induction ms with
+  | nil => cases hm
+  | cons hd tl ih =>
+    simp only [List.filterMap_cons]
+    cases List.mem_cons.mp hm with
+    | inl heq =>
+      subst heq
+      have hs := hf m hstat
+      cases hfx : f m with
+      | none => simp [hfx] at hs
+      | some _ => rfl
+    | inr htl =>
+      have hne := ih htl
+      cases f hd with
+      | none => exact hne
+      | some _ => rfl
+
+/-- **H3 Anti-Overclaiming Theorem:** Whenever ANY `.contestedSafek` mapping is attached via
+`withMetziusMappings`, NO position in the resulting receipt can have `status = .mutarScoped` —
+every position is guaranteed to surface `.needsPosek`! -/
+theorem withMetziusMappings_contested_never_mutarScoped
+    (r : PsakReceipt) (ms : List MetziusMapping) (m : MetziusMapping)
+    (hm : m ∈ ms) (hstat : m.status = .contestedSafek) :
+    ∀ pos, pos ∈ (r.withMetziusMappings ms).positions → pos.status ≠ .mutarScoped := by
+  intro pos hpos
+  unfold PsakReceipt.withMetziusMappings at hpos
+  dsimp only at hpos
+  have hcb_ne :
+      (ms.filterMap (fun m =>
+        match m.status with
+        | .contestedSafek =>
+          some ({ issur := .custom "Metzius→Geder Intake Bridge"
+                  question := s!"Contested Metzius→Geder mapping '{m.userDetail}' -> '{m.mappedGeder}': {m.justification}"
+                  citation := ⟨"Metzius→Geder Intake Bridge", s!"Poskim / human Posek must validate mapping '{m.userDetail}' -> '{m.mappedGeder}'"⟩ } : PosekBoundary)
+        | .exactGeder | .justifiedAbstraction => none)).isEmpty = false :=
+    filterMap_contested_nonempty ms m hm hstat _ (fun x hx => by simp [hx])
+  rw [hcb_ne] at hpos
+  simp only [Bool.false_eq_true, ↓reduceIte, List.mem_map] at hpos
+  rcases hpos with ⟨p0, _, rfl⟩
+  dsimp only
+  have hne : p0.result.posekBoundaries ++
+      ms.filterMap (fun m =>
+        match m.status with
+        | .contestedSafek =>
+          some ({ issur := .custom "Metzius→Geder Intake Bridge"
+                  question := s!"Contested Metzius→Geder mapping '{m.userDetail}' -> '{m.mappedGeder}': {m.justification}"
+                  citation := ⟨"Metzius→Geder Intake Bridge", s!"Poskim / human Posek must validate mapping '{m.userDetail}' -> '{m.mappedGeder}'"⟩ } : PosekBoundary)
+        | .exactGeder | .justifiedAbstraction => none) ≠ [] := by
+    intro heq
+    have h2 : (ms.filterMap (fun m =>
+        match m.status with
+        | .contestedSafek =>
+          some ({ issur := .custom "Metzius→Geder Intake Bridge"
+                  question := s!"Contested Metzius→Geder mapping '{m.userDetail}' -> '{m.mappedGeder}': {m.justification}"
+                  citation := ⟨"Metzius→Geder Intake Bridge", s!"Poskim / human Posek must validate mapping '{m.userDetail}' -> '{m.mappedGeder}'"⟩ } : PosekBoundary)
+        | .exactGeder | .justifiedAbstraction => none)) = [] := (List.append_eq_nil_iff.mp heq).2
+    rw [h2] at hcb_ne
+    cases hcb_ne
+  rw [deriveStatusTier_never_mutar_when_posek_open _ _ hne]
+  intro hc; cases hc
+
+/-- Compose multiple module `DisputeTree CertifiedStep`s into a unified multi-Siman
+`PsakReceipt`, preserving all active *shemos issur*, fine-grained `DoraisaRung`s,
+*machlokos*, *M'Mah Nafshach* collapses, and explicit TCB/scope boundaries.
+Never emits `.mutarScoped` when `moduleTrees` or `checkedDomains` is empty (H4 guard). -/
+def composeCompoundReceipt
+    (title : String)
+    (scenarioFacts : List (String × String))
+    (moduleTrees : List (DisputeTree CertifiedStep))
+    (checkedDomains : List String)
+    (uncheckedDomains : List String)
+    (assumedMetzius : List String)
+    (metziusMappings : List MetziusMapping := [])
+    (taintReasons : List String := []) : PsakReceipt :=
+  let checkedClean := checkedDomains.eraseDups
+  let uncheckedClean := (uncheckedDomains.eraseDups).filter (fun u => !checkedClean.contains u)
+  let tree := (combineCertifiedTrees moduleTrees).simplifyCertified
+  let rawPositions := tree.toCertifiedPositions []
+  let emptyScope := moduleTrees.isEmpty || checkedClean.isEmpty
+  let emptyBoundary : PosekBoundary :=
+    { issur := .custom "Audit Scope"
+      question := "No halachic modules or checked domains were evaluated — cannot certify MUTAR [SCOPED]."
+      citation := ⟨"Audit Scope Boundary", "Empty evaluation scope requires domain selection or Posek review"⟩ }
+  let positions :=
+    if emptyScope then
+      rawPositions.map fun pos =>
+        let nextRes := { pos.result with posekBoundaries := pos.result.posekBoundaries ++ [emptyBoundary] }
+        { pos with
+            result := nextRes
+            status := deriveStatusTier nextRes pos.activeFindings }
+    else rawPositions
+  let extraTaint :=
+    if emptyScope then ["No halachic modules/domains were evaluated"] else []
+  let base : PsakReceipt :=
+    { schemaVersion := 1
+      title := title
+      scenarioFacts := scenarioFacts
+      checkedDomains := checkedClean
+      uncheckedDomains := uncheckedClean
+      assumedMetzius := assumedMetzius.eraseDups
+      taintReasons := (taintReasons ++ extraTaint).eraseDups
+      positions := positions }
+  base.withMetziusMappings metziusMappings
+
+/-- **H4 Anti-Overclaiming Theorem:** Composing an empty `moduleTrees` (or empty `checkedDomains`)
+NEVER emits `.mutarScoped` — every position surfaces `.needsPosek` and `taintReasons ≠ []`! -/
+theorem composeCompoundReceipt_empty_never_mutarScoped
+    (title : String) (unchecked assumed : List String) (sf : List (String × String)) :
+    let r := composeCompoundReceipt title sf [] [] unchecked assumed
+    (∀ pos, pos ∈ r.positions → pos.status ≠ .mutarScoped) ∧ r.taintReasons ≠ [] := by
+  unfold composeCompoundReceipt PsakReceipt.withMetziusMappings
+  simp only [List.eraseDups_nil, List.isEmpty_nil, Bool.or_self, ↓reduceIte,
+             combineCertifiedTrees, List.foldl_nil, DisputeTree.simplifyCertified,
+             DisputeTree.pruneWith, DisputeTree.reduceCertified,
+             DisputeTree.toCertifiedPositions, List.map_cons, List.map_nil,
+             List.filterMap_nil, List.append_nil, List.nil_append, List.mem_singleton]
+  refine ⟨?_, ?_⟩
+  · intro pos hpos
+    subst hpos
+    decide
+  · decide
+
+def PsakReceipt.activeDisputes (r : PsakReceipt) : List DisputeMeta :=
+  (r.positions.flatMap (fun p => p.assumptions.map (fun s => s.dispute))).eraseDups
+
+def PsakReceipt.isKuliAlma (r : PsakReceipt) : Bool :=
+  match r.positions with
+  | [p] => p.assumptions.isEmpty
+  | _   => false
+
+/-! ### Deterministic Markdown *Teshuvah* Renderer -/
+
+private def repeatIndent (depth : Nat) : String :=
+  String.ofList (List.replicate (depth * 2) ' ')
+
+private def renderDerivationNodeMd (depth : Nat) : DerivationNode → String
+  | .node ruleId conclusion anchor witnesses disputesUsed premises =>
+    let pad := repeatIndent depth
+    let witnessStr :=
+      if witnesses.isEmpty then ""
+      else
+        let pairs := witnesses.map (fun kv => s!"{kv.1}={kv.2}")
+        s!" | witnesses: [{String.intercalate ", " pairs}]"
+    let disputeStr :=
+      if disputesUsed.isEmpty then ""
+      else
+        let dParts := disputesUsed.map fun ds =>
+          s!"{ds.dispute.title} -> {String.intercalate ", " ds.anchors} ({ds.label})"
+        s!" | machlokes: {String.intercalate "; " dParts}"
+    let line := s!"{pad}- **[{ruleId}]** {conclusion} _({anchor.ref})_ `{anchor.id}`{witnessStr}{disputeStr}"
+    let childLines := renderDerivationNodeListMd (depth + 1) premises
+    if childLines.isEmpty then line else line ++ "\n" ++ childLines
+where
+  renderDerivationNodeListMd (depth : Nat) : List DerivationNode → String
+    | [] => ""
+    | [x] => renderDerivationNodeMd depth x
+    | x :: xs => renderDerivationNodeMd depth x ++ "\n" ++ renderDerivationNodeListMd depth xs
+
+/-- Render a `PsakReceipt` as a deterministic, human-readable Markdown *Teshuvah*
+containing Scenario Facts, *Metzius* → *Geder* Bridge, Ruling/Active *Shemos Issur*,
+Step-by-Step Proof Tree, and Audit Boundary (TCB). -/
+def PsakReceipt.renderMarkdown (r : PsakReceipt) : String :=
+  let factsBlock :=
+    if r.scenarioFacts.isEmpty then "- _(none)_"
+    else String.intercalate "\n" (r.scenarioFacts.map (fun kv => s!"- **{kv.1}:** {kv.2}"))
+  let mappingsSection : List String :=
+    if r.metziusMappings.isEmpty then []
+    else
+      let rows := r.metziusMappings.map fun m =>
+        s!"- `{m.userDetail}` → `{m.mappedGeder}` **[{m.status.pretty}]** — {m.justification}"
+      [ "", "#### *Metzius* → *Geder* Intake Bridge" ] ++ rows
+  let disputes := r.activeDisputes
+  let disputeLine :=
+    if disputes.isEmpty then "None (*L'Kuli Alma* across all modeled *shitos*)"
+    else String.intercalate "; " (disputes.map (fun d => s!"{d.title} [{d.source}]"))
+  let posBlocks := r.positions.map fun pos =>
+    let header :=
+      if pos.assumptions.isEmpty then
+        s!"#### Position: Unconditional (*L'Kuli Alma*) — `{pos.status.pretty}`"
+      else
+        let assumps := String.intercalate " AND " (pos.assumptions.map fun ds =>
+          s!"{String.intercalate ", " ds.anchors} ({ds.label})")
+        s!"#### Position: {assumps} — `{pos.status.pretty}`"
+    let findingsBlock :=
+      if pos.activeFindings.isEmpty then
+        "- **Active Prohibitions (*Shemos Issur*):** None within checked domains"
+      else
+        let items := pos.activeFindings.map fun f =>
+          s!"  - `{f.issur.pretty}` — **{f.severity.pretty}** ({f.anchor.ref}: {f.anchor.principle})"
+        "- **Active Prohibitions (*Shemos Issur*):**\n" ++ String.intercalate "\n" items
+    let boundaryBlock :=
+      if pos.result.posekBoundaries.isEmpty then ""
+      else
+        let items := pos.result.posekBoundaries.map fun b =>
+          s!"  - **[{b.citation.source}]** {b.question}"
+        "\n- **Open *Posek* Boundaries (*Asei Lecha Rav*):**\n" ++ String.intercalate "\n" items
+    let derivBlock :=
+      if pos.derivations.isEmpty then
+        "- **Constructive Derivation (*Shakla v'Tarya*):** _(none recorded)_"
+      else
+        let derivLines := pos.derivations.map (renderDerivationNodeMd 1)
+        "- **Constructive Derivation (*Shakla v'Tarya*):**\n" ++ String.intercalate "\n" derivLines
+    header ++ "\n" ++ findingsBlock ++ boundaryBlock ++ "\n" ++ derivBlock
+  let checkedLine :=
+    if r.checkedDomains.isEmpty then "_(none)_"
+    else String.intercalate ", " r.checkedDomains
+  let uncheckedBlock :=
+    if r.uncheckedDomains.isEmpty then "  - _(none declared)_"
+    else String.intercalate "\n" (r.uncheckedDomains.map (fun u => s!"  - {u}"))
+  let metziusBlock :=
+    if r.assumedMetzius.isEmpty then "  - _(none declared)_"
+    else String.intercalate "\n" (r.assumedMetzius.map (fun m => s!"  - {m}"))
+  let taintLine :=
+    if r.taintReasons.isEmpty then
+      "No receipt-level taint flags (run `lake exe AxiomAndShitaAudit` / CI for full-environment 0-`sorry` / 0-custom-axiom check)"
+    else "TAINTED: " ++ String.intercalate "; " r.taintReasons
+  String.intercalate "\n"
+    ([ s!"## Teshuvah Receipt: {r.title}"
+     , s!"_Schema v{r.schemaVersion} | Active Machlokos: {disputeLine}_"
+     , ""
+     , "### 1. Scenario (*Metzius*)"
+     , factsBlock ] ++
+     mappingsSection ++
+     [ ""
+     , "### 2. Verified Ruling & Proof Tree"
+     , String.intercalate "\n\n" posBlocks
+     , ""
+     , "### 3. Audit Boundary (TCB & Scope)"
+     , s!"- **Checked Domains:** {checkedLine}"
+     , "- **Unchecked Domains** _(cannot weaken an `ASSUR`, but may add stricter D'Oraisa rungs or additional shemos issur with practical nafkah minahs; a `MUTAR [SCOPED]` holds ONLY within checked domains)_:"
+     , uncheckedBlock
+     , "- **Assumed *Metzius* & Model TCB:**"
+     , metziusBlock
+     , s!"- **Receipt Taint Status:** {taintLine}"
+     ])
+
+/-! ### Canonical Zero-Dependency RFC 8259 JSON Renderer -/
+
+private def hexDigit (n : Nat) : Char :=
+  match n % 16 with
+  | 0  => '0' | 1  => '1' | 2  => '2' | 3  => '3'
+  | 4  => '4' | 5  => '5' | 6  => '6' | 7  => '7'
+  | 8  => '8' | 9  => '9' | 10 => 'a' | 11 => 'b'
+  | 12 => 'c' | 13 => 'd' | 14 => 'e' | _  => 'f'
+
+/-- RFC 8259-compliant JSON character escaping (handles quotes, backslashes,
+common escapes, and all remaining U+0000–U+001F control characters). -/
+private def jsonEscapeChar (c : Char) : String :=
+  match c with
+  | '"'  => "\\\""
+  | '\\' => "\\\\"
+  | '\n' => "\\n"
+  | '\r' => "\\r"
+  | '\t' => "\\t"
+  | _    =>
+    let n := c.toNat
+    if n < 0x20 then
+      String.ofList ['\\', 'u', '0', '0', hexDigit (n / 16), hexDigit (n % 16)]
+    else
+      String.singleton c
+
+private def jsonStr (s : String) : String :=
+  "\"" ++ String.join (s.toList.map jsonEscapeChar) ++ "\""
+
+private def jsonArr (items : List String) : String :=
+  "[" ++ String.intercalate ", " items ++ "]"
+
+private def jsonObj (fields : List (String × String)) : String :=
+  "{" ++ String.intercalate ", " (fields.map (fun kv => s!"{jsonStr kv.1}: {kv.2}")) ++ "}"
+
+private def jsonKvList (kvs : List (String × String)) : String :=
+  jsonArr (kvs.map (fun kv => jsonObj [("key", jsonStr kv.1), ("value", jsonStr kv.2)]))
+
+private def MetziusMapping.renderJson (m : MetziusMapping) : String :=
+  jsonObj
+    [ ("user_detail", jsonStr m.userDetail)
+    , ("mapped_geder", jsonStr m.mappedGeder)
+    , ("status", jsonStr m.status.jsonTag)
+    , ("status_label", jsonStr m.status.pretty)
+    , ("justification", jsonStr m.justification) ]
+
+private def SourceAnchor.renderJson (a : SourceAnchor) : String :=
+  jsonObj
+    [ ("id", jsonStr a.id)
+    , ("corpus", jsonStr a.corpus.jsonTag)
+    , ("division", jsonStr a.division)
+    , ("ref", jsonStr a.ref)
+    , ("principle", jsonStr a.principle) ]
+
+private def DisputeSide.renderJson (ds : DisputeSide) : String :=
+  jsonObj
+    [ ("dispute_id", jsonStr ds.dispute.id)
+    , ("title", jsonStr ds.dispute.title)
+    , ("source", jsonStr ds.dispute.source)
+    , ("setting", if ds.setting then "true" else "false")
+    , ("label", jsonStr ds.label)
+    , ("anchors", jsonArr (ds.anchors.map jsonStr)) ]
+
+private def IssurFinding.renderJson (f : IssurFinding) : String :=
+  jsonObj
+    [ ("issur", jsonStr f.issur.jsonTag)
+    , ("issur_label", jsonStr f.issur.pretty)
+    , ("severity", jsonStr f.severity.jsonTag)
+    , ("severity_label", jsonStr f.severity.pretty)
+    , ("severity_rank", toString f.severity.rank)
+    , ("anchor", f.anchor.renderJson) ]
+
+private def PosekBoundary.renderJson (b : PosekBoundary) : String :=
+  jsonObj
+    [ ("issur", jsonStr b.issur.jsonTag)
+    , ("source", jsonStr b.citation.source)
+    , ("question", jsonStr b.question) ]
+
+private def DerivationNode.renderJson : DerivationNode → String
+  | .node ruleId conclusion anchor witnesses disputesUsed premises =>
+    jsonObj
+      [ ("rule_id", jsonStr ruleId)
+      , ("conclusion", jsonStr conclusion)
+      , ("anchor", anchor.renderJson)
+      , ("witnesses", jsonKvList witnesses)
+      , ("disputes_used", jsonArr (disputesUsed.map DisputeSide.renderJson))
+      , ("premises", jsonArr (renderJsonList premises)) ]
+where
+  renderJsonList : List DerivationNode → List String
+    | [] => []
+    | x :: xs => x.renderJson :: renderJsonList xs
+
+private def CertifiedPosition.renderJson (p : CertifiedPosition) : String :=
+  jsonObj
+    [ ("assumptions", jsonArr (p.assumptions.map DisputeSide.renderJson))
+    , ("status", jsonStr p.status.jsonTag)
+    , ("status_label", jsonStr p.status.pretty)
+    , ("ruling", jsonStr p.result.ruling.pretty)
+    , ("active_findings", jsonArr (p.activeFindings.map IssurFinding.renderJson))
+    , ("posek_boundaries", jsonArr (p.result.posekBoundaries.map PosekBoundary.renderJson))
+    , ("derivations", jsonArr (p.derivations.map DerivationNode.renderJson)) ]
+
+/-- Render a `PsakReceipt` as canonical, machine-checkable Schema v1 JSON. -/
+def PsakReceipt.renderJson (r : PsakReceipt) : String :=
+  jsonObj
+    [ ("schema_version", toString r.schemaVersion)
+    , ("title", jsonStr r.title)
+    , ("is_kuli_alma", if r.isKuliAlma then "true" else "false")
+    , ("scenario_facts", jsonKvList r.scenarioFacts)
+    , ("metzius_mappings", jsonArr (r.metziusMappings.map MetziusMapping.renderJson))
+    , ("checked_domains", jsonArr (r.checkedDomains.map jsonStr))
+    , ("unchecked_domains", jsonArr (r.uncheckedDomains.map jsonStr))
+    , ("assumed_metzius", jsonArr (r.assumedMetzius.map jsonStr))
+    , ("taint_reasons", jsonArr (r.taintReasons.map jsonStr))
+    , ("active_disputes", jsonArr (r.activeDisputes.map (fun d => jsonStr d.id)))
+    , ("positions", jsonArr (r.positions.map CertifiedPosition.renderJson)) ]
+
+/-! ### Structural Receipt Diffing (*Nafkah Minah* Explorer & CI Regression Gate) -/
+
+/-- Structural diff between two `PsakReceipt`s (`base` vs. `head`), covering
+per-position status/finding swaps, disputes, full `PosekBoundary` metadata,
+TCB/scope changes, *Metzius*→*Geder* mapping changes, taint changes, and derivation divergences. -/
+structure ReceiptDiff where
+  baseTitle : String
+  headTitle : String
+  statusChanges : List String
+  addedDisputes : List String
+  removedDisputes : List String
+  addedFindings : List String
+  removedFindings : List String
+  boundaryChanges : List String
+  scopeChanges : List String
+  taintChanges : List String
+  firstDivergingRules : List (String × String)
+  deriving DecidableEq, Repr
+
+def ReceiptDiff.hasChanges (d : ReceiptDiff) : Bool :=
+  !d.statusChanges.isEmpty || !d.addedDisputes.isEmpty || !d.removedDisputes.isEmpty ||
+    !d.addedFindings.isEmpty || !d.removedFindings.isEmpty ||
+    !d.boundaryChanges.isEmpty || !d.scopeChanges.isEmpty ||
+    !d.taintChanges.isEmpty || !d.firstDivergingRules.isEmpty
+
+private def findFirstDivergingPair : List String → List String → Option (String × String)
+  | [], [] => none
+  | x :: _, [] => some (x, "<none>")
+  | [], y :: _ => some ("<none>", y)
+  | x :: xs, y :: ys =>
+    if x == y then findFirstDivergingPair xs ys else some (x, y)
+
+private def formatPositionKey (p : CertifiedPosition) : String :=
+  if p.assumptions.isEmpty then "L'Kuli Alma"
+  else String.intercalate " & " (p.assumptions.map (fun ds => s!"{ds.dispute.id}={ds.setting}"))
+
+private def formatPositionStatus (p : CertifiedPosition) : String :=
+  s!"[{formatPositionKey p}] {p.status.pretty}"
+
+private def formatFindingSummary (posKey : String) (f : IssurFinding) : String :=
+  s!"[{posKey}] {f.issur.pretty} [{f.severity.pretty}] ({f.anchor.id})"
+
+private def formatBoundarySummary (posKey : String) (b : PosekBoundary) : String :=
+  s!"[{posKey}] {b.issur.pretty} ({b.citation.source}): {b.question}"
+
+/-- Compare two `PsakReceipt`s structurally across per-position status tiers,
+per-position active *shemos issur*, active *machlokos*, full `PosekBoundary`s,
+TCB/scope/mapping lists, taint flags, and derivation rule sequences. -/
+def diffReceipts (base head : PsakReceipt) : ReceiptDiff :=
+  let baseStatuses := base.positions.map formatPositionStatus
+  let headStatuses := head.positions.map formatPositionStatus
+  let statusChanges :=
+    if baseStatuses == headStatuses then []
+    else [s!"base={String.intercalate "; " baseStatuses} -> head={String.intercalate "; " headStatuses}"]
+  let baseDisps := base.activeDisputes.map (fun d => d.id)
+  let headDisps := head.activeDisputes.map (fun d => d.id)
+  let addedDisputes := headDisps.filter (fun id => !baseDisps.contains id)
+  let removedDisputes := baseDisps.filter (fun id => !headDisps.contains id)
+  let baseFindings := base.positions.flatMap (fun p =>
+    let k := formatPositionKey p
+    p.activeFindings.map (formatFindingSummary k))
+  let headFindings := head.positions.flatMap (fun p =>
+    let k := formatPositionKey p
+    p.activeFindings.map (formatFindingSummary k))
+  let addedFindings := headFindings.filter (fun s => !baseFindings.contains s)
+  let removedFindings := baseFindings.filter (fun s => !headFindings.contains s)
+  let baseBounds := base.positions.flatMap (fun p =>
+    let k := formatPositionKey p
+    p.result.posekBoundaries.map (formatBoundarySummary k))
+  let headBounds := head.positions.flatMap (fun p =>
+    let k := formatPositionKey p
+    p.result.posekBoundaries.map (formatBoundarySummary k))
+  let boundaryChanges :=
+    if baseBounds == headBounds then []
+    else [s!"base={String.intercalate "; " baseBounds} -> head={String.intercalate "; " headBounds}"]
+  let scopeChanges : List String :=
+    (if base.checkedDomains == head.checkedDomains then []
+     else [s!"checkedDomains changed"]) ++
+    (if base.uncheckedDomains == head.uncheckedDomains then []
+     else [s!"uncheckedDomains changed"]) ++
+    (if base.assumedMetzius == head.assumedMetzius then []
+     else [s!"assumedMetzius changed"]) ++
+    (if base.metziusMappings == head.metziusMappings then []
+     else [s!"metziusMappings changed"])
+  let taintChanges : List String :=
+    if base.taintReasons == head.taintReasons then []
+    else [s!"base=[{String.intercalate ", " base.taintReasons}] -> head=[{String.intercalate ", " head.taintReasons}]"]
+  let baseRules := base.positions.flatMap (fun p => p.derivations.flatMap DerivationNode.collectRuleIds)
+  let headRules := head.positions.flatMap (fun p => p.derivations.flatMap DerivationNode.collectRuleIds)
+  let firstDivergingRules :=
+    match findFirstDivergingPair baseRules headRules with
+    | none => []
+    | some pair => [pair]
+  { baseTitle := base.title
+    headTitle := head.title
+    statusChanges := statusChanges
+    addedDisputes := addedDisputes
+    removedDisputes := removedDisputes
+    addedFindings := addedFindings
+    removedFindings := removedFindings
+    boundaryChanges := boundaryChanges
+    scopeChanges := scopeChanges
+    taintChanges := taintChanges
+    firstDivergingRules := firstDivergingRules }
+
+/-- Render a `ReceiptDiff` as a concise Markdown *Nafkah Minah* / Regression report. -/
+def ReceiptDiff.renderMarkdown (d : ReceiptDiff) : String :=
+  if !d.hasChanges then
+    s!"### Receipt Diff: `{d.baseTitle}` vs. `{d.headTitle}`\n- No halachic, TCB, or derivation differences."
+  else
+    let lines : List String :=
+      [ s!"### Receipt Diff (*Nafkah Minah*): `{d.baseTitle}` vs. `{d.headTitle}`" ] ++
+      (d.statusChanges.map (fun s => s!"- **Status Change:** {s}")) ++
+      (d.addedFindings.map (fun s => s!"- **Added Prohibition:** + {s}")) ++
+      (d.removedFindings.map (fun s => s!"- **Removed Prohibition:** - {s}")) ++
+      (d.addedDisputes.map (fun s => s!"- **Added Active Machlokes:** + {s}")) ++
+      (d.removedDisputes.map (fun s => s!"- **Removed Active Machlokes:** - {s}")) ++
+      (d.boundaryChanges.map (fun s => s!"- **Posek Boundary Change:** {s}")) ++
+      (d.scopeChanges.map (fun s => s!"- **Scope / TCB Change:** {s}")) ++
+      (d.taintChanges.map (fun s => s!"- **Taint Change:** {s}")) ++
+      (d.firstDivergingRules.map (fun p => s!"- **First Diverging Proof Step:** `{p.1}` vs. `{p.2}`"))
+    String.intercalate "\n" lines
+
 end HalachaLib

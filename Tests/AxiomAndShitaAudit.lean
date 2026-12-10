@@ -1,13 +1,15 @@
 import Lean
 import HalachaLib
+import Tests.GoldenTeshuvos
+import Cli.AskPsakLib
 
 /-!
 # `Tests.AxiomAndShitaAudit` — Automatic Full-Environment Axiom Audit & Multi-Siman CLI
 
 1. **Automatic Compile-Time Axiom Audit** (`Lean.collectAxioms` over the entire `Environment`):
-   Scans EVERY theorem and definition in the `HalachaLib` namespace automatically—no
-   manual allowlist that can go stale! Fails compilation if ANY declaration depends on
-   `sorryAx`, `Lean.trustCompiler`, or any non-standard custom axiom.
+   Scans EVERY theorem and definition in the `HalachaLib`, `Tests`, and `Cli` namespaces
+   automatically—no manual allowlist that can go stale! Fails compilation if ANY declaration
+   depends on `sorryAx`, `Lean.trustCompiler`, or any non-standard custom axiom.
 2. **Uniform Dispute-Driven CLI (`main`)**:
    Demonstrates Siman 87 (*Basar B'Chalav* + *BasicKashrus*), *Chanan* (YD 92:1–4),
    Multi-Ingredient *Ta'aruvos* (YD 98–101), and *Nat bar Nat* + *Davar Charif*
@@ -26,7 +28,7 @@ def allowedAxioms : List Name :=
 
 private def isProjectDecl (nm : Name) : Bool :=
   let userNm := (privateToUserName? nm).getD nm
-  (userNm.getRoot == `HalachaLib || userNm.getRoot == `Tests) &&
+  (userNm.getRoot == `HalachaLib || userNm.getRoot == `Tests || userNm.getRoot == `Cli) &&
     !userNm.isInternal && !userNm.isInternalDetail
 
 /-- **Trace-Guided Scalability & Short-Circuiting Verification:**
@@ -64,6 +66,63 @@ theorem Tests.disputeTree_scalability_and_short_circuit_audit :
     compoundShortCircuit.branchCount = 0 ∧
     compoundShortCircuit.toResolution.isKuliAlma = true ∧
     (compoundShortCircuit.toResolution.positions.map (fun p => p.result.receipts.length)) = [2] := by
+  decide
+
+/-- **Phase 1 Receipt, Fine-Grained Severity & Blind-Audit Regression Suite:**
+1. Blood in milk eating surfaces `.assurFloor (.doraisa .kares)` (strictly higher than pork's `.lav`).
+2. Almond milk without *Heker* vs. with *Heker* produces a non-empty `ReceiptDiff` showing
+   the exact *nafkah minah* (`ASSUR [FLOOR: D'Rabbanan]` → `MUTAR [SCOPED]`) and diverging proof step.
+3. Rennet *Zeh V'Zeh Gorem* with `.safek` sufficiency + 60× milk surfaces `.needsPosek (some (.doraisa .lav))`.
+4. Pork in milk *hana'ah* surfaces `.mutarScoped` (NEVER an unqualified `MUTAR`).
+5. **H1 Regression (*M'Mah Nafshach*):** Chicken + raw whey collapses *L'Kuli Alma* while preserving
+   all 3 module derivations via `Core.kuli_alma_convergence` (never dropping Siman 87).
+6. **H4 Regression:** Zero forbidden rennet volume with `.vadaiFalse` returns `.mutarScoped` (`neveilah_zero_vol`).
+7. **M4 Regression:** Beef + raw whey eaten cold collapses *L'Kuli Alma* (`isKuliAlma = true`).
+8. **M5 Regression:** Tainting a receipt is always caught by `diffReceipts`. -/
+theorem Tests.phase1_siman87_severity_and_status_audit :
+    let porkInMilk : FoodMixture :=
+      ⟨⟨.behemahTemeah, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let bloodInMilk : FoodMixture :=
+      ⟨⟨.behemahTehorah .shor, .blood⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let rPorkEat := evalSiman87Receipt "pork-eat" porkInMilk (.eat (.cooked .fire))
+    let rPorkBen := evalSiman87Receipt "pork-ben" porkInMilk (.benefit (.cooked .fire))
+    let rBloodEat := evalSiman87Receipt "blood-eat" bloodInMilk (.eat (.cooked .fire))
+    let rRennetSafek := evalSiman87RennetReceipt "rennet-safek" .forbiddenStomachSkinNeveilah 1000 10 true .safek
+    let rRennetZero := evalSiman87RennetReceipt "rennet-zero" .forbiddenStomachSkinNeveilah 1000 0 true .vadaiFalse
+    (rPorkEat.positions.map (·.status)) = [.assurFloor (.doraisa .lav)] ∧
+    (rBloodEat.positions.map (·.status)) = [.assurFloor (.doraisa .kares)] ∧
+    (rPorkBen.positions.map (·.status)) = [.mutarScoped] ∧
+    (rRennetSafek.positions.map (·.status)) = [.needsPosek (some (.doraisa .lav))] ∧
+    (rRennetZero.positions.map (·.status)) = [.mutarScoped] := by
+  decide
+
+theorem Tests.phase1_siman87_mmah_nafshach_and_kuli_alma_audit :
+    let chickenRawWhey : FoodMixture :=
+      ⟨⟨.ofTahor, .flesh⟩, .rawWheyNesiuvai, false, .bdieved⟩
+    let beefRawWheyCold : FoodMixture :=
+      ⟨⟨.behemahTehorah .shor, .flesh⟩, .rawWheyNesiuvai, false, .bdieved⟩
+    let rChickenWhey := evalSiman87Receipt "chicken-whey" chickenRawWhey (.eat (.cooked .fire))
+    let rBeefWheyCold := evalSiman87Receipt "beef-whey-cold" beefRawWheyCold (.eat .cold)
+    rChickenWhey.isKuliAlma = true ∧
+    (rChickenWhey.positions.map (fun p => p.derivations.length)) = [3] ∧
+    "Core.kuli_alma_convergence" ∈ (rChickenWhey.positions.flatMap (fun p => p.derivations.flatMap DerivationNode.collectRuleIds)) ∧
+    rBeefWheyCold.isKuliAlma = true := by
+  decide
+
+set_option maxRecDepth 4096 in
+theorem Tests.phase1_siman87_receipt_diff_audit :
+    let porkInMilk : FoodMixture :=
+      ⟨⟨.behemahTemeah, .flesh⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let almondNoHeker : FoodMixture :=
+      ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, false, .lchatchila⟩
+    let almondWithHeker : FoodMixture :=
+      ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩
+    let rPorkEat := evalSiman87Receipt "pork-eat" porkInMilk (.eat (.cooked .fire))
+    let rAlmondNo := evalSiman87Receipt "almond-no" almondNoHeker (.eat (.cooked .fire))
+    let rAlmondYes := evalSiman87Receipt "almond-yes" almondWithHeker (.eat (.cooked .fire))
+    (diffReceipts rAlmondNo rAlmondYes).hasChanges = true ∧
+    (diffReceipts rAlmondNo rAlmondNo).hasChanges = false ∧
+    (diffReceipts rPorkEat { rPorkEat with taintReasons := ["partial-scope"] }).hasChanges = true := by
   decide
 
 #eval show MetaM Unit from do
@@ -203,3 +262,32 @@ def main : IO Unit := do
     compoundTwoDisputes.toResolution)
   IO.println (renderResolution "C2. Multi-Siman D'Oraisa Short-Circuit (YD 79 + 87:6 + 92:4 + 95:2): collapses 3 disputes to L'Kuli Alma"
     compoundDoraisaShortCircuit.toResolution)
+
+  -- Phase 1 Showcase: Proof-Carrying Siman 87 Teshuvah Receipts (Markdown + JSON + Diff)
+  let bloodInMilk : FoodMixture :=
+    ⟨⟨.behemahTehorah .shor, .blood⟩, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+  let almondNoHeker : FoodMixture :=
+    ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, false, .lchatchila⟩
+  let almondWithHeker : FoodMixture :=
+    ⟨⟨.behemahTehorah .shor, .flesh⟩, .pareveSubstitute, true, .lchatchila⟩
+
+  let rPorkEat := evalSiman87Receipt "R1. Pork cooked in kosher cow milk — EATING" porkInMilk (.eat (.cooked .fire))
+  let rBloodEat := evalSiman87Receipt "R2. Cow blood cooked in kosher cow milk — EATING (Kares vs. Lav rung)" bloodInMilk (.eat (.cooked .fire))
+  let rMaleMilk := evalSiman87Receipt "R3. Beef cooked in male animal milk (Chalav Zachar, YD 87:6)" beefInMaleMilk (.eat (.cooked .fire))
+  let rAlmondNoHeker := evalSiman87Receipt "R4a. Beef cooked in almond milk WITHOUT Heker (Rema YD 87:3)" almondNoHeker (.eat (.cooked .fire))
+  let rAlmondWithHeker := evalSiman87Receipt "R4b. Beef cooked in almond milk WITH visible almonds Heker (Rema YD 87:3)" almondWithHeker (.eat (.cooked .fire))
+  let rRennetSafek := evalSiman87RennetReceipt "R5. Cheese set with neveilah rennet + permitted coagulant (Safek sufficiency, 60x met — YD 87:11)"
+    .forbiddenStomachSkinNeveilah 1000 10 true .safek
+
+  IO.println "\n==================== PHASE 1: PROOF-CARRYING TESHUVAH RECEIPTS (SIMAN 87) ====================\n"
+  IO.println rPorkEat.renderMarkdown
+  IO.println ""
+  IO.println rBloodEat.renderMarkdown
+  IO.println ""
+  IO.println rMaleMilk.renderMarkdown
+  IO.println ""
+  IO.println rRennetSafek.renderMarkdown
+  IO.println ""
+  IO.println (diffReceipts rAlmondNoHeker rAlmondWithHeker).renderMarkdown
+  IO.println "\n--- Canonical JSON Receipt (R2: Blood in Milk — Kares Rung) ---"
+  IO.println rBloodEat.renderJson
