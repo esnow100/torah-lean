@@ -548,6 +548,8 @@ def check_spec_import_boundary(root: Path, files: Optional[List[Path]] = None) -
                 if (
                     mod == "HalachaLib.Proofs"
                     or mod.startswith("HalachaLib.Proofs.")
+                    or mod == "HalachaLib.Pipelines"
+                    or mod.startswith("HalachaLib.Pipelines.")
                     or mod == "Tests"
                     or mod.startswith("Tests.")
                     or mod == "Cli"

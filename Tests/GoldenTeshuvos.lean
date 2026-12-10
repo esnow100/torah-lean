@@ -2,16 +2,20 @@ import HalachaLib.Core
 import HalachaLib.Ontology
 import HalachaLib.YorehDeah.Siman87
 import HalachaLib.YorehDeah.Siman88
-import HalachaLib.YorehDeah.Taaruvos
-import HalachaLib.YorehDeah.NatBarNat
-import HalachaLib.YorehDeah.CompoundPsak
+import HalachaLib.YorehDeah.Siman92
+import HalachaLib.YorehDeah.Siman95
+import HalachaLib.YorehDeah.Siman96
+import HalachaLib.Pipelines.BaselineKashrus
+import HalachaLib.Pipelines.PotBitul
+import HalachaLib.Pipelines.UtensilTransfer
+import HalachaLib.Pipelines.CompoundPsak
 
 /-!
 # `Tests.GoldenTeshuvos` — Compile-Time Audited Golden *She'eilos* Benchmark (16 Theorems, G1–G16)
 
 Externally grounded regression suite verifying proof-carrying 4-part `PsakReceipt`s
 across Yoreh De'ah Simanim 66, 79, 81, 87, 88, 92, 95–96, 98–101, 103, and Multi-Siman
-compound kitchen scenarios (`CompoundPsak`).
+compound kitchen scenarios (`Pipelines.CompoundPsak`).
 
 Every theorem in this module is reduced directly in Lean 4's kernel via `decide`
 (ZERO `native_decide`, ZERO `sorry`, ZERO custom axioms) and audited automatically
@@ -21,12 +25,13 @@ by `Tests.AxiomAndShitaAudit` via `Lean.collectAxioms`.
 namespace Tests.GoldenTeshuvos
 
 open HalachaLib
-open HalachaLib.Issurim
+open HalachaLib.Pipelines.BaselineKashrus
 open HalachaLib.YorehDeah.Siman87
 open HalachaLib.YorehDeah.Siman88
-open HalachaLib.YorehDeah.Taaruvos
-open HalachaLib.YorehDeah.NatBarNat
-open HalachaLib.YorehDeah.CompoundPsak
+open HalachaLib.YorehDeah.Siman92
+open HalachaLib.Pipelines.PotBitul
+open HalachaLib.Pipelines.UtensilTransfer
+open HalachaLib.Pipelines.CompoundPsak
 
 /-- **G1 (SA YD 87:5 vs. Shach s.k. 10 & Taz/Maharshal s.k. 6 `מעורה בגידין` + Yolk-Only *L'Kuli Alma*):**
 1. An unlaid egg with complete white + yolk still attached to the hen's sinews (`attachedToGidin = true`)

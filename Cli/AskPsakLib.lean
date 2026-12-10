@@ -3,23 +3,24 @@ import HalachaLib
 /-!
 # `Cli.AskPsak` — Zero-Dependency Deterministic *Halacha* Query & Receipt CLI
 
-Evaluates structured Yoreh De'ah scenarios (`siman87`, `siman88`, `chanan`, `natbarnat`) and
+Evaluates structured Yoreh De'ah scenarios (`siman87`, `siman88`, `siman92`, `siman95`) and
 built-in presets (`--preset <name>`), emitting proof-carrying 4-part `PsakReceipt`s
 in Markdown (`--format md`, default) or canonical Schema v1 JSON (`--format json`).
 
 Also provides `--smoke` for CI verification of all 9 built-in presets across
-Simanim 87, 88, 92, 95–96, and Multi-Siman `CompoundPsak`.
+Simanim 66, 79, 81, 87, 88, 92, 95, 96, 98–101, 103, and Multi-Siman `Pipelines.CompoundPsak`.
 -/
 
 namespace Cli.AskPsak
 
 open HalachaLib
-open HalachaLib.Issurim
+open HalachaLib.Pipelines.BaselineKashrus
 open HalachaLib.YorehDeah.Siman87
 open HalachaLib.YorehDeah.Siman88
-open HalachaLib.YorehDeah.Taaruvos
-open HalachaLib.YorehDeah.NatBarNat
-open HalachaLib.YorehDeah.CompoundPsak
+open HalachaLib.YorehDeah.Siman92
+open HalachaLib.Pipelines.PotBitul
+open HalachaLib.Pipelines.UtensilTransfer
+open HalachaLib.Pipelines.CompoundPsak
 
 /-! ## Output Format & Minimal JSON Escaping for Diff Wrapper -/
 
@@ -376,10 +377,10 @@ private def runSiman87 (args : List String) : Except String String := do
   let r := (evalSiman87Receipt opts.title mix opts.action).withMetziusMappings opts.mappings
   pure (renderReceipt opts.format r)
 
-/-! ## `chanan` Subcommand -/
+/-! ## `siman92` Subcommand (Chanan, YD 92:1–4) -/
 
-private structure ChananOpts where
-  title    : String := "Chanan (YD 92:1–4) Structured Query"
+private structure Siman92Opts where
+  title    : String := "Siman 92 (Chanan, YD 92:1–4) Structured Query"
   dropVol  : Nat := 2
   pieceVol : Nat := 50
   potVol   : Nat := 1000
@@ -395,41 +396,41 @@ private def parseDropIssurKind (val : String) : Except String DropIssurKind :=
   | "other" => .ok .otherTorahIssur
   | other   => .error s!"Invalid --issur '{other}' (expected: bbc | other)"
 
-private def parseChananArgs : List String → ChananOpts → Except String ChananOpts
+private def parseSiman92Args : List String → Siman92Opts → Except String Siman92Opts
   | [], opts => .ok opts
   | "--title" :: val :: rest, opts =>
-    parseChananArgs rest { opts with title := val }
+    parseSiman92Args rest { opts with title := val }
   | "--drop-vol" :: val :: rest, opts => do
     let n ← parseNatFlag "--drop-vol" val
-    parseChananArgs rest { opts with dropVol := n }
+    parseSiman92Args rest { opts with dropVol := n }
   | "--piece-vol" :: val :: rest, opts => do
     let n ← parseNatFlag "--piece-vol" val
-    parseChananArgs rest { opts with pieceVol := n }
+    parseSiman92Args rest { opts with pieceVol := n }
   | "--pot-vol" :: val :: rest, opts => do
     let n ← parseNatFlag "--pot-vol" val
-    parseChananArgs rest { opts with potVol := n }
+    parseSiman92Args rest { opts with potVol := n }
   | "--stirred" :: val :: rest, opts => do
     let b ← parseBoolFlag "--stirred" val
-    parseChananArgs rest { opts with stirred := b }
+    parseSiman92Args rest { opts with stirred := b }
   | "--hefsed" :: val :: rest, opts => do
     let b ← parseBoolFlag "--hefsed" val
-    parseChananArgs rest { opts with hefsed := b }
+    parseSiman92Args rest { opts with hefsed := b }
   | "--issur" :: val :: rest, opts => do
     let k ← parseDropIssurKind val
-    parseChananArgs rest { opts with issur := k }
+    parseSiman92Args rest { opts with issur := k }
   | "--map" :: val :: rest, opts => do
     let m ← parseMetziusMapping val
-    parseChananArgs rest { opts with mappings := opts.mappings ++ [m] }
+    parseSiman92Args rest { opts with mappings := opts.mappings ++ [m] }
   | "--format" :: val :: rest, opts => do
     let f ← parseFormat val
-    parseChananArgs rest { opts with format := f }
+    parseSiman92Args rest { opts with format := f }
   | [flag], _ =>
-    .error s!"Missing value for flag '{flag}' in `chanan`"
+    .error s!"Missing value for flag '{flag}' in `siman92`"
   | flag :: _, _ =>
-    .error s!"Unknown flag '{flag}' for `chanan`"
+    .error s!"Unknown flag '{flag}' for `siman92`"
 
-private def runChanan (args : List String) : Except String String := do
-  let opts ← parseChananArgs args {}
+private def runSiman92 (args : List String) : Except String String := do
+  let opts ← parseSiman92Args args {}
   let sc : ChananDropScenario :=
     { dropKind := opts.issur
       dropVol := opts.dropVol
@@ -440,10 +441,10 @@ private def runChanan (args : List String) : Except String String := do
   let r := (evalChananReceipt opts.title sc).withMetziusMappings opts.mappings
   pure (renderReceipt opts.format r)
 
-/-! ## `natbarnat` Subcommand -/
+/-! ## `siman95` Subcommand (Nat bar Nat / Charif / Eino Ben Yomo, YD 95–96, 103) -/
 
-private structure NatBarNatOpts where
-  title      : String := "Nat bar Nat (YD 95–96, 103) Structured Query"
+private structure Siman95Opts where
+  title      : String := "Siman 95–96 & 103 (Nat bar Nat / Utensil Transfer) Structured Query"
   potFlavor  : FlavorStatus := .dairy
   benYomo    : Bool := true
   residue    : Bool := false
@@ -462,44 +463,44 @@ private def parseFlavorStatus (flag val : String) : Except String FlavorStatus :
   | "nonkosher" => .ok (.nonKosherIssur .maachalosAsuros)
   | other       => .error s!"Invalid {flag} '{other}' (expected: pareve | meat | dairy | nonkosher)"
 
-private def parseNatBarNatArgs : List String → NatBarNatOpts → Except String NatBarNatOpts
+private def parseSiman95Args : List String → Siman95Opts → Except String Siman95Opts
   | [], opts => .ok opts
   | "--title" :: val :: rest, opts =>
-    parseNatBarNatArgs rest { opts with title := val }
+    parseSiman95Args rest { opts with title := val }
   | "--pot-flavor" :: val :: rest, opts => do
     let fl ← parseFlavorStatus "--pot-flavor" val
-    parseNatBarNatArgs rest { opts with potFlavor := fl }
+    parseSiman95Args rest { opts with potFlavor := fl }
   | "--ben-yomo" :: val :: rest, opts => do
     let b ← parseBoolFlag "--ben-yomo" val
-    parseNatBarNatArgs rest { opts with benYomo := b }
+    parseSiman95Args rest { opts with benYomo := b }
   | "--residue" :: val :: rest, opts => do
     let b ← parseBoolFlag "--residue" val
-    parseNatBarNatArgs rest { opts with residue := b }
+    parseSiman95Args rest { opts with residue := b }
   | "--charif" :: val :: rest, opts => do
     let b ← parseBoolFlag "--charif" val
-    parseNatBarNatArgs rest { opts with charif := b }
+    parseSiman95Args rest { opts with charif := b }
   | "--eaten-with" :: val :: rest, opts => do
     let fl ← parseFlavorStatus "--eaten-with" val
-    parseNatBarNatArgs rest { opts with eatenWith := fl }
+    parseSiman95Args rest { opts with eatenWith := fl }
   | "--cooked-with" :: val :: rest, opts => do
     let b ← parseBoolFlag "--cooked-with" val
-    parseNatBarNatArgs rest { opts with cookedWith := b }
+    parseSiman95Args rest { opts with cookedWith := b }
   | "--ctx" :: val :: rest, opts => do
     let c ← parseRulingContext val
-    parseNatBarNatArgs rest { opts with ctx := c }
+    parseSiman95Args rest { opts with ctx := c }
   | "--map" :: val :: rest, opts => do
     let m ← parseMetziusMapping val
-    parseNatBarNatArgs rest { opts with mappings := opts.mappings ++ [m] }
+    parseSiman95Args rest { opts with mappings := opts.mappings ++ [m] }
   | "--format" :: val :: rest, opts => do
     let f ← parseFormat val
-    parseNatBarNatArgs rest { opts with format := f }
+    parseSiman95Args rest { opts with format := f }
   | [flag], _ =>
-    .error s!"Missing value for flag '{flag}' in `natbarnat`"
+    .error s!"Missing value for flag '{flag}' in `siman95`"
   | flag :: _, _ =>
-    .error s!"Unknown flag '{flag}' for `natbarnat`"
+    .error s!"Unknown flag '{flag}' for `siman95`"
 
-private def runNatBarNat (args : List String) : Except String String := do
-  let opts ← parseNatBarNatArgs args {}
+private def runSiman95 (args : List String) : Except String String := do
+  let opts ← parseSiman95Args args {}
   let u : Utensil := ⟨opts.potFlavor, opts.benYomo, opts.residue⟩
   let r := (evalNatBarNatReceipt opts.title u opts.charif opts.eatenWith opts.ctx opts.cookedWith).withMetziusMappings opts.mappings
   pure (renderReceipt opts.format r)
@@ -697,8 +698,8 @@ private def usageText : String :=
     , "  lake exe AskPsak --preset <name> [--format md|json]"
     , "  lake exe AskPsak siman87   [flags...]"
     , "  lake exe AskPsak siman88   [flags...]"
-    , "  lake exe AskPsak chanan    [flags...]"
-    , "  lake exe AskPsak natbarnat [flags...]"
+    , "  lake exe AskPsak siman92   [flags...]"
+    , "  lake exe AskPsak siman95   [flags...]"
     , ""
     , "PRESETS (--preset <name>):"
     , "  egg-meorah-bgidin   YD 87:5 unlaid egg (white+yolk, attached to sinews) + cow milk (SA vs. Shach/Taz)"
@@ -712,7 +713,7 @@ private def usageText : String :=
     , "  compound-kitchen    Multi-Siman receipt: YD 87 oat milk + YD 95 utensil + Metzius→Geder bridge"
     , ""
     , "STRUCTURED QUERY FLAGS:"
-    , "  siman87:"
+    , "  siman87 (Basar B'Chalav + YD 66/79/81):"
     , "    --title <str>"
     , "    --meat-kind <cow|sheep|goat|nonkosher|chayah|poultry|fish|locust|human>"
     , "    --meat-part <flesh|shalil|structural|blood|egg_finished|egg_yolk_only|egg_unlaid>"
@@ -723,7 +724,7 @@ private def usageText : String :=
     , "    --map \"<userDetail>|<mappedGeder>|<exact|justified|safek>|<justification>\" (repeatable)"
     , "    --format <md|json> (default: md)"
     , ""
-    , "  siman88:"
+    , "  siman88 (Table Heker, YD 88:1–2):"
     , "    --title <str>  --role <eating|prep>  --meat <none|livestock|chayah_of|pareve_fish>"
     , "    --dairy <none|dairy>  --diners <single|strangers|acquainted|strict_non_siblings> (default: single)"
     , "    --heker <none|tablecloths|unused_bread|eaten_bread|unusual_vessel|unusual_object|usual_object>"
@@ -731,11 +732,11 @@ private def usageText : String :=
     , "    --map \"<userDetail>|<mappedGeder>|<exact|justified|safek>|<justification>\" (repeatable)"
     , "    --format <md|json> (default: md)"
     , ""
-    , "  chanan:"
+    , "  siman92 (Chanan, YD 92:1–4):"
     , "    --title <str>  --drop-vol <nat>  --piece-vol <nat>  --pot-vol <nat>"
     , "    --stirred <true|false>  --hefsed <true|false>  --issur <bbc|other>  --format <md|json>"
     , ""
-    , "  natbarnat:"
+    , "  siman95 (Nat bar Nat / Charif / Eino Ben Yomo, YD 95–96, 103):"
     , "    --title <str>  --pot-flavor <pareve|meat|dairy|nonkosher>  --ben-yomo <true|false>"
     , "    --residue <true|false>  --charif <true|false>  --eaten-with <pareve|meat|dairy|nonkosher>"
     , "    --cooked-with <true|false>  --ctx <lchatchila|bdieved>  --format <md|json>"
@@ -748,8 +749,8 @@ private def usageText : String :=
     , "    --milk cow --action eat_cold --ctx lchatchila \\"
     , "    --map \"egg attached to sinews (מעורה בגידין)|UnlaidEggState.attachedToGidin=true|exact|Explicit SA YD 87:5 geder\""
     , "  lake exe AskPsak siman88 --role eating --meat livestock --dairy dairy --diners acquainted --heker unusual_vessel"
-    , "  lake exe AskPsak chanan --drop-vol 2 --piece-vol 50 --pot-vol 1000 --stirred false --issur other"
-    , "  lake exe AskPsak natbarnat --pot-flavor dairy --ben-yomo true --charif true --eaten-with meat --ctx lchatchila" ]
+    , "  lake exe AskPsak siman92 --drop-vol 2 --piece-vol 50 --pot-vol 1000 --stirred false --issur other"
+    , "  lake exe AskPsak siman95 --pot-flavor dairy --ben-yomo true --charif true --eaten-with meat --ctx lchatchila" ]
 
 def mainEntry (args : List String) : IO UInt32 := do
   match args with
@@ -774,16 +775,16 @@ def mainEntry (args : List String) : IO UInt32 := do
     | .error err =>
       IO.eprintln s!"Error: {err}\nRun `lake exe AskPsak --help` for usage."
       return 1
-  | "chanan" :: rest =>
-    match runChanan rest with
+  | "siman92" :: rest =>
+    match runSiman92 rest with
     | .ok out =>
       IO.println out
       return 0
     | .error err =>
       IO.eprintln s!"Error: {err}\nRun `lake exe AskPsak --help` for usage."
       return 1
-  | "natbarnat" :: rest =>
-    match runNatBarNat rest with
+  | "siman95" :: rest =>
+    match runSiman95 rest with
     | .ok out =>
       IO.println out
       return 0

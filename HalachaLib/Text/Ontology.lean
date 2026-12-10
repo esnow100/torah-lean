@@ -84,4 +84,29 @@ def FoodMixture.toScenarioFacts (mix : FoodMixture) (act : MixtureAction) : List
   , ("Context", mix.ctx.pretty)
   , ("Visible Heker Present", if mix.hasHeker then "Yes" else "No") ]
 
+/-! ## Utensil & Cooked-Pot Display Helpers (Rule A Exhaustive) -/
+
+def FlavorKind.pretty : FlavorKind → String
+  | .pareve             => "pareve"
+  | .meat               => "meat (basar)"
+  | .dairy              => "dairy (chalav)"
+  | .nonKosherIssur iss => s!"non-kosher ({iss.pretty})"
+
+def Utensil.pretty (u : Utensil) : String :=
+  let age := if u.benYomo then "Ben Yomo (<=24h)" else "Eino Ben Yomo (>24h)"
+  let clean := if u.hasActualResidueBein then "dirty (actual residue b'ein)" else "clean (no residue)"
+  s!"{u.absorbed.pretty} utensil [{age}, {clean}]"
+
+def TransferredFlavor.pretty : TransferredFlavor → String
+  | .none                         => "none (pareve)"
+  | .directResidue k              => s!"direct residue b'ein ({k.pretty})"
+  | .fullDegreeFromCharif k       => s!"full-degree flavor via Davar Charif ({k.pretty})"
+  | .secondDegreeNatBarNat k      => s!"second-degree Nat bar Nat ({k.pretty})"
+  | .lifgamStale k                => s!"stale / impaired Nat Lifgam ({k.pretty})"
+
+def IngredientStatus.pretty : IngredientStatus → String
+  | .permitted => "permitted"
+  | .forbidden iss .doraisa   => s!"forbidden ({iss.pretty}, D'Oraisa)"
+  | .forbidden iss .derabanan => s!"forbidden ({iss.pretty}, D'Rabbanan)"
+
 end HalachaLib

@@ -1,19 +1,23 @@
 import HalachaLib.Core
 import HalachaLib.Ontology
 import HalachaLib.Text.Ontology
-import HalachaLib.Issurim.BasicKashrus
+import HalachaLib.Pipelines.BaselineKashrus
 import HalachaLib.YorehDeah.Siman87
-import HalachaLib.YorehDeah.Taaruvos
-import HalachaLib.YorehDeah.NatBarNat
+import HalachaLib.YorehDeah.Siman88
+import HalachaLib.YorehDeah.Siman92
+import HalachaLib.Pipelines.PotBitul
+import HalachaLib.Pipelines.UtensilTransfer
 
 /-!
-# `HalachaLib.YorehDeah.CompoundPsak` — Multi-Siman Compound Kitchen *Psak* Receipt Composer
+# `HalachaLib.Pipelines.CompoundPsak` — Multi-Siman Compound Kitchen *Psak* Receipt Composer
 
 Composes proof-carrying `DisputeTree CertifiedStep` evaluators across:
-- `HalachaLib.Issurim.BasicKashrus` (SA YD 66, 79, 81)
+- `HalachaLib.Pipelines.BaselineKashrus` (SA YD 66, 79, 81)
 - `HalachaLib.YorehDeah.Siman87` (SA & Rema YD 87:1–9)
-- `HalachaLib.YorehDeah.NatBarNat` (SA & Rema YD 95–96, 103)
-- `HalachaLib.YorehDeah.Taaruvos` (SA & Rema YD 92:1–4 *Chanan* & SA YD 98–101 *Bitul b'Shishim*)
+- `HalachaLib.YorehDeah.Siman88` (SA & Rema YD 88:1–2 *Table Heker*)
+- `HalachaLib.YorehDeah.Siman92` (SA & Rema YD 92:1–4 *Chanan*)
+- `HalachaLib.Pipelines.UtensilTransfer` (SA & Rema YD 95, 96, 103)
+- `HalachaLib.Pipelines.PotBitul` (SA YD 98, 99, 100, 101 *Bitul b'Shishim*)
 
 into a single unified 4-part `PsakReceipt` via `composeCompoundReceipt`, preserving:
 1. Every active *shem issur* and fine-grained `DoraisaRung` (*Kares* > *Lav* > *Issur Aseh* > *D'Rabbanan*).
@@ -23,19 +27,22 @@ into a single unified 4-part `PsakReceipt` via `composeCompoundReceipt`, preserv
    receipt whenever any `.contestedSafek` mapping is present.
 -/
 
-namespace HalachaLib.YorehDeah.CompoundPsak
+namespace HalachaLib.Pipelines.CompoundPsak
 
 open HalachaLib
-open HalachaLib.Issurim
+open HalachaLib.Pipelines.BaselineKashrus
 open HalachaLib.YorehDeah.Siman87
-open HalachaLib.YorehDeah.Taaruvos
-open HalachaLib.YorehDeah.NatBarNat
+open HalachaLib.YorehDeah.Siman88
+open HalachaLib.YorehDeah.Siman92
+open HalachaLib.Pipelines.PotBitul
+open HalachaLib.Pipelines.UtensilTransfer
 
-/-- Multi-Siman kitchen scenario combining optional sub-evaluations across Siman 87 + `BasicKashrus`,
-`NatBarNat` (YD 95–96, 103), `Taaruvos` *Chanan* drops (YD 92:1–4), and `Taaruvos` multi-ingredient
-pot *Bitul b'Shishim* (YD 98–101), plus auditable *Metzius* → *Geder* intake mappings. -/
+/-- Multi-Siman kitchen scenario combining optional sub-evaluations across Siman 87 + YD 66/79/81,
+Siman 88 (*Table Heker*), Siman 92 (*Chanan* drops), YD 95–96/103 (*UtensilTransfer*), and
+YD 98–101 (*PotBitul*), plus auditable *Metzius* → *Geder* intake mappings. -/
 structure KitchenScenario where
   siman87         : Option (FoodMixture × MixtureAction) := none
+  siman88         : Option TableScenario := none
   natBarNat       : Option (Utensil × Bool × FlavorStatus × RulingContext) := none
   chananDrop      : Option ChananDropScenario := none
   potBitul        : Option (List PotIngredient × RulingContext × Bool) := none
@@ -49,6 +56,7 @@ def allKitchenDomains : List String :=
   [ "Ma'achalos Asuros (SA YD 79, 81)"
   , "Dam / Blood (SA YD 66:1, 9–10)"
   , "Basar B'Chalav & Mar'is Ayin (SA & Rema YD 87:1–9)"
+  , "Meat & Dairy on the Same Table / Table Heker (SA, Rema, Shach & Taz YD 88:1–2)"
   , "Utensil Bliyos & Nat bar Nat (SA YD 95–96, 103)"
   , "Chanan — Chatichah Na'asis Neveilah (SA & Rema YD 92:1–4)"
   , "Ta'aruvos & Bitul b'Shishim (SA YD 98–101)"
@@ -65,6 +73,10 @@ def evalCompoundKitchenReceipt (title : String) (sc : KitchenScenario) : PsakRec
     | none => []
     | some (mix, act) =>
       (deriveBasicKashrusSteps mix act).map DisputeTree.leaf ++ [deriveSiman87StepTree mix act]
+  let s88Trees : List (DisputeTree CertifiedStep) :=
+    match sc.siman88 with
+    | none => []
+    | some tblSc => [deriveSiman88StepTree tblSc]
   let nbnTrees : List (DisputeTree CertifiedStep) :=
     match sc.natBarNat with
     | none => []
@@ -81,6 +93,7 @@ def evalCompoundKitchenReceipt (title : String) (sc : KitchenScenario) : PsakRec
 
   let checked : List String :=
     (match sc.siman87 with | none => [] | some _ => siman87CheckedDomains) ++
+    (match sc.siman88 with | none => [] | some _ => siman88CheckedDomains) ++
     (match sc.natBarNat with | none => [] | some _ => natBarNatCheckedDomains) ++
     (match sc.chananDrop with | none => [] | some _ => chananCheckedDomains) ++
     (match sc.potBitul with | none => [] | some _ => potBitulCheckedDomains)
@@ -89,6 +102,9 @@ def evalCompoundKitchenReceipt (title : String) (sc : KitchenScenario) : PsakRec
     (match sc.siman87 with
      | none => []
      | some (mix, act) => mix.toScenarioFacts act) ++
+    (match sc.siman88 with
+     | none => []
+     | some tblSc => tblSc.toScenarioFacts) ++
     (match sc.natBarNat with
      | none => []
      | some (u, isCharif, eatenWith, ctx) => natBarNatScenarioFacts u isCharif eatenWith ctx) ++
@@ -101,6 +117,7 @@ def evalCompoundKitchenReceipt (title : String) (sc : KitchenScenario) : PsakRec
 
   let assumed : List String :=
     (match sc.siman87 with | none => [] | some _ => siman87AssumedMetzius) ++
+    (match sc.siman88 with | none => [] | some _ => siman88AssumedMetzius) ++
     (match sc.natBarNat with | none => [] | some _ => natBarNatAssumedMetzius) ++
     (match sc.chananDrop with | none => [] | some _ => chananAssumedMetzius) ++
     (match sc.potBitul with | none => [] | some _ => potBitulAssumedMetzius)
@@ -108,7 +125,7 @@ def evalCompoundKitchenReceipt (title : String) (sc : KitchenScenario) : PsakRec
   composeCompoundReceipt
     title
     facts
-    (s87Trees ++ nbnTrees ++ chananTrees ++ potTrees)
+    (s87Trees ++ s88Trees ++ nbnTrees ++ chananTrees ++ potTrees)
     checked
     allKitchenDomains
     assumed
@@ -162,14 +179,14 @@ theorem compound_receipt_preserves_contested_taint
     exact ⟨m, h_mem, by simp [h_contested]⟩
   cases hmem_nil
 
-/-- **Compound Multi-Siman Soundness Theorem (`Siman87` + `NatBarNat`):**
+/-- **Compound Multi-Siman Soundness Theorem (`Siman87` + `UtensilTransfer`):**
 1. Combining Siman 87 (beef in male animal milk, YD 87:6) with *Nat bar Nat* (pareve food in a
    clean `benYomo` dairy pot eaten with meat *l'chatchila*, YD 95:2):
    - Preserves BOTH active *machlokos* (`disputeMaleAnimalMilk` AND `disputeNatBarNatLchatchila`),
    - Dynamically marks BOTH domains in `checkedDomains` and removes BOTH from `uncheckedDomains`,
    - Never weakens an `ASSUR`: every position is `.assurFloor .derabanan` EXCEPT the unique joint
      lenient branch (`maleMilk = false ∧ natBarNatLchatchila = true`).
-2. Combining a *D'Oraisa* prohibition (pork cooked in milk — eating, `BasicKashrus` + `Siman87`)
+2. Combining a *D'Oraisa* prohibition (pork cooked in milk — eating, YD 79 + YD 87)
    with a `MUTAR` *Nat bar Nat* *b'dieved* module NEVER weakens the `ASSUR [FLOOR: D'Oraisa — Lav]`! -/
 theorem compound_siman87_plus_natbarnat_soundness :
     let beefMaleMilk : FoodMixture :=
@@ -196,7 +213,7 @@ theorem compound_siman87_plus_natbarnat_soundness :
   decide
 
 set_option maxRecDepth 4096 in
-/-- **3-Siman Compound Rung & `PosekBoundary` Preservation Theorem (`Dam` *Kares* + `Chanan` *Hefsed Merubah* + `NatBarNat`):**
+/-- **3-Siman Compound Rung & `PosekBoundary` Preservation Theorem (`Siman66` *Kares* + `Siman92` *Hefsed Merubah* + `Siman95`):**
 Combining cow blood cooked in milk (`D'Oraisa — Kares` from YD 66:1), a *Chanan b'She'ar Issurim*
 drop with *Hefsed Merubah* (YD 92:4 `PosekBoundary` under Rema), and a clean `benYomo` dairy pot
 *Nat bar Nat* *l'chatchila* (YD 95:2):
@@ -223,4 +240,4 @@ theorem compound_three_siman_kares_and_posek_boundary_preserved :
     "Chanan — Chatichah Na'asis Neveilah (SA & Rema YD 92:1–4)" ∉ r.uncheckedDomains := by
   decide
 
-end HalachaLib.YorehDeah.CompoundPsak
+end HalachaLib.Pipelines.CompoundPsak

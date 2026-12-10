@@ -51,7 +51,7 @@ When auditing a `HalachaLib/Spec/YorehDeah/SimanXX.lean` `namespace SeifNN` bloc
 
 ## Siman 66 — *Hilchos Dam* (Blood)
 
-Implemented in `HalachaLib/Spec/BasicKashrus.lean`, `HalachaLib/Text/BasicKashrus.lean`, and `HalachaLib/Proofs/BasicKashrus.lean` (re-exported by `HalachaLib/Issurim/BasicKashrus.lean`).
+Implemented in `HalachaLib/Spec/YorehDeah/Siman66.lean`, `HalachaLib/Text/YorehDeah/Siman66.lean`, and `HalachaLib/Proofs/YorehDeah/Siman66.lean` (re-exported by `HalachaLib/YorehDeah/Siman66.lean`; composed by `HalachaLib/Pipelines/BaselineKashrus.lean`).
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|
@@ -63,7 +63,7 @@ Implemented in `HalachaLib/Spec/BasicKashrus.lean`, `HalachaLib/Text/BasicKashru
 
 ## Siman 79 — *Hilchos Ma'achalos Asuros* (Non-Kosher Species & Human Flesh)
 
-Implemented in `HalachaLib/Spec/BasicKashrus.lean`, `HalachaLib/Text/BasicKashrus.lean`, and `HalachaLib/Proofs/BasicKashrus.lean` (re-exported by `HalachaLib/Issurim/BasicKashrus.lean`).
+Implemented in `HalachaLib/Spec/YorehDeah/Siman79.lean`, `HalachaLib/Text/YorehDeah/Siman79.lean`, and `HalachaLib/Proofs/YorehDeah/Siman79.lean` (re-exported by `HalachaLib/YorehDeah/Siman79.lean`; composed by `HalachaLib/Pipelines/BaselineKashrus.lean`).
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|
@@ -76,7 +76,7 @@ Implemented in `HalachaLib/Spec/BasicKashrus.lean`, `HalachaLib/Text/BasicKashru
 
 ## Siman 81 — *Hilchos Chalav* (Milk Provenance)
 
-Implemented in `HalachaLib/Spec/BasicKashrus.lean`, `HalachaLib/Text/BasicKashrus.lean`, and `HalachaLib/Proofs/BasicKashrus.lean` (re-exported by `HalachaLib/Issurim/BasicKashrus.lean`).
+Implemented in `HalachaLib/Spec/YorehDeah/Siman81.lean`, `HalachaLib/Text/YorehDeah/Siman81.lean`, and `HalachaLib/Proofs/YorehDeah/Siman81.lean` (re-exported by `HalachaLib/YorehDeah/Siman81.lean`; composed by `HalachaLib/Pipelines/BaselineKashrus.lean`).
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|
@@ -227,7 +227,7 @@ Implemented in `HalachaLib/Spec/YorehDeah/Siman88.lean`, `HalachaLib/Text/YorehD
 
 ## Siman 92 — *Chatichah Na'asis Neveilah* (`חתיכה נעשית נבלה — חנ"נ`, Se'ifim 1–4)
 
-Implemented in `HalachaLib/Spec/YorehDeah/Taaruvos.lean`, `HalachaLib/Text/YorehDeah/Taaruvos.lean`, and `HalachaLib/Proofs/YorehDeah/Taaruvos.lean` (re-exported by `HalachaLib/YorehDeah/Taaruvos.lean`).
+Implemented in `HalachaLib/Spec/YorehDeah/Siman92.lean`, `HalachaLib/Text/YorehDeah/Siman92.lean`, and `HalachaLib/Proofs/YorehDeah/Siman92.lean` (re-exported by `HalachaLib/YorehDeah/Siman92.lean`).
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|
@@ -247,14 +247,14 @@ Implemented in `HalachaLib/Spec/YorehDeah/Taaruvos.lean`, `HalachaLib/Text/Yoreh
 
 ## Simanim 95–96 — *Nat bar Nat* (`נותן טעם בר נותן טעם`) & *Davar Charif* (`דבר חריף`)
 
-Implemented in `HalachaLib/Spec/YorehDeah/NatBarNat.lean`, `HalachaLib/Text/YorehDeah/NatBarNat.lean`, and `HalachaLib/Proofs/YorehDeah/NatBarNat.lean` (re-exported by `HalachaLib/YorehDeah/NatBarNat.lean`).
+Implemented in `HalachaLib/Spec/YorehDeah/Siman95.lean`, `Siman96.lean` (plus `Text/` & `Proofs/`), and composed by `HalachaLib/Pipelines/UtensilTransfer.lean`.
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|
 | `SA.YD.95.pareve_pot` | `shulchan_aruch` / `YD` | SA YD 95:1–2 | Pareve food cooked in a pareve utensil (or whose absorbed flavor does not conflict with the companion food) triggers no *Basar B'Chalav* prohibition. | `Not Applicable (Scoped)` | None |
-| `SA.YD.95.1.transfer_direct_residue` | `shulchan_aruch` / `YD` | SA YD 95:1 | Dirty utensil with tangible residue (*be'ein*) transfers direct flavor regardless of 24-hour age (`NatBarNat` Step 1). | Neutral transfer step (Step 1) | None (*L'Kuli Alma*) |
-| `SA.YD.95.1.transfer_ben_yomo_nat_bar_nat` | `shulchan_aruch` / `YD` | SA YD 95:1–2 | Clean *ben-yomo* utensil transfers second-degree flavor (*Nat bar Nat*) to mild pareve food (`NatBarNat` Step 1). | Neutral transfer step (Step 1) | None (*L'Kuli Alma*) |
-| `SA.YD.96.1.transfer_ben_yomo_charif` | `shulchan_aruch` / `YD` | SA YD 96:1–4 | Sharp food (*Davar Charif*) cooked in a *ben-yomo* utensil absorbs full direct flavor (breaks *Nat bar Nat*) (`NatBarNat` Step 1). | Neutral transfer step (Step 1) | None (*L'Kuli Alma*) |
+| `SA.YD.95.1.transfer_direct_residue` | `shulchan_aruch` / `YD` | SA YD 95:1 | Dirty utensil with tangible residue (*be'ein*) transfers direct flavor regardless of 24-hour age (`UtensilTransfer` Step 1). | Neutral transfer step (Step 1) | None (*L'Kuli Alma*) |
+| `SA.YD.95.1.transfer_ben_yomo_nat_bar_nat` | `shulchan_aruch` / `YD` | SA YD 95:1–2 | Clean *ben-yomo* utensil transfers second-degree flavor (*Nat bar Nat*) to mild pareve food (`UtensilTransfer` Step 1). | Neutral transfer step (Step 1) | None (*L'Kuli Alma*) |
+| `SA.YD.96.1.transfer_ben_yomo_charif` | `shulchan_aruch` / `YD` | SA YD 96:1–4 | Sharp food (*Davar Charif*) cooked in a *ben-yomo* utensil absorbs full direct flavor (breaks *Nat bar Nat*) (`UtensilTransfer` Step 1). | Neutral transfer step (Step 1) | None (*L'Kuli Alma*) |
 | `SA.YD.95.1.direct_residue_issur` | `shulchan_aruch` / `YD` | SA YD 95:1; SA YD 98; Shach 95:1 | A dirty utensil with actual non-kosher residue (`ממשות בעין`, `hasActualResidueBein = true`) transfers direct forbidden substance (NOT *Nat bar Nat*) → *Assur D'Oraisa*. | `D'Oraisa — Lav` / `unspecified` | None (*L'Kuli Alma*) |
 | `SA.YD.95.1.direct_residue_bbc_cooked` | `shulchan_aruch` / `YD` | SA YD 95:1 & 87:1; Shach 95:1 | Actual meat/dairy residue (`בעין`) transferred to food and cooked together with the opposite food (`cookedWithCompanion = true`) → *Assur D'Oraisa* (*Basar B'Chalav*). | `D'Oraisa — Lav` | None (*L'Kuli Alma*) |
 | `SA.YD.95.1.direct_residue_bbc_cold` | `shulchan_aruch` / `YD` | SA YD 95:1 & 87:1 | Actual meat/dairy residue (`בעין`) transferred to food and eaten cold alongside the opposite food (`cookedWithCompanion = false`) → *Assur D'Rabbanan* (SA YD 87:1). | `D'Rabbanan` | None (*L'Kuli Alma*) |
@@ -272,7 +272,7 @@ Implemented in `HalachaLib/Spec/YorehDeah/NatBarNat.lean`, `HalachaLib/Text/Yore
 
 ## Simanim 98–101 — *Ta'aruvos*, *Bitul b'Shishim*, *Ein Mevatlin*, *Beryah* & *Davar Chashuv*
 
-Implemented in `HalachaLib/Spec/YorehDeah/Taaruvos.lean`, `HalachaLib/Text/YorehDeah/Taaruvos.lean`, and `HalachaLib/Proofs/YorehDeah/Taaruvos.lean` (re-exported by `HalachaLib/YorehDeah/Taaruvos.lean`).
+Implemented individually in `HalachaLib/Spec/YorehDeah/Siman98.lean`, `Siman99.lean`, `Siman100.lean`, `Siman101.lean` (plus `Text/` & `Proofs/`), and composed by `HalachaLib/Pipelines/PotBitul.lean`.
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|
@@ -288,7 +288,7 @@ Implemented in `HalachaLib/Spec/YorehDeah/Taaruvos.lean`, `HalachaLib/Text/Yoreh
 
 ## Siman 103 — *Nosen Ta'am Lifgam* (`נותן טעם לפגם — נט"ל`) & *Eino Ben Yomo*
 
-Implemented in `HalachaLib/Spec/YorehDeah/NatBarNat.lean`, `HalachaLib/Text/YorehDeah/NatBarNat.lean`, and `HalachaLib/Proofs/YorehDeah/NatBarNat.lean` (re-exported by `HalachaLib/YorehDeah/NatBarNat.lean`).
+Implemented in `HalachaLib/Spec/YorehDeah/Siman103.lean`, `HalachaLib/Text/YorehDeah/Siman103.lean`, and `HalachaLib/Proofs/YorehDeah/Siman103.lean` (re-exported by `HalachaLib/YorehDeah/Siman103.lean`; composed by `HalachaLib/Pipelines/UtensilTransfer.lean`).
 
 | Canonical `id` | `corpus` / `division` | Exact Reference & *Nosei Keilim* | Primary-Text Summary & Key Hebrew Terms | Severity / `DoraisaRung` | *Machlokes* / Boundary |
 |---|---|---|---|---|---|

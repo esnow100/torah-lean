@@ -18,10 +18,11 @@ import Cli.AskPsakLib
 
 open Lean
 open HalachaLib
-open HalachaLib.Issurim
+open HalachaLib.Pipelines.BaselineKashrus
 open HalachaLib.YorehDeah.Siman87
-open HalachaLib.YorehDeah.Taaruvos
-open HalachaLib.YorehDeah.NatBarNat
+open HalachaLib.YorehDeah.Siman92
+open HalachaLib.Pipelines.PotBitul
+open HalachaLib.Pipelines.UtensilTransfer
 
 def allowedAxioms : List Name :=
   [`propext, `Quot.sound, `Classical.choice]

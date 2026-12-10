@@ -1,6 +1,6 @@
 import HalachaLib.Spec.YorehDeah.Siman87
 import HalachaLib.Text.YorehDeah.Siman87
-import HalachaLib.Proofs.BasicKashrus
+import HalachaLib.Pipelines.BaselineKashrus
 
 /-!
 # `HalachaLib.Proofs.YorehDeah.Siman87` — Derivations, Execution Plumbing, Soundness Proofs & Receipts (YD 87:1–11)
@@ -18,7 +18,7 @@ Strictly separated from `HalachaLib.Spec.YorehDeah.Siman87` (pure halachic rules
 namespace HalachaLib.YorehDeah.Siman87
 
 open HalachaLib
-open HalachaLib.Issurim
+open HalachaLib.Pipelines.BaselineKashrus
 
 namespace ShitaRambamRif
 scoped instance instMarisDerabanan : MarisAyinOnDerabananRule  := ⟨false⟩
@@ -1942,10 +1942,15 @@ theorem pork_cooked_in_milk_eat_always_doraisa_and_hanaah_mutar
     (evalFullPsak mix (.benefit (.cooked .fire))).ruling = .mutar := by
   intro mix
   constructor
-  · apply combineVerdicts_preserves_doraisa _ .maachalosAsuros anchorYD79NonKosherFlesh.toCitation
-    simp [evalBasicKashrus, evalMeatBasicKashrus, mix]
+  · apply combineVerdicts_preserves_doraisa _ .maachalosAsuros Siman79.anchorYD79NonKosherFlesh.toCitation
+    simp [evalBasicKashrus, evalMeatBasicKashrus, evalMeatBasicKashrusOutcome,
+          MeatBasicOutcome.toScopedVerdict, Siman79.evalFleshEating,
+          Siman79.Seif01.evalFleshEating, Siman79.FleshEatingOutcome.toScopedVerdict, mix]
   · cases ctx <;>
-      simp [evalFullPsak, evalBasicKashrus, evalMeatBasicKashrus, evalMilkBasicKashrus,
+      simp [evalFullPsak, evalBasicKashrus, evalMeatBasicKashrus, evalMeatBasicKashrusOutcome,
+            MeatBasicOutcome.toScopedVerdict, evalMilkBasicKashrus,
+            Siman81.evalMilkBasicKashrus, Siman81.evalMilkBasicKashrusOutcome,
+            Siman81.MilkBasicOutcome.toScopedVerdict,
             evalBasarBeChalavVerdict, deriveSiman87, deriveIntrinsic, deriveMeatClass,
             deriveMilkClass, resembledTorahDish, combineVerdicts, Ruling.combine,
             ScopedVerdict.floorRuling, mix]
@@ -1963,10 +1968,15 @@ theorem blood_cooked_in_milk_eat_always_doraisa_and_hanaah_mutar
     (evalFullPsak mix (.benefit (.cooked .fire))).ruling = .mutar := by
   intro mix
   constructor
-  · apply combineVerdicts_preserves_doraisa _ .dam anchorYD66TorahDam.toCitation
-    simp [evalBasicKashrus, evalMeatBasicKashrus, mix]
+  · apply combineVerdicts_preserves_doraisa _ .dam Siman66.anchorYD66TorahDam.toCitation
+    simp [evalBasicKashrus, evalMeatBasicKashrus, evalMeatBasicKashrusOutcome,
+          MeatBasicOutcome.toScopedVerdict, Siman66.evalBloodEating,
+          Siman66.BloodEatingOutcome.toScopedVerdict, mix]
   · cases ctx <;>
-      simp [evalFullPsak, evalBasicKashrus, evalMeatBasicKashrus, evalMilkBasicKashrus,
+      simp [evalFullPsak, evalBasicKashrus, evalMeatBasicKashrus, evalMeatBasicKashrusOutcome,
+            MeatBasicOutcome.toScopedVerdict, evalMilkBasicKashrus,
+            Siman81.evalMilkBasicKashrus, Siman81.evalMilkBasicKashrusOutcome,
+            Siman81.MilkBasicOutcome.toScopedVerdict,
             evalBasarBeChalavVerdict, deriveSiman87, deriveIntrinsic, deriveMeatClass,
             deriveMilkClass, resembledTorahDish, combineVerdicts, Ruling.combine,
             ScopedVerdict.floorRuling, mix]
@@ -2063,7 +2073,11 @@ theorem seif_87_5_unlaid_yolk_only_assur_kuli_alma
   intro egg mix
   refine ⟨?_, ?_, ?_, rfl⟩
   · simp [evalFullPsakWithShita, evalFullPsak, evalBasicKashrus, evalMeatBasicKashrus,
-          evalMilkBasicKashrus, evalBasarBeChalavVerdict, deriveSiman87, deriveIntrinsic,
+          evalMeatBasicKashrusOutcome, MeatBasicOutcome.toScopedVerdict,
+          Siman79.evalFleshEating, Siman79.Seif01.evalFleshEating, Siman79.FleshEatingOutcome.toScopedVerdict,
+          evalMilkBasicKashrus, Siman81.evalMilkBasicKashrus, Siman81.evalMilkBasicKashrusOutcome,
+          Siman81.evalMilkEating, Siman81.MilkBasicOutcome.toScopedVerdict,
+          evalBasarBeChalavVerdict, deriveSiman87, deriveIntrinsic,
           deriveMeatClass, deriveMilkClass, combineVerdicts, Ruling.combine,
           ScopedVerdict.floorRuling, mix, egg]
   · cases s <;> cases hh <;> cases hg <;> cases mom <;> cases heker <;> cases ctx <;> cases st with
@@ -2115,7 +2129,11 @@ theorem seif_87_5_soft_shell_detached_machlokes_mechaber_vs_shach
   · cases s <;> cases mom <;> decide
   · cases s <;> cases mom <;> decide
   · simp [evalFullPsakWithShita, evalFullPsak, evalBasicKashrus, evalMeatBasicKashrus,
-          evalMilkBasicKashrus, evalBasarBeChalavVerdict, deriveSiman87, deriveIntrinsic,
+          evalMeatBasicKashrusOutcome, MeatBasicOutcome.toScopedVerdict,
+          Siman79.evalFleshEating, Siman79.Seif01.evalFleshEating, Siman79.FleshEatingOutcome.toScopedVerdict,
+          evalMilkBasicKashrus, Siman81.evalMilkBasicKashrus, Siman81.evalMilkBasicKashrusOutcome,
+          Siman81.evalMilkEating, Siman81.MilkBasicOutcome.toScopedVerdict,
+          evalBasarBeChalavVerdict, deriveSiman87, deriveIntrinsic,
           deriveMeatClass, deriveMilkClass, resembledTorahDish, combineVerdicts,
           Ruling.combine, ScopedVerdict.floorRuling, mixBdieved, softEgg]
   · cases s <;> cases mom <;> decide
@@ -2136,7 +2154,11 @@ theorem seif_87_5_hard_shell_detached_mutar_kuli_alma
   · have hne : (AnimalKind.ofTahor == AnimalKind.behemahTemeah) = false := rfl
     cases ctx <;> cases act <;>
       simp [evalFullPsakWithShita, evalFullPsak, evalBasicKashrus, evalMeatBasicKashrus,
-            evalMilkBasicKashrus, evalBasarBeChalavVerdict, deriveSiman87_fst_eq, deriveIntrinsic,
+            evalMeatBasicKashrusOutcome, MeatBasicOutcome.toScopedVerdict,
+            Siman79.evalFleshEating, Siman79.Seif01.evalFleshEating, Siman79.FleshEatingOutcome.toScopedVerdict,
+            evalMilkBasicKashrus, Siman81.evalMilkBasicKashrus, Siman81.evalMilkBasicKashrusOutcome,
+            Siman81.evalMilkEating, Siman81.MilkBasicOutcome.toScopedVerdict,
+            evalBasarBeChalavVerdict, deriveSiman87_fst_eq, deriveIntrinsic,
             deriveMeatClass, deriveMilkClass, resembledTorahDish,
             Seif04.evalTemeahMeatCookLookalike, combineVerdicts,
             Ruling.combine, ScopedVerdict.floorRuling, mix, hardEgg, hne]

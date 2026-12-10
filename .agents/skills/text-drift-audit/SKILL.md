@@ -17,8 +17,8 @@ Use this skill to perform a fast, focused audit of **Tier 2 (`HalachaLib/Text/`)
 ## 5-Point Tier-2 Audit Checklist
 
 ### 1. One-Way Boundary Check
-- Confirm `HalachaLib/Text/**` imports ONLY `Core`, `Ontology`, `Text.*`, and `Spec.*` — **NEVER** `Proofs.*`, `Tests.*`, or `Cli.*`.
-- Confirm `HalachaLib/Spec/**` has **ZERO** code string literals, `SourceAnchor` cards, `DisputeMeta` labels, or `.pretty` formatters (except `Taaruvos`/`NatBarNat` until their `Text/` extraction is completed).
+- Confirm `HalachaLib/Text/**` imports ONLY `Core`, `Ontology`, `Text.*`, and `Spec.*` — **NEVER** `Proofs.*`, `Pipelines.*`, `Tests.*`, or `Cli.*`.
+- Confirm `HalachaLib/Spec/**` has **ZERO** code string literals, `SourceAnchor` cards, `DisputeMeta` labels, or `.pretty` formatters, and never imports `Text.*`, `Proofs.*`, `Pipelines.*`, `Tests.*`, or `Cli.*`.
 
 ### 2. `.pretty` Formatter Faithfulness (`Text/Ontology.lean`, `Text/<Chelek>/SimanXX.lean`)
 - Check every constructor of every domain `inductive` / `structure`:
