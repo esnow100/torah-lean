@@ -17,7 +17,8 @@ jobs:
           curl -sSf https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      - name: Build HalachaLib (warnings-as-error) & run Full-Environment Axiom Audit
+      - name: Build HalachaLib (warnings-as-error), run Axiom Audit & Exhaustive Harness
         run: |
           lake build
           lake exe AxiomAndShitaAudit
+          lake exe ExhaustiveHarness
