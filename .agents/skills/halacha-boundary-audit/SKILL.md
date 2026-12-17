@@ -28,6 +28,7 @@ Every check below traces directly to a real bug caught during our Phase 1, Phase
 | **P3-H3** (`.contestedSafek` Top-Line `MUTAR`) | A `.contestedSafek` `MetziusMapping` added a footer taint reason but kept `status = mutar_scoped` and `posek_boundaries = []`. | `withMetziusMappings` updated `taintReasons` without updating `posekBoundaries` & `status`. | Append `PosekBoundary` + recompute `deriveStatusTier`; proved `withMetziusMappings_contested_never_mutarScoped`. |
 | **P3-H4** (Empty Scope `MUTAR`) | `composeCompoundReceipt` / empty `KitchenScenario` emitted untainted `MUTAR [SCOPED]` with zero checked domains. | Empty `moduleTrees` folded to `emptyCertifiedPsak` (`.mutar`). | Empty `moduleTrees` or `checkedDomains` forces taint + `PosekBoundary`; proved `composeCompoundReceipt_empty_never_mutarScoped`. |
 | **P3-H5** (`Cli/` TCB Blind Spot) | `Cli/AskPsak.lean` was excluded from both `ci/audit_guards.sh` and `Tests/AxiomAndShitaAudit.lean`. | Scanners checked only `HalachaLib/` and `Tests/`. | `Cli/AskPsakLib.lean` imported in `AxiomAndShitaAudit` (`isProjectDecl` includes `Cli`) and `Cli/` scanned by `ci/audit_guards.sh`. |
+| **PR5-Audit** (14 Primary-Source & Boundary Fixes) | Grouped `SeifXX_YY` hid: SA 98:9 distinct *issur* tier conflation, 2-state vs. 3-state *Chanan* (Rema 92:2 `neverStirredOrCovered` & 92:4 non-*davuk*), overloaded `lchatchila`/`bdieved` on YD 99:5 & 103:5, missing 60× utensil limits, `volume > 0` dropping zero-vol *Beryah*, Rema 66:10 human blood in mixtures, cold beef + almond milk forcing `.cooked .fire`, and inverted Shach/Mechaber *posek* sides. | Bundling multiple se'ifim into one function and relying on memory instead of verbatim Hebrew + exhaustive sweeps. | Strict Rule 0 (`1 se'if = 1 Lean function`, zero grouped `SeifXX_YY`), species-typed `Ontology.lean`, and `lake exe ExhaustiveHarness` (2.7M+ assertions). |
 
 ---
 
@@ -36,20 +37,20 @@ Every check below traces directly to a real bug caught during our Phase 1, Phase
 Execute all 6 parts sequentially on the target module(s) and report findings ranked `CRITICAL` / `HIGH` / `MEDIUM` / `LOW`.
 
 ### Part 1 — *Kushyos* (Spec Pentesting & Verbatim Hebrew Check)
-1. **Verbatim Primary-Text Comparison:** Read every `namespace SeifNN` in `HalachaLib/Spec/` side-by-side with its verbatim Hebrew *Shulchan Aruch* & *Rema* quote (and key *Shach* / *Taz* commentaries). Verify every condition, polarity (permit vs. forbid!), and *machlokes* attribution matches the Hebrew text.
-2. **Zero & Exact-Threshold Boundaries:** Test `0` on EVERY volume parameter (`rennetVol = 0`, `dropVol = 0`, `pieceVol = 0`, `restOfPotVol = 0`) crossed with EVERY flag (`vadaiFalse`, `isBeryah`, `isSoleMaamid`, `intentional`, `hefsedMerubah`); test `60*n - 1`, `60*n`, `60*n + 1`; test multi-ingredient list-order permutations (e.g., Pork before Blood vs. Blood before Pork; Rabbinic *Beryah* + nullified *D'Oraisa* Blood).
+1. **Verbatim Primary-Text Comparison:** Read every `namespace SeifNN` in `HalachaLib/Spec/` side-by-side with its verbatim Hebrew *Shulchan Aruch* & *Rema* quote (and key *Shach* / *Taz* commentaries). Verify every condition, polarity (permit vs. forbid!), action-vs-context split (never overload `lchatchila`/`bdieved`), and *machlokes* attribution matches the Hebrew text. Confirm ZERO grouped `SeifXX_YY` blocks exist.
+2. **Zero & Exact-Threshold Boundaries:** Test `0` on EVERY volume parameter (`rennetVol = 0`, `dropVol = 0`, `pieceVol = 0`, `restOfPotVol = 0`, `Beryah` at `volume = 0`, utensil 60× volumes) crossed with EVERY flag (`vadaiFalse`, `isBeryah`, `isSoleMaamid`, `PotQueryKind`, `UtensilQuery`, `hefsedMerubah`); test `60*n - 1`, `60*n`, `60*n + 1`; test multi-ingredient list-order permutations (e.g., Pork before Blood vs. Blood before Pork; nullified *D'Oraisa* + failing *D'Rabbanan*).
 3. **Missing SA *Gadarim* & Full Action × Context Matrix:** Check what distinctions in the Hebrew text cannot be expressed by the `*Geder` types; cross-check `cook`, `eat (cooked/cold)`, and `benefit` under both `lchatchila` and `bdieved`.
 4. **CLI & Intake Edge Cases:** Test omitted flags, misspelled flags, incompatible species×part pairs, and extra flags on `Cli/AskPsak` — verify every invalid/ambiguous invocation exits non-zero rather than defaulting to `MUTAR`.
 
 ### Part 2 — Citation-Drift & Constructive-Derivation Soundness Check
-1. **Zero Post-Hoc Citation Tables:** Confirm no `intrinsicCitation`-style parallel guesser exists; citations come strictly from constructive `*Deriv` constructors.
+1. **Zero Post-Hoc Citation Tables:** Confirm no `intrinsicCitation`-style parallel guesser exists; citations come strictly from constructive `*Deriv` constructors, and every position carries non-empty receipts (`combineVerdictTrees_nonempty_receipts`).
 2. **Step-Appropriate Anchors:** Verify Step-1 intermediate transfer nodes use neutral transfer anchors (not Step-2 `*_cold`/`*_bdieved` verdict anchors).
 3. **Complete `disputesUsed` & Strong Soundness:** Verify every consulted axis is recorded in `disputesUsed : List DisputeSide`, and every `derive*_eq_eval` theorem asserts BOTH `floorRuling` AND `isNeedsPosek` equivalence.
 
 ### Part 3 — *M'Mah Nafshach* & Multi-Shita Collapse Check
 1. Test convergent branches (e.g., chicken + raw whey, cold beef + raw whey, *D'Oraisa* short-circuiting) — confirm zero dropped module derivations and `Core.kuli_alma_convergence` wrapping.
 2. Confirm positions differing in `IssurId`, `DoraisaRung`, or `PosekBoundary` NEVER collapse.
-3. Confirm `branchCount = 0` on settled paths (no unnecessary `Core.kuli_alma_convergence` on irrelevant disputes).
+3. Confirm `branchCount = 0` on settled paths (no unnecessary `Core.kuli_alma_convergence` on irrelevant disputes) and `canonicalProfiles` covers every new dispute axis.
 
 ### Part 4 — Anti-Overclaiming & Severity-Rung Dominance Check
 1. Confirm `Dam [Kares]` dominates `Lav` and `Issur Aseh` regardless of ingredient/module order.
@@ -68,6 +69,7 @@ Execute all 6 parts sequentially on the target module(s) and report findings ran
    ./ci/audit_guards.sh
    lake build
    lake exe AxiomAndShitaAudit
+   lake exe ExhaustiveHarness
    lake exe AskPsak --smoke
    ```
 
