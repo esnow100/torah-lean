@@ -212,7 +212,7 @@ def seif_92_4_restOfPotStirredLater
       match sc.dropKind with
       | .milkOnMeat => .chananBbcDoraisa
       | .otherTorahIssur =>
-        if hasSixtyFold sc.restOfPotVol sc.dropVol then
+        if hasSixtyFold (sc.pieceVol + sc.restOfPotVol) sc.dropVol then
           if sc.hefsedMerubah then
             .remaChananHefsedMerubahBoundary
           else

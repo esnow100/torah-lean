@@ -674,7 +674,13 @@ def DisputeTree.mergeReceipts :
         appendUniqueCitations r1.receipts r2.receipts
       else
         shared
-    .leaf { r1 with receipts := merged }
+    let sharedIss := r1.activeIssurim.filter (fun x => r2.activeIssurim.contains x)
+    let mergedIss :=
+      if sharedIss.isEmpty then
+        (r1.activeIssurim ++ r2.activeIssurim).eraseDups
+      else
+        sharedIss
+    .leaf { r1 with activeIssurim := mergedIss, receipts := merged }
   | .branch d1 t1 e1, .branch _ t2 e2 =>
     .branch d1 (t1.mergeReceipts t2) (e1.mergeReceipts e2)
   | t1, _ => t1

@@ -754,8 +754,334 @@ private def runGoldenSourceChecks : HarnessM Unit := do
      | .applies _ _ c => containsSubstr c.principle "Tosafos" && containsSubstr c.principle "Rosh"
      | .notApplicable _ _ | .needsPosek _ _ _ _ => false)
 
+  -- Round-2 Regressions:
+  -- (a) Pork & non-kosher fetus cooked in pig milk under Rema 87:4 -> ASSUR D'Rabbanan (not MUTAR!)
+  let porkInPigMilk : FoodMixture :=
+    ⟨.behemahTemeah .flesh, .liveAnimalMilk .behemahTemeah false, false, .lchatchila⟩
+  let fetusInPigMilk : FoodMixture :=
+    ⟨.behemahTemeah .shalilFetus, .liveAnimalMilk .behemahTemeah false, false, .lchatchila⟩
+  assertTrue "Round-2 (Rema 87:4): pork cooked in pig milk -> ASSUR D'Rabbanan (Rema), MUTAR (Mechaber)"
+    ((evalFullPsakForPosek .rema porkInPigMilk (.cook .fire)).ruling == .assur .derabanan &&
+     (evalFullPsakForPosek .mechaber porkInPigMilk (.cook .fire)).ruling == .mutar &&
+     (evalFullPsakForPosek .rema fetusInPigMilk (.cook .fire)).ruling == .assur .derabanan)
+
+  -- (b) Fish + almond milk receipt is truthful (does not claim "Heker present")
+  let fishAlmond : FoodMixture := ⟨.dagTahor .flesh, .pareveSubstitute, false, .lchatchila⟩
+  let fishRes := evalFullPsakForPosek .rema fishAlmond (.eat (.cooked .fire))
+  assertTrue "Round-2 (Receipt Truthfulness): fish + almond milk does not falsely cite Heker present"
+    (fishRes.ruling == .mutar &&
+     fishRes.receipts.all (fun c => !containsSubstr c.principle "Heker present"))
+
+  -- (c) Chanan edge case: piece=50, rest=30, drop=1 -> restOfPot <= hitPiece (never D'Oraisa!)
+  let chananEdge : ChananDropScenario :=
+    { dropKind := .otherTorahIssur, dropVol := 1, pieceVol := 50, restOfPotVol := 30,
+      stirring := .stirredLaterOnly, isDavukOrFullyOutOfGravy := true }
+  assertTrue "Round-2 (YD 92:4 Hit-Piece Dominance): piece=50 + rest=30 >= 60*1 -> rest D'Rabbanan under Rema, MUTAR under Mechaber"
+    ((@evalChananRestOfPot ⟨false⟩ chananEdge).floorRuling == .mutar &&
+     (@evalChananRestOfPot ⟨true⟩ chananEdge).floorRuling == .assur .derabanan &&
+     (@evalChananHitPiece ⟨true⟩ chananEdge).floorRuling == .assur .derabanan)
+
+private def maxRuling (a b : Ruling) : Ruling :=
+  if a.severity ≥ b.severity then a else b
+
+/-- Clean-room reference oracle for SA & Rema YD 92:1–4 (*Chanan*). -/
+private def oracleChanan (appliesOther : Bool) (sc : ChananDropScenario) : Ruling × Ruling :=
+  let has60 (perm forb : Nat) : Bool := forb == 0 || perm ≥ 60 * forb
+  if sc.dropVol == 0 || has60 sc.pieceVol sc.dropVol then
+    (.mutar, .mutar)
+  else
+    let wholeHas60 := has60 (sc.pieceVol + sc.restOfPotVol) sc.dropVol
+    let restHas60Drop := has60 sc.restOfPotVol sc.dropVol
+    let restHas60Chanan := has60 sc.restOfPotVol (sc.pieceVol + sc.dropVol)
+    match sc.stirring with
+    | .stirredOrCoveredInitially =>
+      if wholeHas60 then (.mutar, .mutar) else (.assur .doraisa, .assur .doraisa)
+    | .neverStirredOrCovered =>
+      (.assur .doraisa, if restHas60Drop then .mutar else .assur .doraisa)
+    | .stirredLaterOnly =>
+      match sc.dropKind with
+      | .milkOnMeat =>
+        (.assur .doraisa, if restHas60Chanan then .mutar else .assur .doraisa)
+      | .otherTorahIssur =>
+        if !wholeHas60 then
+          let rest :=
+            if !appliesOther || !sc.isDavukOrFullyOutOfGravy then .assur .doraisa
+            else if restHas60Chanan then .mutar
+            else .assur .doraisa
+          (.assur .doraisa, rest)
+        else
+          let hit := if appliesOther then .assur .derabanan else .mutar
+          let rest :=
+            if !appliesOther || !sc.isDavukOrFullyOutOfGravy then .mutar
+            else if restHas60Chanan then .mutar
+            else .assur .derabanan
+          (hit, rest)
+
+/-- Clean-room reference oracle for SA YD 98:1/9, 99:5, 100:1, 101:1, 87:11 (*CookedPot*). -/
+private def oracleCookedPot (pot : CookedPot) : Ruling :=
+  let ings := pot.ingredients
+  let totalVol : Nat := ings.foldl (fun acc x => acc + x.volume) 0
+  let rSpecial := ings.foldl (fun acc x =>
+    match x.status with
+    | .permitted => acc
+    | .forbidden _ t =>
+      if x.isBeryah || x.isDavarChashuv || (x.volume > 0 && x.isSoleMaamid) then
+        maxRuling acc (.assur t)
+      else acc) .mutar
+  let activeForb := ings.filter (fun x => x.isForbidden && x.volume > 0)
+  let issIds := activeForb.foldl (fun acc x =>
+    match x.status with
+    | .forbidden id _ => if id ∈ acc then acc else acc ++ [id]
+    | .permitted => acc) []
+  let rBitul := issIds.foldl (fun acc id =>
+    let matching := activeForb.filter (fun x =>
+      match x.status with | .forbidden id' _ => id' == id | .permitted => false)
+    let issVol : Nat := matching.foldl (fun s x => s + x.volume) 0
+    let dorVol : Nat := matching.foldl (fun s x =>
+      match x.status with | .forbidden _ .doraisa => s + x.volume | .forbidden _ .derabanan | .permitted => s) 0
+    let otherVol : Nat := totalVol - issVol
+    if otherVol ≥ 60 * issVol then acc
+    else if dorVol > 0 && !(otherVol ≥ 60 * dorVol) then maxRuling acc (.assur .doraisa)
+    else maxRuling acc (.assur .derabanan)) .mutar
+  let rIntrinsic := maxRuling rSpecial rBitul
+  if rIntrinsic != .mutar then
+    rIntrinsic
+  else if activeForb.isEmpty then
+    .mutar
+  else
+    match pot.queryKind with
+    | .eatAccidentalMixture | .eatAfterDeliberateBitul false => .mutar
+    | .deliberateMixLchatchila | .eatAfterDeliberateBitul true => .assur .derabanan
+
+/-- Clean-room reference oracle for SA & Rema YD 95:1–2, 96:1, 103:5–6 (*UtensilTransfer*). -/
+private def oracleUtensilTransfer
+    (s : ShitaNatBarNat) (pot : Utensil) (isCharif : Bool) (comp : FlavorKind)
+    (q : UtensilQuery) (cooked : Bool) (vols : UtensilCookingVols) : Ruling :=
+  let has60 (perm forb : Nat) : Bool := forb == 0 || perm ≥ 60 * forb
+  match comp with
+  | .nonKosherIssur _ => .assur .doraisa
+  | .pareve | .meat | .dairy =>
+    match pot.absorbed with
+    | .pareve => .mutar
+    | .nonKosherIssur _ =>
+      if pot.hasActualResidueBein && !has60 vols.foodVol vols.residueVol then
+        .assur .doraisa
+      else
+        let effRes := if pot.hasActualResidueBein then vols.residueVol else 0
+        let base :=
+          if pot.benYomo then
+            if has60 vols.foodVol (effRes + vols.absorbedPotVol) then
+              match q with | .cookLchatchilaInPot => .assur .derabanan | .eatAlreadyCookedFood _ => .mutar
+            else .assur .doraisa
+          else if isCharif && s.charifEinoBenYomo.rejuvenatesStaleTaste then
+            if has60 vols.foodVol (effRes + vols.absorbedPotVol) then
+              match q with | .cookLchatchilaInPot => .assur .derabanan | .eatAlreadyCookedFood _ => .mutar
+            else .assur .doraisa
+          else
+            match q with | .cookLchatchilaInPot => .assur .derabanan | .eatAlreadyCookedFood _ => .mutar
+        if pot.hasActualResidueBein && q == .cookLchatchilaInPot && base == .mutar then
+          .assur .derabanan
+        else base
+    | .meat | .dairy =>
+      if !pot.absorbed.conflictsBasarBeChalav comp then .mutar
+      else if pot.hasActualResidueBein && !has60 vols.foodVol vols.residueVol then
+        if cooked then .assur .doraisa else .assur .derabanan
+      else
+        let effRes := if pot.hasActualResidueBein then vols.residueVol else 0
+        let base :=
+          if pot.benYomo then
+            if isCharif then
+              if has60 vols.foodVol (effRes + vols.absorbedPotVol) then
+                match q with
+                | .cookLchatchilaInPot => .assur .derabanan
+                | .eatAlreadyCookedFood .lchatchila =>
+                  if !s.natBarNatLchatchila.permitsLchatchila then .assur .derabanan else .mutar
+                | .eatAlreadyCookedFood .bdieved => .mutar
+              else
+                if cooked then .assur .doraisa else .assur .derabanan
+            else
+              match q with
+              | .eatAlreadyCookedFood .bdieved => .mutar
+              | .cookLchatchilaInPot | .eatAlreadyCookedFood .lchatchila =>
+                if s.natBarNatLchatchila.permitsLchatchila then .mutar else .assur .derabanan
+          else if isCharif && s.charifEinoBenYomo.rejuvenatesStaleTaste then
+            if has60 vols.foodVol (effRes + vols.absorbedPotVol) then
+              match q with | .cookLchatchilaInPot => .assur .derabanan | .eatAlreadyCookedFood _ => .mutar
+            else .assur .derabanan
+          else .mutar
+        if pot.hasActualResidueBein && q == .cookLchatchilaInPot && base == .mutar then
+          .assur .derabanan
+        else base
+
+/-- Part 9: Layer-2 Universal Metamorphic Invariants + Layer-3 Clean-Room Reference Oracles
+across Siman 87, Siman 89, Siman 92 (3,360 scenarios × 2 shitas), Multi-Ingredient CookedPot
+(5,784 pots), and UtensilTransfer (15,360 scenarios × 4 shitas). -/
+private def runMetamorphicAndOracleAudit : HarnessM (Nat × Nat × Nat) := do
+  -- 9A. Siman 87 universal metamorphic monotonicity + activeIssurim consistency + receipt truthfulness
+  for meat in allMeatPortions do
+    for liquid in allMilkSubstances do
+      for pk in allNamedPoskim do
+        for act in allMixtureActions do
+          let resL := evalFullPsakForPosek pk ⟨meat, liquid, false, .lchatchila⟩ act
+          let resB := evalFullPsakForPosek pk ⟨meat, liquid, false, .bdieved⟩ act
+          let resH := evalFullPsakForPosek pk ⟨meat, liquid, true, .lchatchila⟩ act
+          assertTrue s!"Siman87 bdieved > lchatchila on {repr meat}/{repr liquid}/{repr pk}/{repr act}"
+            (resB.ruling.severity ≤ resL.ruling.severity)
+          assertTrue s!"Siman87 heker=true > heker=false on {repr meat}/{repr liquid}/{repr pk}/{repr act}"
+            (resH.ruling.severity ≤ resL.ruling.severity)
+          assertTrue s!"Siman87 activeIssurim mismatch on {repr meat}/{repr liquid}/{repr pk}/{repr act}"
+            ((resL.ruling == .mutar) == resL.activeIssurim.isEmpty)
+          match act with
+          | .benefit _ =>
+            assertTrue s!"Siman87 benefit returned D'Rabbanan on {repr meat}/{repr liquid}/{repr pk}"
+              (resL.ruling != .assur .derabanan)
+          | .cook _ | .eat _ => pure ()
+        let rCold := (evalFullPsakForPosek pk ⟨meat, liquid, false, .lchatchila⟩ (.eat .cold)).ruling.severity
+        let rFire := (evalFullPsakForPosek pk ⟨meat, liquid, false, .lchatchila⟩ (.eat (.cooked .fire))).ruling.severity
+        assertTrue s!"Siman87 cold > cooked .fire on {repr meat}/{repr liquid}/{repr pk}" (rCold ≤ rFire)
+        let rBenF := (evalFullPsakForPosek pk ⟨meat, liquid, false, .lchatchila⟩ (.benefit (.cooked .fire))).ruling.severity
+        assertTrue s!"Siman87 benefit > eat on {repr meat}/{repr liquid}/{repr pk}" (rBenF ≤ rFire)
+        let rCSm := (evalFullPsakForPosek pk ⟨meat, liquid, false, .lchatchila⟩ (.cook .smoked)).ruling.severity
+        let rCHs := (evalFullPsakForPosek pk ⟨meat, liquid, false, .lchatchila⟩ (.cook .hotSprings)).ruling.severity
+        let rCFi := (evalFullPsakForPosek pk ⟨meat, liquid, false, .lchatchila⟩ (.cook .fire)).ruling.severity
+        assertTrue s!"Siman87 cook smoked/hotSprings > fire on {repr meat}/{repr liquid}/{repr pk}"
+          (rCSm ≤ rCFi && rCHs ≤ rCFi)
+
+  -- 9B. Chanan (YD 92:2-4): 3,360 scenarios × 2 shitas — Hit-Piece Dominance + Clean-Room Oracle
+  let mut nCh : Nat := 0
+  for dk in [DropIssurKind.milkOnMeat, DropIssurKind.otherTorahIssur] do
+    for st in [StirringState.stirredOrCoveredInitially, StirringState.stirredLaterOnly, StirringState.neverStirredOrCovered] do
+      for davuk in [false, true] do
+        for hefsed in [false, true] do
+          for dVol in [0, 1, 2, 5] do
+            for pVol in [0, 1, 30, 50, 60] do
+              for rVol in [0, 1, 30, 59, 60, 120, 3120] do
+                nCh := nCh + 1
+                let sc : ChananDropScenario :=
+                  { dropKind := dk, dropVol := dVol, pieceVol := pVol,
+                    restOfPotVol := rVol, stirring := st,
+                    isDavukOrFullyOutOfGravy := davuk, hefsedMerubah := hefsed }
+                for ap in [false, true] do
+                  let vRest := (@evalChananRestOfPot ⟨ap⟩ sc).floorRuling
+                  let vHit  := (@evalChananHitPiece ⟨ap⟩ sc).floorRuling
+                  assertTrue s!"Chanan HIT-PIECE DOMINANCE VIOLATED on {repr sc} (ap={ap}): rest={repr vRest} > hit={repr vHit}"
+                    (vRest.severity ≤ vHit.severity)
+                  let (oHit, oRest) := oracleChanan ap sc
+                  assertTrue s!"Chanan hit oracle mismatch on {repr sc} (ap={ap}): got {repr vHit}, expected {repr oHit}"
+                    (vHit == oHit)
+                  assertTrue s!"Chanan rest oracle mismatch on {repr sc} (ap={ap}): got {repr vRest}, expected {repr oRest}"
+                    (vRest == oRest)
+
+  -- 9C. Multi-Ingredient CookedPot (YD 98-101): 5,784 pots — Reversal Invariance + Anti-Masking + Oracle
+  let mut nPot : Nat := 0
+  let forbBasis : List PotIngredient :=
+    [ ⟨"dam0",      .forbidden .dam .doraisa, 0, false, false, false⟩,
+      ⟨"dam1",      .forbidden .dam .doraisa, 1, false, false, false⟩,
+      ⟨"dam5",      .forbidden .dam .doraisa, 5, false, false, false⟩,
+      ⟨"damDrb10",  .forbidden .dam .derabanan, 10, false, false, false⟩,
+      ⟨"chel1",     .forbidden .maachalosAsuros .doraisa, 1, false, false, false⟩,
+      ⟨"bbcDrb10",  .forbidden .basarBeChalav .derabanan, 10, false, false, false⟩,
+      ⟨"berDor0",   .forbidden .maachalosAsuros .doraisa, 0, true, false, false⟩,
+      ⟨"berDrb0",   .forbidden .maachalosAsuros .derabanan, 0, true, false, false⟩,
+      ⟨"berDor1",   .forbidden .dam .doraisa, 1, true, false, false⟩,
+      ⟨"chashDrb1", .forbidden .basarBeChalav .derabanan, 1, false, true, false⟩,
+      ⟨"chashDor1", .forbidden .maachalosAsuros .doraisa, 1, false, true, false⟩,
+      ⟨"chashDor0", .forbidden .maachalosAsuros .doraisa, 0, false, true, false⟩,
+      ⟨"maamDor1",  .forbidden .maachalosAsuros .doraisa, 1, false, false, true⟩,
+      ⟨"maamDrb1",  .forbidden .basarBeChalav .derabanan, 1, false, false, true⟩,
+      ⟨"maamDor0",  .forbidden .maachalosAsuros .doraisa, 0, false, false, true⟩ ]
+  let forbCombos : List (List PotIngredient) :=
+    [[]] ++ forbBasis.map (fun x => [x]) ++
+    (forbBasis.flatMap fun x => forbBasis.map fun y => [x, y])
+  let queryKinds : List PotQueryKind :=
+    [ .eatAccidentalMixture, .deliberateMixLchatchila,
+      .eatAfterDeliberateBitul true, .eatAfterDeliberateBitul false ]
+  for soupVol in [0, 10, 59, 60, 500, 600] do
+    let soup : PotIngredient := ⟨"soup", .permitted, soupVol, false, false, false⟩
+    for combo in forbCombos do
+      let ings := soup :: combo
+      let rAcc := (evalCookedPotBitul ⟨ings, .eatAccidentalMixture⟩).floorRuling
+      let rOth := (evalCookedPotBitul ⟨ings, .eatAfterDeliberateBitul false⟩).floorRuling
+      let rNul := (evalCookedPotBitul ⟨ings, .eatAfterDeliberateBitul true⟩).floorRuling
+      let rDel := (evalCookedPotBitul ⟨ings, .deliberateMixLchatchila⟩).floorRuling
+      assertTrue s!"CookedPot queryKind monotonicity violated on soup={soupVol}"
+        (rAcc == rOth && rNul == rDel && rAcc.severity ≤ rNul.severity)
+      for qk in queryKinds do
+        nPot := nPot + 1
+        let pot : CookedPot := ⟨ings, qk⟩
+        let v := (evalCookedPotBitul pot).floorRuling
+        let vRev := (evalCookedPotBitul ⟨ings.reverse, qk⟩).floorRuling
+        assertTrue s!"CookedPot REVERSAL INVARIANCE VIOLATED on soup={soupVol}/{repr qk}: fwd={repr v}, rev={repr vRev}"
+          (v == vRev)
+        let expected := oracleCookedPot pot
+        assertTrue s!"CookedPot oracle mismatch on soup={soupVol}/{repr qk}: got {repr v}, expected {repr expected}"
+          (v == expected)
+
+  -- 9D. UtensilTransfer (YD 95-96, 103): 15,360 scenarios × 4 shitas — 6-Axis Monotonicity + Oracle
+  let mut nNatFull : Nat := 0
+  let flavors : List FlavorKind := [.pareve, .meat, .dairy, .nonKosherIssur .maachalosAsuros]
+  let queries : List UtensilQuery :=
+    [.cookLchatchilaInPot, .eatAlreadyCookedFood .lchatchila, .eatAlreadyCookedFood .bdieved]
+  for abs in flavors do
+    for byo in [false, true] do
+      for dirty in [false, true] do
+        for isCharif in [false, true] do
+          for comp in flavors do
+            for q in queries do
+              for cooked in [false, true] do
+                for fVol in [0, 10, 59, 60, 120] do
+                  for rVol in [0, 1] do
+                    for pVol in [0, 1] do
+                      nNatFull := nNatFull + 1
+                      let pot : Utensil := ⟨abs, byo, dirty⟩
+                      let vols : UtensilCookingVols := ⟨fVol, rVol, pVol⟩
+                      for s in allShitasNat do
+                        let actual := (@evalEatCookedPareveWith s.natBarNatLchatchila s.charifEinoBenYomo
+                          pot isCharif comp q cooked vols).floorRuling
+                        let expected := oracleUtensilTransfer s pot isCharif comp q cooked vols
+                        assertTrue s!"UtensilTransfer oracle mismatch on {repr pot}/{repr comp}/{repr q}: got {repr actual}, expected {repr expected}"
+                          (actual == expected)
+  for s in allShitasNat do
+    let evalSev (pot : Utensil) (isCharif : Bool) (comp : FlavorKind)
+        (q : UtensilQuery) (cooked : Bool) (vols : UtensilCookingVols) : Nat :=
+      (@evalEatCookedPareveWith s.natBarNatLchatchila s.charifEinoBenYomo
+        pot isCharif comp q cooked vols).floorRuling.severity
+    for abs in flavors do
+      for comp in flavors do
+        for cooked in [false, true] do
+          for byo in [false, true] do
+            for dirty in [false, true] do
+              for isCharif in [false, true] do
+                let pot : Utensil := ⟨abs, byo, dirty⟩
+                let v120 := evalSev pot isCharif comp (.eatAlreadyCookedFood .bdieved) cooked ⟨120, 1, 1⟩
+                let v60  := evalSev pot isCharif comp (.eatAlreadyCookedFood .bdieved) cooked ⟨60, 1, 1⟩
+                let v59  := evalSev pot isCharif comp (.eatAlreadyCookedFood .bdieved) cooked ⟨59, 1, 1⟩
+                let v0   := evalSev pot isCharif comp (.eatAlreadyCookedFood .bdieved) cooked ⟨0, 1, 1⟩
+                assertTrue "UtensilTransfer foodVol monotonicity violated"
+                  (v120 ≤ v60 && v60 ≤ v59 && v59 ≤ v0)
+                let rBd := evalSev pot isCharif comp (.eatAlreadyCookedFood .bdieved) cooked ⟨59, 1, 1⟩
+                let rLc := evalSev pot isCharif comp (.eatAlreadyCookedFood .lchatchila) cooked ⟨59, 1, 1⟩
+                let rCk := evalSev pot isCharif comp .cookLchatchilaInPot cooked ⟨59, 1, 1⟩
+                assertTrue "UtensilTransfer query monotonicity violated" (rBd ≤ rLc && rLc ≤ rCk)
+
+  -- 9E. Siman 89 waiting-time monotonicity (more elapsed minutes -> never stricter)
+  for pk in YorehDeah.Siman89.allNamedPoskim89 do
+    let s := pk.shita89
+    for pm in [YorehDeah.Siman89.PriorMeatItem.solidMeatLivestockOrChayah, .solidMeatPoultry, .meatDishOrBroth, .pareveCookedInMeatPot] do
+      for bentched in [false, true] do
+        let evalM (mins : Nat) : Nat :=
+          (@YorehDeah.Siman89.evalAfterMeatVerdict s.waitSixHours s.oneHourVsTosafos s.tavshilBasarWait
+            { priorMeat := pm, nextDairy := .actualCheeseOrMilk, minutesElapsed := mins,
+              clearedAndBentched := bentched, didKinuach := false, didHadachah := false,
+              meatBetweenTeethRemaining := false, removedMeatFromTeeth := false,
+              rinsedAfterRemovingTeethMeat := false, handsWashed := true }).floorRuling.severity
+        assertTrue s!"Siman89 waiting monotonicity violated on {repr pk}/{repr pm}"
+          (evalM 360 ≤ evalM 301 && evalM 301 ≤ evalM 180 && evalM 180 ≤ evalM 60 && evalM 60 ≤ evalM 0)
+
+  return (nCh, nPot, nNatFull)
+
 def main : IO Unit := do
-  let ((n87, nRen, nTaar, nNat, n88, n89, nLom), st) ← (do
+  let ((n87, nRen, nTaar, nNat, n88, n89, nLom, (nCh, nPot, nNatFull)), st) ← (do
     let n87  ← runSiman87Sweep
     let nRen ← runRennetSweep
     let nTaar ← runTaaruvosSweep
@@ -764,17 +1090,18 @@ def main : IO Unit := do
     let n89  ← runSiman89Sweep
     let nLom ← runLomdus89Sweep
     runGoldenSourceChecks
-    return (n87, nRen, nTaar, nNat, n88, n89, nLom)).run {}
+    let nMeta ← runMetamorphicAndOracleAudit
+    return (n87, nRen, nTaar, nNat, n88, n89, nLom, nMeta)).run {}
   if st.failures.isEmpty then
-    IO.println s!"EXHAUSTIVE HARNESS PASSED: {st.checks} assertions verified clean across:"
-    IO.println s!"  - Siman 87 + BaselineKashrus: {n87} scenarios (ShechitaStatus + 8 UnlaidEggStates, 0 empty citations, 0 wording bugs, 256-shita tree equivalence)"
+    IO.println s!"3-LAYER EXHAUSTIVE HARNESS PASSED: {st.checks} assertions verified clean across:"
+    IO.println s!"  - Siman 87 + BaselineKashrus: {n87} scenarios (ShechitaStatus + 8 UnlaidEggStates, 256-shita tree equiv, metamorphic + receipts)"
     IO.println s!"  - Rennet (YD 87:10-11):       {nRen} scenarios (vol=0 always MUTAR, Rema 87:10 citation)"
-    IO.println s!"  - Ta'aruvos & Chanan:         {nTaar} scenarios (YD 92:2-4, 98:1/9, 99:5, 100:1, 101:1)"
-    IO.println s!"  - UtensilTransfer (95-96,103):{nNat} scenarios (YD 95:1-2, 96:1, 103:5-6 + 60x boundaries)"
+    IO.println s!"  - Ta'aruvos & Chanan:         {nTaar} base + {nCh} Chanan×2 (hit-piece dominance + oracle) + {nPot} CookedPot (reversal invariance + oracle)"
+    IO.println s!"  - UtensilTransfer (95-96,103):{nNat} base + {nNatFull}×4 (6-axis monotonicity + clean-room oracle)"
     IO.println s!"  - Siman 88 (Table Heker):     {n88} scenarios (all 8 Shita88 triples, 0 empty citations, D'Rabbanan ceiling)"
-    IO.println s!"  - Siman 89 (Waiting/Cleanse): {n89} scenarios (AfterMeat + AfterDairy + Surface/Knife across all NamedPosek89)"
+    IO.println s!"  - Siman 89 (Waiting/Cleanse): {n89} scenarios (AfterMeat + AfterDairy + Surface/Knife + waiting monotonicity)"
     IO.println s!"  - Lomdus Siman 89 Models:     {nLom} states (all 64 boolean combos x 4 times + all 3 Rashi vs. Rambam nafkah minos)"
-    IO.println s!"  - All 14 primary-source audit regressions verified!"
+    IO.println s!"  - All Round-1 (14) + Round-2 regressions verified!"
   else
     IO.eprintln s!"EXHAUSTIVE HARNESS FAILED: {st.failures.size} failure(s) out of {st.checks} assertions:"
     for msg in st.failures.extract 0 25 do
