@@ -1,30 +1,34 @@
 import Lean
 import HalachaLib
+import Tests.GoldenTeshuvos
 
 /-!
-# `Tests.AxiomAndShitaAudit` — Automatic Full-Environment Axiom Audit & Multi-Siman CLI
+# `Tests.AxiomAndShitaAudit` — Automatic Full-Environment Axiom Audit, Canonical *Posek* Profiles & Multi-Siman CLI
 
 1. **Automatic Compile-Time Axiom Audit** (`Lean.collectAxioms` over the entire `Environment`):
-   Scans EVERY theorem and definition in the `HalachaLib` and `Tests` namespaces automatically—
-   no manual allowlist that can go stale! Fails compilation if ANY declaration depends on
-   `sorryAx`, `Lean.trustCompiler`, or any non-standard custom axiom.
-2. **Canonical *Posek* Profiles (`canonicalProfiles`)**:
-   Maps each multi-axis `HalachicPosition` to recognized *Poskim* (`Mechaber / Sefard`,
-   `Rema / Ashkenaz`, `Shach / Ashkenaz`, `Rambam / Yesh Machmirin`) and flags synthetic
-   cross-shita combinations that no standard *Posek* holds simultaneously (e.g., Mechaber on
-   YD 92:4 + Rema on YD 95:2).
+   Scans EVERY theorem and definition in the `HalachaLib` and `Tests` namespaces automatically
+   (including Siman 66, 79, 81, 87, 88, 89, 92, 95–96, 98–101, 103, Pipelines, `Lomdus.Siman89WaitingModels`,
+   and all `Tests.GoldenTeshuvos` G1–G19)—no manual allowlist that can go stale!
+   Fails compilation if ANY declaration depends on `sorryAx`, `Lean.trustCompiler`, or any custom axiom.
+2. **Canonical *Posek* Profiles (`canonicalProfiles`, PR #5 Audit #13)**:
+   Maps each multi-axis `HalachicPosition` across all 20 dispute axes (YD 87, 88, 89, 92, 95–96, 103)
+   to recognized *Poskim* (`Mechaber / Sefard`, `Rema / Ashkenaz`, `Shach / Ashkenaz`, `Rambam / Rif`)
+   and flags synthetic cross-shita combinations that no standard *Posek* holds simultaneously.
 3. **Uniform Dispute-Driven CLI (`main`)**:
-   Demonstrates Siman 87 (*Basar B'Chalav* + *BasicKashrus*), *Chanan* (YD 92:1–4),
-   Multi-Ingredient *Ta'aruvos* (YD 98–101), and *Nat bar Nat* + *Davar Charif*
-   (YD 95–96, 103) through one uniform `HalachicResolution` renderer.
+   Demonstrates Siman 87 (*Basar B'Chalav* + *BasicKashrus*), Siman 88 (*Table Heker*),
+   Siman 89 (*Waiting Times & Cleansing*), *Chanan* (YD 92:2–4), Multi-Ingredient *Ta'aruvos*
+   (YD 98–101), and *Nat bar Nat* + *Davar Charif* (YD 95–96, 103) through one uniform
+   `HalachicResolution` renderer plus 4-part `PsakReceipt` Markdown/JSON/Diff output.
 -/
 
 open Lean
 open HalachaLib
-open HalachaLib.Issurim
+open HalachaLib.Pipelines.BaselineKashrus
 open HalachaLib.YorehDeah.Siman87
-open HalachaLib.YorehDeah.Taaruvos
-open HalachaLib.YorehDeah.NatBarNat
+open HalachaLib.YorehDeah.Siman88
+open HalachaLib.YorehDeah.Siman92
+open HalachaLib.Pipelines.PotBitul
+open HalachaLib.Pipelines.UtensilTransfer
 
 def allowedAxioms : List Name :=
   [`propext, `Quot.sound, `Classical.choice]
@@ -34,53 +38,78 @@ private def isProjectDecl (nm : Name) : Bool :=
   (userNm.getRoot == `HalachaLib || userNm.getRoot == `Tests) &&
     !userNm.isInternal && !userNm.isInternalDetail
 
-/-! ## Canonical *Posek* Profiles Across All 8 Dispute Axes (YD 87, 92, 95–96, 103) -/
+/-! ## Canonical *Posek* Profiles Across All 20 Dispute Axes (YD 87, 88, 89, 92, 95–96, 103) -/
+
+private def siman88DisputeIds : List String :=
+  [ disputeSingleDinerHeker.id
+  , disputeStrictNonSiblingsRequireHeker.id
+  , disputeUnusualDrinkingVesselHeker.id ]
+
+private def siman89DisputeIds : List String :=
+  [ YorehDeah.Siman89.disputeWaitSixHours.id
+  , YorehDeah.Siman89.disputeOneHourVsTosafos.id
+  , YorehDeah.Siman89.disputeHardCheeseWait.id
+  , YorehDeah.Siman89.disputeTavshilShelBasar.id
+  , YorehDeah.Siman89.disputeShamashHandwash.id
+  , YorehDeah.Siman89.disputeKnifeNeitzah.id ]
+
+private def buildCanonicalProfile
+    (name : String)
+    (s87 : Shita87)
+    (s88 : Shita88)
+    (s89 : YorehDeah.Siman89.Shita89)
+    (chananOther natLch charifEino : Bool) : HalachicProfile :=
+  { name := name
+    valuation := fun id =>
+      if id == disputeChananOnOtherIssurim.id then chananOther
+      else if id == disputeNatBarNatLchatchila.id then natLch
+      else if id == disputeCharifEinoBenYomo.id then charifEino
+      else if id ∈ siman88DisputeIds then s88.toValuation id
+      else if id ∈ siman89DisputeIds then s89.toValuation id
+      else s87.toValuation id }
 
 def profileMechaberSefard : HalachicProfile :=
-  { name := "Mechaber / Sefard"
-    valuation := fun id =>
-      if id == disputeChananOnOtherIssurim.id then false
-      else if id == disputeNatBarNatLchatchila.id then true
-      else if id == disputeCharifEinoBenYomo.id then true
-      else ShitaMechaber.bundle.toValuation id }
+  buildCanonicalProfile
+    "Mechaber / Sefard"
+    ShitaMechaber.bundle
+    NamedPosek88.mechaberRemaShach.shita88
+    YorehDeah.Siman89.NamedPosek89.mechaber.shita89
+    false true true
 
 def profileRemaAshkenaz : HalachicProfile :=
-  { name := "Rema / Ashkenaz"
-    valuation := fun id =>
-      if id == disputeChananOnOtherIssurim.id then true
-      else if id == disputeNatBarNatLchatchila.id then false
-      else if id == disputeCharifEinoBenYomo.id then true
-      else ShitaRema.bundle.toValuation id }
+  buildCanonicalProfile
+    "Rema / Ashkenaz"
+    ShitaRema.bundle
+    NamedPosek88.mechaberRemaShach.shita88
+    YorehDeah.Siman89.NamedPosek89.remaStandard.shita89
+    true false true
 
 def profileShachAshkenaz : HalachicProfile :=
-  { name := "Shach / Ashkenaz"
-    valuation := fun id =>
-      if id == disputeChananOnOtherIssurim.id then true
-      else if id == disputeNatBarNatLchatchila.id then false
-      else if id == disputeCharifEinoBenYomo.id then true
-      else ShitaShach.bundle.toValuation id }
+  buildCanonicalProfile
+    "Shach / Ashkenaz"
+    ShitaShach.bundle
+    NamedPosek88.mechaberRemaShach.shita88
+    YorehDeah.Siman89.NamedPosek89.shach.shita89
+    true false true
 
 def profileRambamRif : HalachicProfile :=
-  { name := "Rambam / Rif"
-    valuation := fun id =>
-      if id == disputeChananOnOtherIssurim.id then false
-      else if id == disputeNatBarNatLchatchila.id then true
-      else if id == disputeCharifEinoBenYomo.id then false
-      else ShitaRambamRif.bundle.toValuation id }
+  buildCanonicalProfile
+    "Rambam / Rif"
+    ShitaRambamRif.bundle
+    NamedPosek88.mechaberRemaShach.shita88
+    YorehDeah.Siman89.NamedPosek89.mechaber.shita89
+    false true false
 
 def canonicalProfiles : List HalachicProfile :=
   [profileMechaberSefard, profileRemaAshkenaz, profileShachAshkenaz, profileRambamRif]
 
-/-- **Trace-Guided Scalability, Short-Circuiting & Canonical Profile Audit:**
+/-- **Trace-Guided Scalability, Short-Circuiting & Non-Empty Receipts Audit:**
 1. Settled scenarios across Siman 87, 92, and 95 incur **0 branches** (`branchCount = 0`).
-2. Composing all 3 Simanim (8 total dispute axes) where 2 axes are active produces
-   only those 2 active disputes (3 minimal path-sensitive positions in full sensitivity mode,
-   filtering cleanly down to **2** canonical Posek positions — excluding the synthetic
-   Mechaber-92:4 + Rema-95:2 hybrid!).
+2. Composing all 3 Simanim where 2 axes are active produces only those 2 active disputes
+   (3 minimal path-sensitive positions in full sensitivity mode, with non-empty citation receipts).
 3. Composing a *D'Oraisa* prohibition with 3 downstream contested modules collapses
    stepwise to `branchCount = 0` (*L'Kuli Alma* `ASSUR (D'Oraisa)`) and retains ONLY
-   the 2 unanimous `BasicKashrus` citation receipts (zero leaked one-sided citations).
-4. Every position in every resolution carries non-empty citation receipts. -/
+   the 2 unanimous `BasicKashrus` citation receipts (zero leaked one-sided citations). -/
 theorem Tests.disputeTree_scalability_and_short_circuit_audit :
     let porkInMilk : FoodMixture :=
       ⟨.behemahTemeah .flesh, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
@@ -120,7 +149,7 @@ theorem Tests.disputeTree_scalability_and_short_circuit_audit :
   | nil => exact absurd h hne
   | cons _ _ => rfl
 
-/-- **Canonical Posek Profile Filtering (Audit #13):**
+/-- **Canonical *Posek* Profile Filtering (PR #5 Audit #13):**
 On the 2-dispute compound scenario (`YD 92:4` + `YD 95:2`), full axis sensitivity lists
 3 positions (including the synthetic Mechaber-92:4 + Rema-95:2 hybrid), while
 `canonicalPositions canonicalProfiles` filters cleanly down to the 2 genuine *Posek* positions! -/
@@ -135,6 +164,61 @@ theorem Tests.canonical_profiles_filter_synthetic_hybrid :
     res.positions.length = 3 ∧
     (res.canonicalPositions canonicalProfiles).length = 2 := by
   refine ⟨by decide, by decide⟩
+
+/-- **Phase 1 Receipt, Fine-Grained Severity & Blind-Audit Regression Suite:**
+1. Blood in milk eating surfaces `.assurFloor (.doraisa .kares)` (strictly higher than pork's `.lav`).
+2. Rennet *Zeh V'Zeh Gorem* with `.safek` sufficiency + 60× milk surfaces `.needsPosek (some (.doraisa .lav))`.
+3. Pork in milk *hana'ah* surfaces `.mutarScoped` (NEVER an unqualified `MUTAR`).
+4. Zero forbidden rennet volume with `.vadaiFalse` returns `.mutarScoped` (`SA.YD.87.11.zero`). -/
+theorem Tests.phase1_siman87_severity_and_status_audit :
+    let porkInMilk : FoodMixture :=
+      ⟨.behemahTemeah .flesh, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let bloodInMilk : FoodMixture :=
+      ⟨.behemahTehorah .shor .blood, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let rPorkEat := evalSiman87Receipt "pork-eat" porkInMilk (.eat (.cooked .fire))
+    let rPorkBen := evalSiman87Receipt "pork-ben" porkInMilk (.benefit (.cooked .fire))
+    let rBloodEat := evalSiman87Receipt "blood-eat" bloodInMilk (.eat (.cooked .fire))
+    let rRennetSafek := evalSiman87RennetReceipt "rennet-safek" .forbiddenStomachSkinNeveilah 1000 10 true .safek
+    let rRennetZero := evalSiman87RennetReceipt "rennet-zero" .forbiddenStomachSkinNeveilah 1000 0 true .vadaiFalse
+    (rPorkEat.positions.map (·.status)) = [.assurFloor (.doraisa .lav)] ∧
+    (rBloodEat.positions.map (·.status)) = [.assurFloor (.doraisa .kares)] ∧
+    (rPorkBen.positions.map (·.status)) = [.mutarScoped] ∧
+    (rRennetSafek.positions.map (·.status)) = [.needsPosek (some (.doraisa .lav))] ∧
+    (rRennetZero.positions.map (·.status)) = [.mutarScoped] := by
+  decide
+
+/-- **H1 & M4 Regression (*M'Mah Nafshach*):**
+Chicken + raw whey collapses *L'Kuli Alma* while preserving all 3 module derivations via
+`Core.kuli_alma_convergence` (never dropping Siman 87), and beef + raw whey eaten cold
+collapses *L'Kuli Alma* (`isKuliAlma = true`). -/
+theorem Tests.phase1_siman87_mmah_nafshach_and_kuli_alma_audit :
+    let chickenRawWhey : FoodMixture :=
+      ⟨.ofTahor .flesh, .rawWheyNesiuvai, false, .bdieved⟩
+    let beefRawWheyCold : FoodMixture :=
+      ⟨.behemahTehorah .shor .flesh, .rawWheyNesiuvai, false, .bdieved⟩
+    let rChickenWhey := evalSiman87Receipt "chicken-whey" chickenRawWhey (.eat (.cooked .fire))
+    let rBeefWheyCold := evalSiman87Receipt "beef-whey-cold" beefRawWheyCold (.eat .cold)
+    rChickenWhey.isKuliAlma = true ∧
+    (rChickenWhey.positions.map (fun p => p.derivations.length)) = [3] ∧
+    "Core.kuli_alma_convergence" ∈ (rChickenWhey.positions.flatMap (fun p => p.derivations.flatMap DerivationNode.collectRuleIds)) ∧
+    rBeefWheyCold.isKuliAlma = true := by
+  decide
+
+set_option maxRecDepth 4096 in
+theorem Tests.phase1_siman87_receipt_diff_audit :
+    let porkInMilk : FoodMixture :=
+      ⟨.behemahTemeah .flesh, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+    let almondNoHeker : FoodMixture :=
+      ⟨.behemahTehorah .shor .flesh, .pareveSubstitute, false, .lchatchila⟩
+    let almondWithHeker : FoodMixture :=
+      ⟨.behemahTehorah .shor .flesh, .pareveSubstitute, true, .lchatchila⟩
+    let rPorkEat := evalSiman87Receipt "pork-eat" porkInMilk (.eat (.cooked .fire))
+    let rAlmondNo := evalSiman87Receipt "almond-no" almondNoHeker (.eat (.cooked .fire))
+    let rAlmondYes := evalSiman87Receipt "almond-yes" almondWithHeker (.eat (.cooked .fire))
+    (diffReceipts rAlmondNo rAlmondYes).hasChanges = true ∧
+    (diffReceipts rAlmondNo rAlmondNo).hasChanges = false ∧
+    (diffReceipts rPorkEat { rPorkEat with taintReasons := ["partial-scope"] }).hasChanges = true := by
+  decide
 
 #eval show MetaM Unit from do
   let env ← getEnv
@@ -250,7 +334,7 @@ def main : IO Unit := do
   let cleanBenYomoTreifPot : Utensil := ⟨.nonKosherIssur .maachalosAsuros, true, false⟩
   let cleanEinoBenYomoTreifPot : Utensil := ⟨.nonKosherIssur .maachalosAsuros, false, false⟩
 
-  -- 8. Multi-Siman compound composition via `combineVerdictTrees` (8 total axes across YD 87, 92, 95–96!)
+  -- 8. Multi-Siman compound composition via `combineVerdictTrees`
   let compoundTwoDisputes : DisputeTree PsakResult :=
     combineVerdictTrees
       [ evalBasarBeChalavVerdictTree
@@ -273,9 +357,13 @@ def main : IO Unit := do
     (evalResolution beefInMaleMilk (.eat (.cooked .fire))))
   IO.println (renderResolution "S4. Beef cooked in raw cheese whey (Nesiuvai, YD 87:8 D'Oraisa vs D'Rabbanan split)"
     (evalResolution beefInRawWhey (.eat (.cooked .fire))))
+  IO.println (renderResolution "S5. Eating dairy 90min after meat with Birkas HaMazon (YD 89:1)"
+    (YorehDeah.Siman89.evalAfterMeatResolution
+      { priorMeat := .solidMeatLivestockOrChayah, minutesElapsed := 90,
+        clearedAndBentched := true, didKinuach := true, didHadachah := true }))
   IO.println (renderResolution "A1. Non-kosher fat drop (2mL) on 50mL piece in 1000mL pot stirred later (YD 92:4)"
     (evalChananResolution chananSplit))
-  IO.println (renderResolution "A2. Same drop, stirred/covered initially (YD 92:1–2)"
+  IO.println (renderResolution "A2. Same drop, stirred/covered initially (YD 92:2)"
     (evalChananResolution chananStirred))
   IO.println (renderResolution "A2b. Same drop, NEVER stirred or covered (Rema 92:2 — rest of pot MUTAR)"
     (evalChananResolution chananNeverStirred))
@@ -299,3 +387,32 @@ def main : IO Unit := do
     compoundTwoDisputes.toResolution)
   IO.println (renderResolution "C2. Multi-Siman D'Oraisa Short-Circuit (YD 79 + 87:6 + 92:4 + 95:2): collapses 3 disputes to L'Kuli Alma"
     compoundDoraisaShortCircuit.toResolution)
+
+  -- Phase 1 Showcase: Proof-Carrying Siman 87 Teshuvah Receipts (Markdown + JSON + Diff)
+  let bloodInMilk : FoodMixture :=
+    ⟨.behemahTehorah .shor .blood, .liveAnimalMilk (.behemahTehorah .shor) false, false, .lchatchila⟩
+  let almondNoHeker : FoodMixture :=
+    ⟨.behemahTehorah .shor .flesh, .pareveSubstitute, false, .lchatchila⟩
+  let almondWithHeker : FoodMixture :=
+    ⟨.behemahTehorah .shor .flesh, .pareveSubstitute, true, .lchatchila⟩
+
+  let rPorkEat := evalSiman87Receipt "R1. Pork cooked in kosher cow milk — EATING" porkInMilk (.eat (.cooked .fire))
+  let rBloodEat := evalSiman87Receipt "R2. Cow blood cooked in kosher cow milk — EATING (Kares vs. Lav rung)" bloodInMilk (.eat (.cooked .fire))
+  let rMaleMilk := evalSiman87Receipt "R3. Beef cooked in male animal milk (Chalav Zachar, YD 87:6)" beefInMaleMilk (.eat (.cooked .fire))
+  let rAlmondNoHeker := evalSiman87Receipt "R4a. Beef cooked in almond milk WITHOUT Heker (Rema YD 87:3)" almondNoHeker (.eat (.cooked .fire))
+  let rAlmondWithHeker := evalSiman87Receipt "R4b. Beef cooked in almond milk WITH visible almonds Heker (Rema YD 87:3)" almondWithHeker (.eat (.cooked .fire))
+  let rRennetSafek := evalSiman87RennetReceipt "R5. Cheese set with neveilah rennet + permitted coagulant (Safek sufficiency, 60x met — YD 87:11)"
+    .forbiddenStomachSkinNeveilah 1000 10 true .safek
+
+  IO.println "\n==================== PHASE 1: PROOF-CARRYING TESHUVAH RECEIPTS (SIMAN 87) ====================\n"
+  IO.println rPorkEat.renderMarkdown
+  IO.println ""
+  IO.println rBloodEat.renderMarkdown
+  IO.println ""
+  IO.println rMaleMilk.renderMarkdown
+  IO.println ""
+  IO.println rRennetSafek.renderMarkdown
+  IO.println ""
+  IO.println (diffReceipts rAlmondNoHeker rAlmondWithHeker).renderMarkdown
+  IO.println "\n--- Canonical JSON Receipt (R2: Blood in Milk — Kares Rung) ---"
+  IO.println rBloodEat.renderJson

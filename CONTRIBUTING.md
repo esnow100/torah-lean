@@ -26,6 +26,16 @@ Never bundle multiple *se'ifim* (or multiple *simanim*) into one monolithic eval
 - **Why:** Putting the exact Hebrew text immediately above its corresponding function makes omitted clauses (*"לא ניער כלל"*, *"ולשאר כל אדם מותר"*, *"עד דאיכא ששים"*, *"אינו אוסר תערובתו"*), inverted *shita* attributions (*"הכרעת עצמו בב״י"*), and misattributed *Rema* glosses (*"הגה:"*) immediately visible during review.
 - Top-level evaluators compose these per-se'if functions cleanly.
 
+### 3-Tier TCB Layout (`Spec / Text / Proofs`) & 4th-Tier `Lomdus/`
+Every Shulchan Aruch Siman is strictly separated into three one-way-imported tiers so a *Talmid Chacham* can audit each se'if in ~30–50 lines of pure Lean without reading proof plumbing or prose:
+- **`HalachaLib/Spec/YorehDeah/SimanNN.lean` (Tier 1 — Human Halachic TCB):** Pure domain types, atomic *machlokes* typeclasses, and Rule 0 per-se'if functions inside `SeifMM` namespaces with verbatim Hebrew SA/Rema directly above each function. Zero string literals, zero proofs.
+- **`HalachaLib/Text/YorehDeah/SimanNN.lean` (Tier 2 — Display & Citation Layer):** `.pretty` formatters, `DisputeMeta` cards, `SourceAnchor` primary-source cards, and scope boundaries. Audited separately for text-vs-code drift.
+- **`HalachaLib/Proofs/YorehDeah/SimanNN.lean` (Tier 3 — Kernel-Checked Proof & Receipt Layer):** Constructive `Type`-valued derivations, trace-guided `DisputeTree`s, 4-part `PsakReceipt` entrypoints, and all Rule B soundness/safety/monotonicity theorems.
+- **`HalachaLib/YorehDeah/SimanNN.lean`:** Thin umbrella re-export.
+- **`HalachaLib/Lomdus/` (Tier 4 — Pluggable Conceptual Models):** Optional modules encoding competing *ta'amei ha'din* / *chakiros* (e.g., Rashi *moshach ta'am* vs. Rambam *bein ha'shinayim* in `Siman89WaitingModels.lean`) over a shared physical *metzius*, with kernel-checked *nafkah minah* comparison theorems.
+
+CI also enforces the one-way `Spec/ -> Proofs/` boundary and Rule A wildcard linting via `./ci/audit_guards.sh --self-test && ./ci/audit_guards.sh`, plus `lake exe AskPsak --smoke`.
+
 ---
 
 ## 3. Structural Lean 4 Rules (Preventing Entire Bug Classes)
