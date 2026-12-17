@@ -32,9 +32,9 @@ def prettyEpistemic : Epistemic → String
 /-! ## 2. Active *Machlokes* Display Metadata (`DisputeMeta`, 8 Axes) -/
 
 def disputeMarisAyinOnDerabanan : DisputeMeta :=
-  { id := "Core.marisAyinOnDerabanan", title := "Mar'is Ayin on D'Rabbanan Prohibitions", source := "Rema YD 87:3 & Nosei Keilim"
-    trueLabel := "Mar'is Ayin applies even when resembled case is D'Rabbanan", trueAnchors := ["Stringent meta-rule (Yeish Mar'is Ayin b'Derabanan)"]
-    falseLabel := "Ein Mar'is Ayin b'Derabanan (no Mar'is Ayin for Rabbinic cases)", falseAnchors := ["Rema (YD 87:3)", "Shach", "Pri Chadash"] }
+  { id := "Core.marisAyinOnDerabanan", title := "Mar'is Ayin on D'Rabbanan Prohibitions", source := "Rema YD 87:3 vs. Shach (YD 87:6) & Maharshal"
+    trueLabel := "Mar'is Ayin applies even when resembled case is D'Rabbanan", trueAnchors := ["Shach (YD 87:6)", "Maharshal (Yam Shel Shlomo Chullin 8:52)"]
+    falseLabel := "Ein Mar'is Ayin b'Derabanan (no Mar'is Ayin for Rabbinic cases)", falseAnchors := ["Rema (YD 87:3)", "Pri Chadash"] }
 
 def disputeNeveilahInMilkHanaah : DisputeMeta :=
   { id := "YD87:3.neveilahInMilkHanaah", title := "Deriving Benefit (Hana'ah) from Neveilah Kosher Livestock Fire-Cooked in Milk", source := "Chasam Sofer (YD 92) & Kanfei Yonah vs. Rambam (Kerisus 3:4), Dagul Merevava & Aruch HaShulchan (87:12)"
@@ -42,9 +42,9 @@ def disputeNeveilahInMilkHanaah : DisputeMeta :=
     falseLabel := "Mutar b'hana'ah (ein issur chal al issur — Basar B'Chalav does not take effect on neveilah)", falseAnchors := ["Rambam (Perush HaMishnayos Kerisus 3:4)", "Dagul Merevava (YD 87:1)", "Aruch HaShulchan (YD 87:12)"] }
 
 def disputeMarisAyinOnTemeah : DisputeMeta :=
-  { id := "YD87:4.marisAyinOnTemeah", title := "Cooking Non-Kosher Meat/Milk L'Chatchila (Mar'is Ayin)", source := "SA YD 87:3 vs. Rema YD 87:4"
+  { id := "YD87:4.marisAyinOnTemeah", title := "Cooking Non-Kosher Meat/Milk L'Chatchila (Mar'is Ayin)", source := "SA YD 87:3 & Shach (YD 87:7) vs. Rema YD 87:4"
     trueLabel := "Forbidden l'chatchila due to Mar'is Ayin (kal v'chomer from human milk)", trueAnchors := ["Rema (YD 87:4)"]
-    falseLabel := "Permitted to cook (no Basar B'Chalav and no Mar'is Ayin)", falseAnchors := ["Mechaber (SA 87:3)", "Rambam/Rif", "Tosafos/Rosh"] }
+    falseLabel := "Permitted to cook (no Basar B'Chalav and no Mar'is Ayin)", falseAnchors := ["Mechaber (SA 87:3)", "Shach (YD 87:7)", "Rambam/Rif", "Tosafos/Rosh"] }
 
 def disputeUnlaidEggMeorahBgidin : DisputeMeta :=
   { id := "YD87:5.unlaidEggMeorahBgidin", title := "Unlaid Egg Attached to Sinews (Me'orah B'Gidin, White + Yolk)", source := "SA YD 87:5 vs. Shach (s.k. 10) & Taz/Maharshal (s.k. 6)"
@@ -94,7 +94,7 @@ def Seif03a.anchorNeveilahHanaahMutar : SourceAnchor :=
 def Seif03a.anchorChayahOf : SourceAnchor :=
   { id := "SA.YD.87.3.chayah_of", corpus := .shulchanAruch, division := "YD", ref := "SA YD 87:3", principle := "Wild game (chayah) and poultry (of) are Assur D'Rabbanan to eat with milk, and permitted in cooking and hana'ah" }
 def Seif03a.anchorChayahMilk : SourceAnchor :=
-  { id := "SA.YD.87.3.chayah_milk", corpus := .shulchanAruch, division := "YD", ref := "SA YD 87:3", principle := "Wild game (chayah) milk is Assur D'Rabbanan to eat with meat, and permitted in cooking and hana'ah" }
+  { id := "RAMBAM.MA.9.4.chayah_milk", corpus := .rambam, division := "Ma'achalos Asuros", ref := "Rambam Ma'achalos Asuros 9:4 / Pri Chadash YD 87:2 / Aruch HaShulchan 87:9", principle := "Wild game (chayah) milk is Assur D'Rabbanan to eat with meat, and permitted in cooking and hana'ah" }
 def Seif03a.anchorExcluded : SourceAnchor :=
   { id := "SA.YD.87.3.excluded", corpus := .shulchanAruch, division := "YD", ref := "SA YD 87:3", principle := "Non-kosher animals, fish, kosher locusts, and human flesh/milk are excluded from intrinsic Basar B'Chalav" }
 
@@ -157,11 +157,11 @@ def Seif09.anchorKarush : SourceAnchor :=
   { id := "SA.YD.87.9.karush", corpus := .shulchanAruch, division := "YD", ref := "SA YD 87:9", principle := "Curdled stomach milk (karush) is mere pirsha -> excluded from Basar B'Chalav" }
 
 def Seif10.anchorKarushRennet : SourceAnchor :=
-  { id := "SA.YD.87.10.karush", corpus := .shulchanAruch, division := "YD", ref := "SA YD 87:10", principle := "Curdled stomach milk (karush) is mere pirsha; permitted even without 60x" }
+  { id := "REMA.YD.87.10.karush", corpus := .rema, division := "YD", ref := "Rema YD 87:10", principle := "Curdled stomach milk (karush) is mere pirsha; permitted even without 60x" }
 def Seif10.anchorTzalulOk : SourceAnchor :=
-  { id := "SA.YD.87.10.tzalul_ok", corpus := .shulchanAruch, division := "YD", ref := "SA YD 87:10", principle := "Salted liquid stomach milk is nullified in 60x milk" }
+  { id := "REMA.YD.87.10.tzalul_ok", corpus := .rema, division := "YD", ref := "Rema YD 87:10", principle := "Salted liquid stomach milk is nullified in 60x milk" }
 def Seif10.anchorTzalulAssur : SourceAnchor :=
-  { id := "SA.YD.87.10.tzalul_assur", corpus := .shulchanAruch, division := "YD", ref := "SA YD 87:10", principle := "Salted liquid stomach milk without 60x forbids the cheese D'Rabbanan" }
+  { id := "REMA.YD.87.10.tzalul_assur", corpus := .rema, division := "YD", ref := "Rema YD 87:10", principle := "Salted liquid stomach milk without 60x forbids the cheese D'Rabbanan" }
 
 def Seif11.anchorKosherOk : SourceAnchor :=
   { id := "SA.YD.87.11.kosher_ok", corpus := .shulchanAruch, division := "YD", ref := "SA YD 87:11", principle := "Kosher stomach skin is not intrinsically forbidden, so it is nullified in 60x" }

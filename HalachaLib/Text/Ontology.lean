@@ -3,9 +3,10 @@ import HalachaLib.Ontology
 /-!
 # `HalachaLib.Text.Ontology` — Deterministic Human-Readable Ontology Formatters
 
-Display helpers (`.pretty`) and `FoodMixture.toScenarioFacts` separated from the
-pure halachic ontology types in `HalachaLib.Ontology`. All formatters are 100%
-Rule A exhaustive (zero catch-all wildcards).
+Display helpers (`.pretty`, `MeatPortion.describe`) and `FoodMixture.toScenarioFacts`
+separated from the pure halachic ontology types in `HalachaLib.Ontology`. All formatters
+are 100% Rule A exhaustive (zero catch-all wildcards) and ensure poultry/wild game are
+never mislabeled as `"beef"` or `"kosher livestock"` (Audit #11).
 -/
 
 namespace HalachaLib
@@ -14,15 +15,6 @@ def KosherLivestock.pretty : KosherLivestock → String
   | .shor => "cattle/beef (shor)"
   | .seh  => "sheep/lamb (seh)"
   | .ez   => "goat (ez)"
-
-def AnimalKind.pretty : AnimalKind → String
-  | .behemahTehorah s => s!"kosher domesticated livestock — {s.pretty}"
-  | .behemahTemeah    => "non-kosher mammal (behemah temeah)"
-  | .chayahTehorah    => "kosher wild game (chayah tehorah)"
-  | .ofTahor          => "kosher poultry (of tahor)"
-  | .dagTahor         => "kosher fish (dag tahor)"
-  | .chagavTahor      => "kosher locust (chagav tahor)"
-  | .human            => "human"
 
 def ShechitaStatus.pretty : ShechitaStatus → String
   | .kosher   => "kosher-slaughtered / healthy"
@@ -34,6 +26,12 @@ def ShechitaStatus.suffix : ShechitaStatus → String
   | .neveilah => " [neveilah — not validly shechted]"
   | .treifah  => " [treifah — fatal organic defect]"
 
+def MammalKind.pretty : MammalKind → String
+  | .behemahTehorah s st => s!"kosher domesticated livestock — {s.pretty}{st.suffix}"
+  | .behemahTemeah       => "non-kosher mammal (behemah temeah)"
+  | .chayahTehorah st    => s!"kosher wild game (chayah tehorah){st.suffix}"
+  | .human               => "human"
+
 def UnlaidEggState.pretty (st : UnlaidEggState) : String :=
   let stage :=
     if !st.hasWhite then "yolk-only (no white)"
@@ -44,29 +42,52 @@ def UnlaidEggState.pretty (st : UnlaidEggState) : String :=
     else "detached from sinews (eino me'orah b'gidin)"
   s!"unlaid egg ({stage}; {attach})"
 
-def AnimalPart.pretty : AnimalPart → String
+def MammalPart.pretty : MammalPart → String
+  | .flesh              => "flesh/meat"
+  | .shalilFetus        => "fetus from slaughtered mother (shalil)"
+  | .nonFleshStructural => "non-flesh structural part (bones/hide/sinews/placenta)"
+  | .blood              => "blood (dam)"
+
+def PoultryPart.pretty : PoultryPart → String
   | .flesh                 => "flesh/meat"
-  | .shalilFetus           => "fetus from slaughtered mother (shalil)"
-  | .nonFleshStructural    => "non-flesh structural part (bones/hide/sinews/placenta)"
   | .blood                 => "blood (dam)"
   | .eggFinished           => "fully formed egg (white + yolk)"
   | .eggUnfinishedYolkOnly => "unfinished yolk-only egg inside hen"
   | .eggUnlaid st          => st.pretty
 
-def MeatPortion.pretty (m : MeatPortion) : String :=
-  s!"{m.part.pretty} of {m.kind.pretty}{m.status.suffix}"
+def SimpleAnimalPart.pretty : SimpleAnimalPart → String
+  | .flesh => "flesh/meat"
+  | .blood => "blood (dam)"
+
+def HumanPart.pretty : HumanPart → String
+  | .flesh => "flesh/meat"
+  | .blood => "blood (dam)"
+
+/-- Accurate, species-faithful description of a `MeatPortion` (Audit #11: poultry and
+wild game NEVER say `"beef"` or `"kosher livestock"`). -/
+def MeatPortion.pretty : MeatPortion → String
+  | .behemahTehorah s p st => s!"{p.pretty} of kosher domesticated livestock — {s.pretty}{st.suffix}"
+  | .behemahTemeah p       => s!"{p.pretty} of non-kosher mammal (behemah temeah)"
+  | .chayahTehorah p st    => s!"{p.pretty} of kosher wild game (chayah tehorah){st.suffix}"
+  | .ofTahor p st          => s!"{p.pretty} of kosher poultry (of tahor){st.suffix}"
+  | .dagTahor p            => s!"{p.pretty} of kosher fish (dag tahor)"
+  | .chagavTahor p         => s!"{p.pretty} of kosher locust (chagav tahor)"
+  | .human p               => s!"{p.pretty} of human"
+
+/-- Alias for `MeatPortion.pretty` matching PR #5 naming (`MeatPortion.describe`). -/
+abbrev MeatPortion.describe := MeatPortion.pretty
 
 def MilkSubstance.pretty : MilkSubstance → String
-  | .liveAnimalMilk src isMom st =>
+  | .liveAnimalMilk src isMom =>
     let momNote := if isMom then " [mother of the meat]" else ""
-    s!"live milk of {src.pretty}{st.suffix}{momNote}"
-  | .deadAnimalMilk src st => s!"post-mortem milk (chalav meisah) of {src.pretty}{st.suffix}"
-  | .maleAnimalMilk src st => s!"male animal milk (chalav zachar) of {src.pretty}{st.suffix}"
-  | .rawWheyNesiuvai       => "raw first-drainage cheese whey (nesiuvai d'chalva)"
-  | .boiledClearWheyWater  => "twice-boiled clear whey water"
-  | .stomachMilkTzalul     => "clear liquid milk found in slaughtered animal's stomach (tzalul)"
-  | .stomachMilkKarush     => "curdled milk found in slaughtered animal's stomach (karush / pirsha)"
-  | .pareveSubstitute      => "pareve milk substitute (e.g., almond/oat/soy milk)"
+    s!"live milk of {src.pretty}{momNote}"
+  | .deadAnimalMilk src   => s!"post-mortem milk (chalav meisah) of {src.pretty}"
+  | .maleAnimalMilk src   => s!"male animal milk (chalav zachar) of {src.pretty}"
+  | .rawWheyNesiuvai      => "raw first-drainage cheese whey (nesiuvai d'chalva)"
+  | .boiledClearWheyWater => "twice-boiled clear whey water"
+  | .stomachMilkTzalul    => "clear liquid milk found in slaughtered animal's stomach (tzalul)"
+  | .stomachMilkKarush    => "curdled milk found in slaughtered animal's stomach (karush / pirsha)"
+  | .pareveSubstitute     => "pareve milk substitute (e.g., almond/oat/soy milk)"
 
 def CookingMethod.pretty : CookingMethod → String
   | .fire       => "cooked over fire (derech bishul)"
@@ -107,16 +128,39 @@ def Utensil.pretty (u : Utensil) : String :=
   let clean := if u.hasActualResidueBein then "dirty (actual residue b'ein)" else "clean (no residue)"
   s!"{u.absorbed.pretty} utensil [{age}, {clean}]"
 
-def TransferredFlavor.pretty : TransferredFlavor → String
-  | .none                         => "none (pareve)"
-  | .directResidue k              => s!"direct residue b'ein ({k.pretty})"
-  | .fullDegreeFromCharif k       => s!"full-degree flavor via Davar Charif ({k.pretty})"
-  | .secondDegreeNatBarNat k      => s!"second-degree Nat bar Nat ({k.pretty})"
-  | .lifgamStale k                => s!"stale / impaired Nat Lifgam ({k.pretty})"
+def UtensilQuery.pretty : UtensilQuery → String
+  | .cookLchatchilaInPot          => "L'Chatchila cooking in utensil"
+  | .eatAlreadyCookedFood .lchatchila => "Eating already-cooked food (l'chatchila with companion)"
+  | .eatAlreadyCookedFood .bdieved    => "Eating already-cooked food (b'dieved)"
+
+def UtensilCookingVols.pretty (v : UtensilCookingVols) : String :=
+  s!"foodVol={v.foodVol}, residueVol={v.residueVol}, absorbedPotVol={v.absorbedPotVol}"
+
+def PotQueryKind.pretty : PotQueryKind → String
+  | .eatAccidentalMixture               => "Accidental mixture (b'dieved)"
+  | .deliberateMixLchatchila            => "Deliberate mixing l'chatchila (Ein Mevatlin)"
+  | .eatAfterDeliberateBitul true       => "Eating after deliberate bitul (nullifier/beneficiary)"
+  | .eatAfterDeliberateBitul false      => "Eating after deliberate bitul (third party — l'she'ar kol adam)"
+
+def StirringState.pretty : StirringState → String
+  | .stirredOrCoveredInitially => "stirred/covered initially (ni'er v'chisah m'techilah)"
+  | .stirredLaterOnly          => "stirred only after heating (ni'er l'achar she'hischamem)"
+  | .neverStirredOrCovered     => "never stirred or covered (lo ni'er klal, Rema YD 92:2)"
+
+def NormTier.pretty : NormTier → String
+  | .doraisa   => "D'Oraisa"
+  | .derabanan => "D'Rabbanan"
 
 def IngredientStatus.pretty : IngredientStatus → String
-  | .permitted => "permitted"
-  | .forbidden iss .doraisa   => s!"forbidden ({iss.pretty}, D'Oraisa)"
-  | .forbidden iss .derabanan => s!"forbidden ({iss.pretty}, D'Rabbanan)"
+  | .permitted           => "permitted"
+  | .forbidden iss tier  => s!"forbidden ({iss.pretty}, {tier.pretty})"
+
+def PotIngredient.pretty (x : PotIngredient) : String :=
+  let flags :=
+    (if x.isBeryah then ["Beryah (YD 100)"] else []) ++
+    (if x.isDavarChashuv then ["Davar Chashuv (YD 101)"] else []) ++
+    (if x.isSoleMaamid then ["Sole Ma'amid (YD 87:11)"] else [])
+  let flagStr := if flags.isEmpty then "" else s!" [{String.intercalate ", " flags}]"
+  s!"{x.name} ({x.volume} units, {x.status.pretty}){flagStr}"
 
 end HalachaLib

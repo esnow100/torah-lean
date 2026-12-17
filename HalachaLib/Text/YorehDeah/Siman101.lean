@@ -20,8 +20,8 @@ open HalachaLib
 
 def Seif01.anchorDavarChashuv : SourceAnchor :=
   { id := "SA.YD.101.1.davar_chashuv", corpus := .shulchanAruch, division := "YD"
-    ref := "SA YD 101:1"
-    principle := "A dignified forbidden piece (Chatichah Ha'Re'uyah L'Hiskabed) is not nullified" }
+    ref := "SA & Rema YD 101:1"
+    principle := "A dignified forbidden piece (Chatichah Ha'Re'uyah L'Hiskabed) is never nullified" }
 
 -- Canonical `anchorYD101_*` alias matching `docs/sources/YD_anchors.md`
 abbrev anchorYD101_1_davar_chashuv := Seif01.anchorDavarChashuv
@@ -32,13 +32,13 @@ abbrev anchorYD101_1_davar_chashuv := Seif01.anchorDavarChashuv
 def Seif01.evalDavarChashuvLockVerdict (iss : IssurId) (tier : NormTier) : ScopedVerdict :=
   .applies iss tier Seif01.anchorDavarChashuv.toCitation
 
-/-- Standalone citation-bearing evaluation of the *Davar Chashuv* lock on positive-volume forbidden items. -/
-def Seif01.evalDavarChashuvVerdict (forbItems : List PotIngredient) : ScopedVerdict :=
-  match Seif01.evalDavarChashuvOutcome forbItems with
+/-- Standalone citation-bearing evaluation of the *Davar Chashuv* lock on pot ingredients. -/
+def Seif01.evalDavarChashuvVerdict (xs : List PotIngredient) : ScopedVerdict :=
+  match Seif01.seif_101_1_davarChashuv xs with
   | .locked iss tier =>
     Seif01.evalDavarChashuvLockVerdict (iss.getD (.custom "Taaruvos")) tier
   | .noDavarChashuv =>
     .notApplicable (.custom "Taaruvos")
-      ⟨Seif01.anchorDavarChashuv.ref, "No dignified forbidden piece (Davar Chashuv) present among forbidden items"⟩
+      ⟨Seif01.anchorDavarChashuv.ref, "No dignified forbidden piece (Davar Chashuv) present in pot"⟩
 
 end HalachaLib.YorehDeah.Siman101

@@ -29,14 +29,14 @@ def Seif01.anchorNonKosherMilk : SourceAnchor :=
     corpus := .shulchanAruch
     division := "YD"
     ref := "Bechoros 5b / SA YD 81:1"
-    principle := "Milk of a non-kosher animal is Assur D'Oraisa to consume" }
+    principle := "Milk of a non-kosher or treifah/neveilah mammal is Assur D'Oraisa to consume" }
 
 def Seif05.anchorKosherMilk : SourceAnchor :=
   { id := "SA.YD.81.kosher"
     corpus := .shulchanAruch
     division := "YD"
-    ref := "SA YD 81"
-    principle := "Milk from kosher species has no baseline Ma'achalos Asuros prohibition" }
+    ref := "SA YD 81:5"
+    principle := "Milk from kosher mammal species has no baseline Ma'achalos Asuros prohibition" }
 
 def Seif07.anchorHumanMilk : SourceAnchor :=
   { id := "SA.YD.81.7"
@@ -49,7 +49,7 @@ def Seif05.anchorNonAnimalLiquid : SourceAnchor :=
   { id := "SA.YD.81.other"
     corpus := .shulchanAruch
     division := "YD"
-    ref := "SA YD 81"
+    ref := "SA YD 81:5"
     principle := "Liquid has no baseline Ma'achalos Asuros prohibition" }
 
 abbrev anchorYD81CookOrBenefit : SourceAnchor := Seif01.anchorCookOrBenefit

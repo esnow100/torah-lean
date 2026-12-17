@@ -1,83 +1,85 @@
 # Contributing & Quality Guardrails (`torah-lean`)
 
-Every contribution to `torah-lean` must satisfy both **Halachic fidelity** and **Lean 4 formal-verification rigor**. These rules exist to keep human audit units tiny (~10–25 lines per Se'if), prevent silent permissiveness leaks, prevent citation drift, and enforce zero-trust mechanical verification.
+Every contribution to `torah-lean` must satisfy both **Halachic fidelity** and **Lean 4 formal-verification rigor**. These rules exist to prevent silent permissiveness leaks, normative-tier downgrades, misattributed citations, and stale audits.
 
 ---
 
-## 1. The 3-Tier Architecture (Enforced by CI & Agent Skills)
-
-Every Siman is split into three distinct audit tiers:
-
-```text
-HalachaLib/
-├── Ontology.lean                    # Tier 1: Shared physical Cheftza types ONLY (~97 lines, zero strings)
-├── Spec/<Chelek>/SimanXX.lean       # Tier 1: Pure Halachic Law (~250-400 lines, Talmid Chacham audit)
-├── Text/Ontology.lean               # Tier 2: Shared .pretty & scenario-fact formatters
-├── Text/<Chelek>/SimanXX.lean       # Tier 2: SourceAnchor cards, DisputeMeta labels, .pretty (LLM/engineer audit)
-├── Proofs/<Chelek>/SimanXX.lean     # Tier 3: Constructive derivations, theorems, PsakReceipt builders (Lean kernel ONLY)
-└── <Chelek>/SimanXX.lean            # Thin re-export barrel (import Spec + Text + Proofs)
-```
-
-### One-Way Import Boundaries
-- **`Spec/`** may import ONLY `HalachaLib.Core`, `HalachaLib.Ontology`, and other `HalachaLib.Spec.*` modules — **NEVER** `Text/`, `Proofs/`, `Tests/`, or `Cli/`.
-- **`Text/`** may import `Core`, `Ontology`, `Text.*`, and `Spec.*` — **NEVER** `Proofs/`, `Tests/`, or `Cli/`.
-- **`Proofs/`** imports `Spec.*` and `Text.*` (never `Tests/` or `Cli/`).
-
-### `Ontology.lean` vs. Siman-Local Types
-- Put **shared physical *cheftza* vocabulary** ("what is on the kitchen counter": `AnimalKind`, `AnimalPart`, `UnlaidEggState`, `MilkSubstance`, `CookingMethod`, `MixtureAction`) in `HalachaLib/Ontology.lean` (or topic-scoped `Ontology/<Topic>.lean` as new *chalakim* are added).
-- Put **Siman-specific halachic classifications** ("which bucket this Siman assigns it to": e.g., `MeatBasarClass`, `MilkTier`, `RennetOutcome`) inside `HalachaLib/Spec/<Chelek>/SimanXX.lean`.
-- Never pollute Lean sum types with unbounded real-world product names (`oatMilk`, `microwave`). Map concrete modern *metzius* to finite Shulchan Aruch *gadarim* using `MetziusMapping` (`.exactGeder`, `.justifiedAbstraction`, `.contestedSafek`).
-
-### Verbatim Primary Hebrew Required Over Every Se'if
-- Every `namespace SeifNN` block in `Spec/` MUST quote the **exact verbatim Hebrew** of *Shulchan Aruch* and *Rema* (and relevant *Shach* / *Taz* quotes when contested), fetched from primary sources — **NEVER written from memory**.
-- Keep each `namespace SeifNN` pure and tiny (~6–25 lines of Lean): zero string literals, zero `SourceAnchor` definitions, zero `.pretty` formatters, zero proofs.
-
----
-
-## 2. Automated Compiler & CI Guardrails
+## 1. Compiler & CI Guardrails (Enforced Automatically)
 
 1. **Zero Warnings (`-DwarningAsError=true`):**
-   Configured in `lakefile.toml`. Unused variables, linter warnings, and `sorry` fail builds immediately.
+   Configured in `lakefile.toml` (`moreLeanArgs = ["-DwarningAsError=true"]`). Unused variables, unused fields, linter warnings, and `sorry` warnings fail both local builds and CI.
 2. **Automatic Full-Environment Axiom Audit (`Tests/AxiomAndShitaAudit.lean`):**
-   Every `lake build` scans **all** theorems and definitions across `HalachaLib`, `Tests`, **and `Cli`** via `Lean.collectAxioms`, guaranteeing `0 sorry`, `0 trustCompiler`, and `0 custom axioms`.
-3. **Static TCB & Boundary Guard Script (`./ci/audit_guards.sh`):**
-   - **Check 1:** Bans `sorry`, `admit`, `axiom`, `@[implemented_by]`, `@[extern]`, `@[csimp]`, `unsafe`, `partial`, `native_decide`, `lcProof`, `ofReduceBool`, `ofReduceNat`, `trustCompiler` across `HalachaLib/`, `Tests/`, and `Cli/`.
-   - **Check 2:** Enforces one-way import boundaries (`Spec/` never imports `Proofs/`/`Tests/`/`Cli/`; `Text/` never imports `Proofs/`/`Tests/`/`Cli/`).
-   - **Check 3:** Mechanical **Rule A** wildcard-match lint on core domain sum types.
-   - **Check 4:** Deterministic per-`SeifNN` SHA-256 hash manifest (`--manifest` / `--manifest-json`).
-   - **Check 5:** Verifies `Tests/GoldenTeshuvos.lean` is wired and clean.
-4. **CLI & Schema v1 JSON Verification (`lake exe AskPsak --smoke` + `jq`):**
-   Validates every preset renders deterministic Markdown and RFC 8259 Schema v1 JSON.
+   Every `lake build` scans **all** theorems and definitions (public and private) under `HalachaLib` and `Tests` via `Lean.collectAxioms`. No manual allowlist is required—any `sorryAx`, `Lean.trustCompiler`, or custom `axiom` anywhere in the project fails compilation immediately.
+3. **Exhaustive & Golden-Se'if Test Harness (`Tests/ExhaustiveHarness.lean`):**
+   CI runs `lake exe ExhaustiveHarness` to exhaustively sweep all finite input combinations and boundary volumes (`0`, `59`, `60`, `61`, multi-issur mixtures), asserting **zero empty citation receipts**, exact agreement between `DisputeTree` and typeclass evaluators, and golden cases tied directly to each se'if.
+4. **Manifest Consistency:**
+   Keep `lake-manifest.json` package metadata aligned with `lakefile.toml`.
 
 ---
 
-## 3. Structural Halachic Rules
+## 2. Primary-Source Modeling Pattern (Mandatory)
 
-- **Rule A — Zero Wildcard Catch-Alls (`_ =>`) on Core Domain Sum Types:** Every variant of `AnimalKind`, `AnimalPart`, `MilkSubstance`, `CookingMethod`, `MixtureState`, `MixtureAction`, `DropIssurKind`, `FlavorKind`, `CheeseRennet`, `UnlaidEggState`, `RulingContext`, `KosherLivestock`, `IngredientStatus`, `TransferredFlavor` must be matched explicitly so new variants trigger compile-time errors instead of silent `MUTAR` leaks.
-- **Rule B — Four Mandatory Kernel-Checked Theorem Classes in `Proofs/`:**
-  1. Adversarial safety invariants (intrinsically forbidden inputs never evaluate to `MUTAR`).
-  2. Monotonicity / no-downgrade invariants (aggravating factors never lower severity).
-  3. Tier-ceiling invariants (purely Rabbinic mechanisms never emit `D'Oraisa`).
-  4. Soundness, trace-equivalence (`*Tree_eval`), *L'Kuli Alma* universality, and `PosekBoundary` preservation (`isNeedsPosek` equivalence).
-- **Rule C — Scoped Verdicts & Anti-Overclaiming Receipts:** Single-topic modules return `ScopedVerdict` (`.notApplicable`, `.applies`, `.needsPosek`), never unqualified `MUTAR`. Multi-module receipts surface `ASSUR [FLOOR: <ProhibitionSeverity>]`, `MUTAR [SCOPED — checked domains only]`, or `POSEK BOUNDARY [Formal Floor: ...]`, preserving all active `IssurFinding`s and `DoraisaRung`s.
+### Rule 0 — One Se'if = One Lean Function, With Verbatim SA/Rema Text on Top
+Never bundle multiple *se'ifim* (or multiple *simanim*) into one monolithic evaluator without first defining dedicated per-se'if functions:
+- **1 Se'if = 1 Lean Function:** Each modeled se'if of *Shulchan Aruch* / *Rema* must have its own named Lean function (e.g., `seif_87_3_species`, `seif_87_10_saltedStomachMilkRennet`, `seif_92_2_dropOnPiece`, `seif_92_4_chanan`, `seif_98_9_distinctIssurim`, `seif_99_5_einMevatlin`, `seif_100_1_beryah`, `seif_103_5_einoBenYomo`, `seif_103_6_charifEinoBenYomo`).
+- **Verbatim Hebrew Source Above Every Function:** Directly above each se'if function, the `/-- ... -/` doc-comment MUST quote the **verbatim Hebrew text** of the *Shulchan Aruch* and *Rema* (and the relevant *Shach* / *Taz* gloss when modeled).
+- **Why:** Putting the exact Hebrew text immediately above its corresponding function makes omitted clauses (*"לא ניער כלל"*, *"ולשאר כל אדם מותר"*, *"עד דאיכא ששים"*, *"אינו אוסר תערובתו"*), inverted *shita* attributions (*"הכרעת עצמו בב״י"*), and misattributed *Rema* glosses (*"הגה:"*) immediately visible during review.
+- Top-level evaluators compose these per-se'if functions cleanly.
+
+### 3-Tier TCB Layout (`Spec / Text / Proofs`) & 4th-Tier `Lomdus/`
+Every Shulchan Aruch Siman is strictly separated into three one-way-imported tiers so a *Talmid Chacham* can audit each se'if in ~30–50 lines of pure Lean without reading proof plumbing or prose:
+- **`HalachaLib/Spec/YorehDeah/SimanNN.lean` (Tier 1 — Human Halachic TCB):** Pure domain types, atomic *machlokes* typeclasses, and Rule 0 per-se'if functions inside `SeifMM` namespaces with verbatim Hebrew SA/Rema directly above each function. Zero string literals, zero proofs.
+- **`HalachaLib/Text/YorehDeah/SimanNN.lean` (Tier 2 — Display & Citation Layer):** `.pretty` formatters, `DisputeMeta` cards, `SourceAnchor` primary-source cards, and scope boundaries. Audited separately for text-vs-code drift.
+- **`HalachaLib/Proofs/YorehDeah/SimanNN.lean` (Tier 3 — Kernel-Checked Proof & Receipt Layer):** Constructive `Type`-valued derivations, trace-guided `DisputeTree`s, 4-part `PsakReceipt` entrypoints, and all Rule B soundness/safety/monotonicity theorems.
+- **`HalachaLib/YorehDeah/SimanNN.lean`:** Thin umbrella re-export.
+- **`HalachaLib/Lomdus/` (Tier 4 — Pluggable Conceptual Models):** Optional modules encoding competing *ta'amei ha'din* / *chakiros* (e.g., Rashi *moshach ta'am* vs. Rambam *bein ha'shinayim* in `Siman89WaitingModels.lean`) over a shared physical *metzius*, with kernel-checked *nafkah minah* comparison theorems.
+
+CI also enforces the one-way `Spec/ -> Proofs/` boundary and Rule A wildcard linting via `./ci/audit_guards.sh --self-test && ./ci/audit_guards.sh`, plus `lake exe AskPsak --smoke`.
 
 ---
 
-## 4. Repository Agent Skills (`.agents/skills/`)
+## 3. Structural Lean 4 Rules (Preventing Entire Bug Classes)
 
-Contributors and coding agents MUST follow the bundled skills:
-- **[`.agents/skills/siman-authoring/SKILL.md`](.agents/skills/siman-authoring/SKILL.md)** — Authoring or upgrading a Siman in the 3-tier `Spec/` + `Text/` + `Proofs/` architecture.
-- **[`.agents/skills/text-drift-audit/SKILL.md`](.agents/skills/text-drift-audit/SKILL.md)** — Auditing Tier-2 `Text/` strings, `SourceAnchor`s, and `DisputeMeta` cards against `Spec/` and `docs/sources/YD_anchors.md`.
-- **[`.agents/skills/halacha-boundary-audit/SKILL.md`](.agents/skills/halacha-boundary-audit/SKILL.md)** — Running a blind adversarial 6-part *Kushyos* + Lean TCB audit before merging.
+### Rule A — Illegal States Unrepresentable & No Wildcard Catch-Alls (`_`)
+- Reject biologically or halachically nonsensical inputs at **compile time** in `Ontology.lean` (e.g., `MammalKind` for milk sources—no fish/chicken milk; species-specific `MeatPortion` parts—no cow eggs or chicken fetuses; `CookingMethod` on `.cook`—no cold cooking).
+- Never write `| _ => .notApplicable` or `| _ => .mutar` over core domain sum types in evaluators. Exhaustive matching turns every newly added variant into a compile-time review checkpoint.
+
+### Rule B — Four Mandatory Invariant Classes for Every New Module
+Every halachic evaluator MUST ship with kernel-checked theorems covering all four classes (not just happy-path examples):
+
+1. **Adversarial Safety Invariants:**
+   Prove that intrinsically forbidden inputs (e.g., `behemahTemeah`, `.human` flesh, `companion = .nonKosherIssur _`, `Beryah` **at any volume including `0`**) can **never** resolve to `MUTAR`—regardless of *shita* or context.
+2. **Monotonicity / No-Downgrade Invariants:**
+   Prove that adding an aggravating factor can **never** reduce `floorRuling.severity`:
+   - deliberate nullification (YD 99:5)
+   - `isCharif := true` (YD 96)
+   - `hasActualResidueBein := true` (YD 95)
+   - `stirring := .stirredLaterOnly` vs. `.stirredOrCoveredInitially` (YD 92)
+3. **Tier-Ceiling & Boundary Invariants:**
+   Prove that purely Rabbinic mechanisms can **never** emit `.assur .doraisa`, and prove exact behavior at `volume = 0` (e.g., `rennet_zero_vol_always_mutar`, `beryah_never_nullified_at_any_volume` without `h_pos`).
+4. **Metadata, Receipt & Dispute-Resolution Consistency:**
+   - Every `.assur t` in `PsakResult` must have a matching `(issur, t)` in `activeIssurim` (`combineVerdicts_assur_has_activeIssur`).
+   - Every position in a non-empty `combineVerdictTrees` resolution must have **non-empty `receipts`** (`combineVerdictTrees_nonempty_receipts`).
+   - Dispute sensitivity checks must compare `PsakResult.outcomeKey` (both `ruling` **and** `posekBoundaries`), not `ruling` alone.
+
+### Rule C — Never Return Global `MUTAR` from a Single-Topic Module
+Every halachic topic module returns `ScopedVerdict` (`.notApplicable`, `.applies`, or `.needsPosek`), composed with baseline *issurim* (`BasicKashrus`) through `combineVerdicts`. Never wrap a standalone single-topic evaluator as a final practical ruling if its inputs can carry non-kosher items.
 
 ---
 
-## 5. Pre-PR Verification Commands
+## 4. Halachic Fidelity Review Checklist (Per PR / New Siman)
 
-```bash
-./ci/audit_guards.sh --self-test
-./ci/audit_guards.sh
-lake build
-lake exe AxiomAndShitaAudit
-lake exe AskPsak --smoke
-```
+Before opening a PR that adds or modifies halachic rules, verify every item:
+
+- [ ] **1 Se'if = 1 Function + Verbatim Text:** Each modeled se'if has its own function with verbatim Hebrew *Shulchan Aruch* / *Rema* (and key *Shach* / *Taz*) text directly above it.
+- [ ] **SA vs. Rema vs. Nosei Keilim Attribution:** Distinguish *Mechaber* (SA) from *Rema* (`הגה:`), and verify *Shach* / *Taz* / *Beis Yosef* sides against the primary text.
+- [ ] **Normative Tier Checked:** Explicitly distinguish *D'Oraisa* vs. *D'Rabbanan* vs. *Hanhagah*/*Minhag*, and separate **cooking** vs. **eating (cooked vs. cold)** vs. **hana'ah**.
+- [ ] **Context & Action Separated:** Never overload a single `lchatchila`/`bdieved` flag to mean both "asking before cooking/mixing" and "eating already-cooked/already-mixed food" (YD 99:5, YD 103:5).
+- [ ] **60× Limits & Volume-0 Edge Cases Checked:** Include exact `Nat` 60× thresholds wherever the text specifies a 60× *shiur*, and explicitly test `volume = 0` (including *Beryah* at volume 0 vs. zero forbidden rennet/drop).
+- [ ] **All Components Evaluated:** In multi-part incidents (e.g., *Chanan* drop on a piece inside a pot), evaluate both the hit piece (`evalChananHitPiece`) and the rest of the pot (`evalChananRestOfPot`) across all stirring states and *shitos*.
+- [ ] **Exhaustive & Golden Harness Updated:** Add golden se'if assertions and exhaustive checks to `Tests/ExhaustiveHarness.lean` and run:
+  ```bash
+  lake build
+  lake exe AxiomAndShitaAudit
+  lake exe ExhaustiveHarness
+  ```

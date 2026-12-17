@@ -6,6 +6,7 @@ import HalachaLib.YorehDeah.Siman79
 import HalachaLib.YorehDeah.Siman81
 import HalachaLib.YorehDeah.Siman87
 import HalachaLib.YorehDeah.Siman88
+import HalachaLib.YorehDeah.Siman89
 import HalachaLib.YorehDeah.Siman92
 import HalachaLib.YorehDeah.Siman95
 import HalachaLib.YorehDeah.Siman96
@@ -18,3 +19,4 @@ import HalachaLib.Pipelines.BaselineKashrus
 import HalachaLib.Pipelines.PotBitul
 import HalachaLib.Pipelines.UtensilTransfer
 import HalachaLib.Pipelines.CompoundPsak
+import HalachaLib.Lomdus.Siman89WaitingModels

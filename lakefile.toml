@@ -1,6 +1,6 @@
 name = "torah-lean"
 version = "0.2.0"
-defaultTargets = ["HalachaLib", "AxiomAndShitaAudit", "AskPsak"]
+defaultTargets = ["HalachaLib", "AxiomAndShitaAudit", "ExhaustiveHarness", "AskPsak"]
 
 moreLeanArgs = ["-DwarningAsError=true"]
 
@@ -16,6 +16,10 @@ name = "Cli"
 [[lean_exe]]
 name = "AxiomAndShitaAudit"
 root = "Tests.AxiomAndShitaAudit"
+
+[[lean_exe]]
+name = "ExhaustiveHarness"
+root = "Tests.ExhaustiveHarness"
 
 [[lean_exe]]
 name = "AskPsak"

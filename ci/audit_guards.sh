@@ -40,11 +40,21 @@ DOMAIN_SUM_TYPES: Set[str] = {
     "AnimalKind",
     "AnimalPart",
     "KosherLivestock",
+    "ShechitaStatus",
+    "MammalKind",
+    "MammalPart",
+    "PoultryPart",
+    "SimpleAnimalPart",
+    "HumanPart",
+    "MeatPortion",
     "MilkSubstance",
     "CookingMethod",
     "MixtureState",
     "MixtureAction",
     "DropIssurKind",
+    "StirringState",
+    "PotQueryKind",
+    "UtensilQuery",
     "FlavorKind",
     "FlavorStatus",
     "IngredientStatus",
@@ -57,16 +67,24 @@ DOMAIN_SUM_TYPES: Set[str] = {
     "TableDairyPresence",
     "DinerSetup",
     "TableHeker",
+    "PriorMeatItem",
+    "PriorDairyItem",
+    "NextMeatTarget",
+    "NextDairyTarget",
+    "KinuachFood",
+    "HandCleanState",
+    "SurfaceOrKnifeQuery",
 }
 
 # Wrapper structs whose fields hold core domain sum types
 DOMAIN_WRAPPER_TYPES: Dict[str, Set[str]] = {
-    "MeatPortion": {"kind", "part"},
     "FoodMixture": {"meat", "liquid", "ctx"},
-    "ChananDropScenario": {"dropKind"},
-    "CookedPot": {"ctx"},
+    "ChananDropScenario": {"dropKind", "stirring"},
+    "CookedPot": {"ctx", "queryKind"},
     "Utensil": {"absorbed"},
     "TableScenario": {"role", "meat", "dairy", "diners", "heker"},
+    "AfterMeatScenario": {"priorMeat", "nextDairy"},
+    "AfterDairyScenario": {"priorDairy", "nextMeat", "hands", "kinuach"},
 }
 
 ALL_DOMAIN_TYPE_NAMES: Set[str] = DOMAIN_SUM_TYPES | set(DOMAIN_WRAPPER_TYPES.keys())
@@ -75,12 +93,12 @@ ALL_DOMAIN_TYPE_NAMES: Set[str] = DOMAIN_SUM_TYPES | set(DOMAIN_WRAPPER_TYPES.ke
 DOMAIN_CONSTRUCTORS: Set[str] = {
     # KosherLivestock
     "shor", "seh", "ez",
-    # AnimalKind
+    # MeatPortion / MammalKind
     "behemahTehorah", "behemahTemeah", "chayahTehorah", "ofTahor",
     "dagTahor", "chagavTahor", "human",
     # ShechitaStatus
     "kosher", "neveilah", "treifah",
-    # AnimalPart
+    # MammalPart / PoultryPart / SimpleAnimalPart / HumanPart
     "flesh", "shalilFetus", "nonFleshStructural", "blood",
     "eggFinished", "eggUnfinishedYolkOnly", "eggUnlaid",
     # MilkSubstance
@@ -93,8 +111,13 @@ DOMAIN_CONSTRUCTORS: Set[str] = {
     "cold", "cooked",
     # MixtureAction
     "cook", "eat", "benefit",
-    # DropIssurKind
+    # DropIssurKind & StirringState (YD 92)
     "milkOnMeat", "otherTorahIssur",
+    "stirredOrCoveredInitially", "stirredLaterOnly", "neverStirredOrCovered",
+    # PotQueryKind (YD 99:5)
+    "eatAccidentalMixture", "deliberateMixLchatchila", "eatAfterDeliberateBitul",
+    # UtensilQuery (YD 103:5)
+    "cookLchatchilaInPot", "eatAlreadyCookedFood",
     # FlavorKind / FlavorStatus
     "pareve", "meat", "dairy", "nonKosherIssur",
     # IngredientStatus
@@ -115,6 +138,17 @@ DOMAIN_CONSTRUCTORS: Set[str] = {
     # TableHeker (YD 88)
     "separateTablecloths", "dedicatedUnusedBread", "breadBeingEaten",
     "unusualDrinkingVesselUsed", "objectNotNormallyThere", "objectNormallyThere",
+    # Siman 89
+    "solidMeatLivestockOrChayah", "solidMeatPoultry", "chewedMeatForInfant",
+    "meatFat", "meatDishOrBroth", "pareveCookedInMeatPot",
+    "softCheeseOrMilk", "hardAgedCheese", "dairyDishTavshil",
+    "livestockOrChayah", "poultry",
+    "actualCheeseOrMilk", "dairyTavshil",
+    "breadOrValidSolid", "flourDatesOrLeafyVeg",
+    "unwashedUninspected", "inspectedCleanDaytime", "inspectedCleanNighttime",
+    "washedWithWater", "washedWithNonWaterLiquid",
+    "leftoverDairyBreadOnTableBeforeMeat", "eatOppositeOnUsedTablecloth",
+    "cutColdOppositeFoodWithUsedKnife", "cutBreadForDairyWithMeatKnife",
 }
 
 ALLOW_WILDCARD_RE = re.compile(r"--\s*audit:allow-wildcard\(\s*[^)\s][^)]*\)")

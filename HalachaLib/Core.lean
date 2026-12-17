@@ -440,6 +440,29 @@ def HalachicResolution.isKuliAlma (res : HalachicResolution) : Bool :=
   | [p] => p.assumptions.isEmpty
   | _   => false
 
+/-- A named canonical halachic profile (*shita* / *minhag*, e.g. Mechaber/Sefard,
+Rema/Ashkenaz, Shach, Rambam/Rif) defining a coherent valuation across all
+modeled *machlokes* axes so synthetic cross-shita combinations can be filtered
+or labeled in multi-Siman resolutions. -/
+structure HalachicProfile where
+  name : String
+  valuation : String → Bool
+
+/-- True iff `pos`'s dispute assumptions are all satisfied by `prof`. -/
+def HalachicPosition.matchesProfile (prof : HalachicProfile) (pos : HalachicPosition) : Bool :=
+  pos.assumptions.all (fun side => prof.valuation side.dispute.id == side.setting)
+
+/-- Return the names of all canonical profiles from `profiles` that match `pos`. -/
+def HalachicPosition.matchingProfiles (profiles : List HalachicProfile) (pos : HalachicPosition) : List String :=
+  (profiles.filter (fun p => pos.matchesProfile p)).map (·.name)
+
+/-- Filter a `HalachicResolution` to positions held by at least one canonical profile
+(unconditional *L'Kuli Alma* positions are always retained). -/
+def HalachicResolution.canonicalPositions
+    (profiles : List HalachicProfile) (res : HalachicResolution) : List HalachicPosition :=
+  res.positions.filter (fun pos =>
+    pos.assumptions.isEmpty || profiles.any (fun p => pos.matchesProfile p))
+
 /-- Observable halachic outcome key for dispute sensitivity analysis:
 captures BOTH the formal `ruling` AND any open `posekBoundaries`, so a
 dispute that splits formal `ASSUR` vs. `needsPosek` is never misclassified
@@ -631,14 +654,27 @@ theorem DisputeTree.sameOutcome_eval (t1 t2 : DisputeTree PsakResult)
       · exact ihr r2 hr
       · exact ihl l2 hl
 
-/-- Merge two subtrees known to have identical `outcomeKey`s by retaining only
-citation receipts agreed upon by both sides at matching leaves, preventing a
-collapsed *L'Kuli Alma* or subsumed branch from displaying one-sided *shita*
-citations. -/
+/-- Append citations from `ys` not already present in `xs`, preserving order. -/
+def appendUniqueCitations (xs ys : List Citation) : List Citation :=
+  xs ++ ys.filter (fun c => !xs.contains c)
+
+/-- Merge two subtrees known to have identical `outcomeKey`s:
+- When an upstream `.assur` short-circuited a downstream dispute and both sides
+  share unanimous upstream receipts (`!shared.isEmpty` and `r1.ruling ≠ .mutar`),
+  retain ONLY those shared receipts (no leaked one-sided downstream citations).
+- When both sides agree on `.mutar` OR agree on an `.assur` for differently worded
+  reasons (`shared.isEmpty`), retain the deduplicated union of both sides' receipts
+  so a collapsed ruling NEVER ends up with zero citations! -/
 def DisputeTree.mergeReceipts :
     DisputeTree PsakResult → DisputeTree PsakResult → DisputeTree PsakResult
   | .leaf r1, .leaf r2 =>
-    .leaf { r1 with receipts := r1.receipts.filter (fun c => r2.receipts.contains c) }
+    let shared := r1.receipts.filter (fun c => r2.receipts.contains c)
+    let merged :=
+      if r1.ruling == .mutar || shared.isEmpty then
+        appendUniqueCitations r1.receipts r2.receipts
+      else
+        shared
+    .leaf { r1 with receipts := merged }
   | .branch d1 t1 e1, .branch _ t2 e2 =>
     .branch d1 (t1.mergeReceipts t2) (e1.mergeReceipts e2)
   | t1, _ => t1
@@ -884,6 +920,142 @@ theorem combineVerdictTrees_doraisa_short_circuits_branch
   simp only [DisputeTree.bind, DisputeTree.map, DisputeTree.simplify, DisputeTree.pruneWith,
              lookupDispute, DisputeTree.reduce, DisputeTree.sameOutcome, h_eq,
              beq_self_eq_true, ↓reduceIte, DisputeTree.mergeReceipts, DisputeTree.branchCount]
+
+/-- Structural invariant: every leaf in a `DisputeTree PsakResult` carries at
+least one citation receipt. -/
+def DisputeTree.allLeavesHaveReceipts : DisputeTree PsakResult → Prop
+  | .leaf r => r.receipts ≠ []
+  | .branch _ t e => t.allLeavesHaveReceipts ∧ e.allLeavesHaveReceipts
+
+private theorem appendUniqueCitations_ne_nil (xs ys : List Citation) (h : xs ≠ []) :
+    appendUniqueCitations xs ys ≠ [] := by
+  unfold appendUniqueCitations
+  intro hnil
+  exact h (List.append_eq_nil_iff.mp hnil).1
+
+private theorem DisputeTree.mergeReceipts_preserves_receipts
+    (t1 t2 : DisputeTree PsakResult)
+    (h : t1.allLeavesHaveReceipts) :
+    (t1.mergeReceipts t2).allLeavesHaveReceipts := by
+  induction t1 generalizing t2 with
+  | leaf r1 =>
+    cases t2 with
+    | leaf r2 =>
+      unfold DisputeTree.mergeReceipts DisputeTree.allLeavesHaveReceipts
+      dsimp only
+      split
+      · exact appendUniqueCitations_ne_nil r1.receipts r2.receipts h
+      · rename_i h_else
+        intro hnil
+        rw [hnil] at h_else
+        simp at h_else
+    | branch _ _ _ => exact h
+  | branch d1 l1 r1 ihl ihr =>
+    cases t2 with
+    | leaf _ => exact h
+    | branch _ l2 r2 => exact ⟨ihl l2 h.1, ihr r2 h.2⟩
+
+private theorem DisputeTree.pruneWith_preserves_receipts
+    (env : List (String × Bool)) (t : DisputeTree PsakResult)
+    (h : t.allLeavesHaveReceipts) :
+    (t.pruneWith env).allLeavesHaveReceipts := by
+  induction t generalizing env with
+  | leaf r => exact h
+  | branch d l r ihl ihr =>
+    unfold DisputeTree.pruneWith
+    cases lookupDispute d.id env with
+    | some b =>
+      cases b
+      · exact ihr env h.2
+      · exact ihl env h.1
+    | none =>
+      exact ⟨ihl _ h.1, ihr _ h.2⟩
+
+private theorem DisputeTree.reduce_preserves_receipts
+    (t : DisputeTree PsakResult)
+    (h : t.allLeavesHaveReceipts) :
+    t.reduce.allLeavesHaveReceipts := by
+  induction t with
+  | leaf r => exact h
+  | branch d l r ihl ihr =>
+    unfold DisputeTree.reduce
+    dsimp only
+    split
+    · exact DisputeTree.mergeReceipts_preserves_receipts _ _ (ihl h.1)
+    · exact ⟨ihl h.1, ihr h.2⟩
+
+private theorem DisputeTree.simplify_preserves_receipts
+    (t : DisputeTree PsakResult)
+    (h : t.allLeavesHaveReceipts) :
+    t.simplify.allLeavesHaveReceipts :=
+  DisputeTree.reduce_preserves_receipts _ (DisputeTree.pruneWith_preserves_receipts [] t h)
+
+private theorem DisputeTree.map_combineStep_has_receipts
+    (acc : PsakResult) (vt : DisputeTree ScopedVerdict) :
+    (vt.map (combineStep acc)).allLeavesHaveReceipts := by
+  induction vt with
+  | leaf v =>
+    simp [DisputeTree.map, DisputeTree.allLeavesHaveReceipts, combineStep]
+  | branch d l r ihl ihr =>
+    exact ⟨ihl, ihr⟩
+
+private theorem DisputeTree.bind_has_receipts
+    (t : DisputeTree PsakResult) (f : PsakResult → DisputeTree PsakResult)
+    (hf : ∀ a, (f a).allLeavesHaveReceipts) :
+    (t.bind f).allLeavesHaveReceipts := by
+  induction t with
+  | leaf a => exact hf a
+  | branch d l r ihl ihr => exact ⟨ihl, ihr⟩
+
+private theorem DisputeTree.toPositions_preserves_receipts
+    (assumps : List DisputeSide) (t : DisputeTree PsakResult)
+    (h : t.allLeavesHaveReceipts) :
+    ∀ p ∈ t.toPositions assumps, p.result.receipts ≠ [] := by
+  induction t generalizing assumps with
+  | leaf r =>
+    intro p hp
+    simp only [DisputeTree.toPositions, List.mem_singleton] at hp
+    subst hp
+    exact h
+  | branch d l r ihl ihr =>
+    intro p hp
+    simp only [DisputeTree.toPositions, List.mem_append] at hp
+    cases hp with
+    | inl hl => exact ihl _ h.1 p hl
+    | inr hr => exact ihr _ h.2 p hr
+
+private theorem foldl_combineVerdictTrees_has_receipts
+    (accT : DisputeTree PsakResult)
+    (h_acc : accT.allLeavesHaveReceipts)
+    (vts : List (DisputeTree ScopedVerdict)) :
+    (vts.foldl (fun t vt => (t.bind (fun acc => vt.map (combineStep acc))).simplify) accT).allLeavesHaveReceipts := by
+  induction vts generalizing accT with
+  | nil => exact h_acc
+  | cons vt rest ih =>
+    simp only [List.foldl_cons]
+    apply ih
+    apply DisputeTree.simplify_preserves_receipts
+    exact DisputeTree.bind_has_receipts accT _ (fun a => DisputeTree.map_combineStep_has_receipts a vt)
+
+/-- **Universal Non-Empty Citation Invariant (Eliminates Zero-Citation Rulings):**
+Whenever at least one halachic module is evaluated (`vts ≠ []`), EVERY position
+in `(combineVerdictTrees vts).toResolution.positions` is mathematically
+guaranteed to carry at least one citation receipt (`p.result.receipts ≠ []`)! -/
+theorem combineVerdictTrees_nonempty_receipts
+    (vts : List (DisputeTree ScopedVerdict))
+    (h_nonempty : vts ≠ []) :
+    ∀ p ∈ (combineVerdictTrees vts).toResolution.positions, p.result.receipts ≠ [] := by
+  cases vts with
+  | nil => exact absurd rfl h_nonempty
+  | cons vt rest =>
+    unfold DisputeTree.toResolution
+    apply DisputeTree.toPositions_preserves_receipts
+    apply DisputeTree.simplify_preserves_receipts
+    unfold combineVerdictTrees
+    simp only [List.foldl_cons]
+    apply foldl_combineVerdictTrees_has_receipts
+    apply DisputeTree.simplify_preserves_receipts
+    exact DisputeTree.bind_has_receipts _ _ (fun a => DisputeTree.map_combineStep_has_receipts a vt)
 
 /-! ## 3. Epistemic States & Generic *Sfek Sfeika* (Shach YD 110) -/
 

@@ -7,7 +7,7 @@
 - **Deterministic, zero-LLM proof-carrying *Teshuvos*** (`PsakReceipt` — Markdown + RFC 8259 Schema v1 JSON + structural *Nafkah Minah* diffs),
 - **Trace-guided *machlokes* resolution** (`DisputeTree` — zero $O(2^N)$ blowup, *M'Mah Nafshach* convergence),
 - **Explicit *Posek* judgment boundaries** (*Asei Lecha Rav*) and honest TCB scope declarations (`ASSUR [FLOOR: ...]`, `MUTAR [SCOPED]`, `POSEK BOUNDARY`), and
-- **Compile-time full-environment verification** (`780 theorems`, `1,872 definitions`, `0 sorry`, `0 trustCompiler`, `0 custom axioms`, `-DwarningAsError=true`).
+- **Compile-time full-environment verification** (`1,453 theorems`, `3,552 definitions`, `2,725,304` exhaustive assertions, `0 sorry`, `0 trustCompiler`, `0 custom axioms`, `-DwarningAsError=true`).
 
 > [!IMPORTANT]
 > **Halachic Disclaimer:** This is a formal-methods and Torah-research project, **NOT** a tool for practical *psak* (*Halacha L'Ma'aseh*). Real-world halachic questions involve physical *metzius*, *minhag hamakom*, *hefsed merubah*, and rabbinic judgment that cannot be delegated to software. Always consult a qualified *Rav* / *Posek*.
@@ -25,43 +25,48 @@ Requires [Lean 4 via `elan`](https://github.com/leanprover/elan) (`lean-toolchai
 # 2. Build everything with warnings-as-error + compile-time full-environment axiom audit
 lake build
 
-# 3. Run the axiom audit & multi-Siman showcase
+# 3. Run the axiom audit, canonical Posek profile filter, & exhaustive harness
 lake exe AxiomAndShitaAudit
+lake exe ExhaustiveHarness
 
-# 4. Run the deterministic Psak CLI (8 presets + structured queries in Markdown or JSON)
+# 4. Run the deterministic Psak CLI (12 presets + structured queries in Markdown or JSON)
 lake exe AskPsak --smoke
 lake exe AskPsak --preset egg-meorah-bgidin --format md
+lake exe AskPsak --preset siman89-hard-cheese --format md
 lake exe AskPsak --preset egg-meorah-bgidin --format json | jq .
 ```
 
 Expected verification banner:
 ```text
-AXIOM AUDIT PASSED: 780 theorems and 1872 definitions verified clean (0 sorry, 0 trustCompiler, 0 custom axioms).
+AXIOM AUDIT PASSED: 1453 kernel theorem declarations and 3552 definitions verified clean (0 sorry, 0 trustCompiler, 0 custom axioms).
+EXHAUSTIVE HARNESS PASSED: 2725304 assertions verified clean.
 ALL AUDIT GUARDS PASSED.
-ASKPSAK SMOKE PASSED: 8/8 presets rendered valid Markdown and JSON.
+ASKPSAK SMOKE PASSED: 12/12 presets rendered valid Markdown and JSON.
 ```
 
 ---
 
-## 3-Tier Audit Architecture (Inspired by Anneal)
+## 3-Tier Audit Architecture + Pluggable 4th-Tier `Lomdus/` (Inspired by Anneal)
 
-Every Siman cleanly separates **Halachic Law**, **Human Text / Citations**, and **Machine Proofs** so each tier has a tiny, dedicated audit surface:
+Every Siman cleanly separates **Halachic Law**, **Human Text / Citations**, **Machine Proofs**, and optional **Competing Conceptual *Lomdus* Models** so each tier has a tiny, dedicated audit surface:
 
 | Tier | Files | What Lives Here | Who Audits It |
 |---|---|---|---|
-| **1. Pure Law (`Spec/` + `Ontology.lean`)** | `HalachaLib/Ontology.lean`, `HalachaLib/Spec/YorehDeah/Siman{66,79,81,87,88,92,95,96,98,99,100,101,103}.lean` (41–368 lines each) | Shared physical vocabulary (`Ontology.lean`), Siman-local halachic classifications, verbatim Hebrew SA & Rema, and pure exhaustive rule functions per `namespace SeifNN`. **Zero prose strings, zero citation cards, zero proofs.** | ***Talmid Chacham*** — *"Does this 15-line Lean function match the Hebrew Shulchan Aruch right above it?"* |
-| **2. Text & Citations (`Text/`)** | `HalachaLib/Text/Ontology.lean`, `HalachaLib/Text/YorehDeah/Siman*.lean` | `.pretty` formatters, `DisputeMeta` display labels, `SourceAnchor` citation cards (synced 100% verbatim with `docs/sources/YD_anchors.md`), and TCB scope lists. | **LLM / Engineer** — *"Do these English labels and citations match the Lean constructors and primary-source catalog?"* |
+| **1. Pure Law (`Spec/` + `Ontology.lean`)** | `HalachaLib/Ontology.lean`, `HalachaLib/Spec/YorehDeah/Siman{66,79,81,87,88,89,92,95,96,98,99,100,101,103}.lean` | Shared species-typed physical vocabulary (`Ontology.lean`), Siman-local halachic classifications, verbatim Hebrew SA & Rema directly above every Rule 0 per-se'if function inside isolated `namespace SeifNN` blocks. **Zero prose strings, zero citation cards, zero proofs.** | ***Talmid Chacham*** — *"Does this 15-line Lean function match the Hebrew Shulchan Aruch right above it?"* |
+| **2. Text & Citations (`Text/`)** | `HalachaLib/Text/Ontology.lean`, `HalachaLib/Text/YorehDeah/Siman*.lean` | `.pretty` formatters, `DisputeMeta` display labels, `SourceAnchor` citation cards (synced with `docs/sources/YD_anchors.md`), and TCB scope lists. | **LLM / Engineer** — *"Do these English labels and citations match the Lean constructors and primary-source catalog?"* |
 | **3. Proofs & Receipts (`Proofs/` + `Pipelines/`)** | `HalachaLib/Proofs/YorehDeah/Siman*.lean`, `HalachaLib/Pipelines/{BaselineKashrus,PotBitul,UtensilTransfer,CompoundPsak}.lean` | Constructive `Type`-valued derivations (`*Deriv`), soundness & trace-equivalence theorems, safety/monotonicity/tier-ceiling invariants, and single- & multi-Siman `PsakReceipt` builders. | **Lean 4 Kernel ONLY** — as long as `AxiomAndShitaAudit` reports `0 sorry` and `0 custom axioms`, nobody needs to manually audit tactic proofs. |
+| **4. Conceptual *Lomdus* (`Lomdus/`)** | `HalachaLib/Lomdus/Siman89WaitingModels.lean` | Pluggable *ta'amei ha'din* / *chakirah* models over shared physical *metzius* (e.g., pure Rashi *moshach ta'am* vs. pure Rambam *bein ha'shinayim* vs. normative SA/Rema synthesis) with kernel-verified *Nafkah Minah* comparison theorems. | ***Talmid Chacham* / Researcher** — compare competing conceptual theories side by side. |
 
 ```mermaid
 flowchart TD
-    Core["Core.lean<br/>(Normative Lattice, DoraisaRung, DisputeTree,<br/>PsakReceipt, MetziusMapping, diffReceipts)"]
-    Ont["Ontology.lean<br/>(Shared physical Cheftza types:<br/>Animal/Milk, Utensil/Flavor, CookedPot)"]
-    Spec["Spec/YorehDeah/SimanNN.lean (Tier 1 — Talmid Chacham Audit)<br/>Verbatim Hebrew SA/Rema + isolated namespace SeifNN<br/>(Siman 66, 79, 81, 87, 88, 92, 95, 96, 98–101, 103)"]
+    Core["Core.lean<br/>(Normative Lattice, DoraisaRung, DisputeTree,<br/>PsakReceipt, HalachicProfile, diffReceipts)"]
+    Ont["Ontology.lean<br/>(Species-typed MeatPortion, Mammal-only Milk,<br/>ShechitaStatus, Utensil/Stirring/CookedPot)"]
+    Spec["Spec/YorehDeah/SimanNN.lean (Tier 1 — Talmid Chacham Audit)<br/>Verbatim Hebrew SA/Rema + 1 se'if = 1 function<br/>(Siman 66, 79, 81, 87, 88, 89, 92, 95, 96, 98–101, 103)"]
     Text["Text/YorehDeah/SimanNN.lean (Tier 2 — Text-Drift Audit)<br/>SourceAnchor cards, DisputeMeta labels, .pretty<br/>(synced with docs/sources/YD_anchors.md)"]
     Proofs["Proofs/YorehDeah/SimanNN.lean (Tier 3 — Lean Kernel Only)<br/>Constructive Type-valued derivations,<br/>Soundness theorems, PsakReceipt builders"]
-    Pipe["Pipelines/ & Cli/AskPsak<br/>(BaselineKashrus, PotBitul, UtensilTransfer, CompoundPsak,<br/>siman87 / siman88 / siman92 / siman95 CLI)"]
-    Audit["AxiomAndShitaAudit + GoldenTeshuvos + ci/audit_guards.sh<br/>(0 sorry, 0 custom axioms, Rule A lint, Seif SHA-256 manifest)"]
+    Lomdus["Lomdus/ (Tier 4 — Pluggable Conceptual Models)<br/>Rashi vs. Rambam Siman 89 Nafkah Minah Comparisons"]
+    Pipe["Pipelines/ & Cli/AskPsak<br/>(BaselineKashrus, PotBitul, UtensilTransfer, CompoundPsak,<br/>siman87 / siman88 / siman89 / siman92 / siman95 CLI)"]
+    Audit["AxiomAndShitaAudit + GoldenTeshuvos + ExhaustiveHarness + ci/audit_guards.sh<br/>(0 sorry, 0 custom axioms, 2.7M+ assertions, Rule A lint)"]
 
     Core --> Spec
     Ont --> Spec
@@ -69,7 +74,9 @@ flowchart TD
     Text --> Proofs
     Spec --> Proofs
     Proofs --> Pipe
+    Proofs --> Lomdus
     Pipe --> Audit
+    Lomdus --> Audit
 ```
 
 ### `Ontology.lean` vs. Siman-Local Types

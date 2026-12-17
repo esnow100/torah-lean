@@ -1,12 +1,20 @@
 import HalachaLib.Core
 
 /-!
-# `HalachaLib.Ontology` — Orthogonal Cross-Yoreh-De'ah *Cheftza* Ontology
+# `HalachaLib.Ontology` — Biologically & Halachically Sound Cross-Yoreh-De'ah *Cheftza* Ontology
 
 Pure physical-object vocabulary shared across all Yoreh De'ah Simanim:
-- Animal/meat/milk/cooking *cheftza* types (YD 66, 79, 81, 87, 88, 89)
-- Utensil *bliyos* & flavor-transfer types (YD 93–96, 103, 121–122)
-- Multi-ingredient cooked-pot *Ta'aruvos* types (YD 98–101)
+- Species-typed animal/meat/milk/cooking *cheftza* types (YD 66, 79, 81, 87, 88, 89)
+- Orthogonal `ShechitaStatus` (`kosher | neveilah | treifah`) on kosher mammal & poultry types (YD 1–60)
+- Utensil *bliyos*, flavor-transfer, `UtensilQuery` & `UtensilCookingVols` (YD 93–96, 103, 121–122)
+- Multi-ingredient cooked-pot *Ta'aruvos*, `PotQueryKind` & 3-state `StirringState` (YD 92, 98–101)
+
+Key design principles (**Illegal States Made Unrepresentable**):
+1. **Species-Typed `MeatPortion`**: Cow eggs, chicken fetuses, and *neveilah* fish/humans are
+   rejected at **compile time**.
+2. **Mammal-Only `MilkSubstance` (`MammalKind`)**: Non-mammalian milk (fish/chicken/locust milk)
+   is rejected at **compile time**.
+3. **Method-Typed `MixtureAction`**: `.cook` requires a `CookingMethod` (no "cold cooking").
 
 Display formatters live in `HalachaLib.Text.Ontology`.
 -/
@@ -18,26 +26,33 @@ inductive KosherLivestock where
   | shor | seh | ez
   deriving DecidableEq, Repr
 
-/-- Biological / halachic species category of an animal source (pure species; orthogonal to
-`AnimalPart` and `ShechitaStatus`). -/
-inductive AnimalKind where
-  | behemahTehorah (species : KosherLivestock) -- Kosher domesticated livestock (cow, sheep, goat)
-  | behemahTemeah                              -- Non-kosher mammal (pig, camel, etc.)
-  | chayahTehorah                              -- Kosher wild game (deer, etc.)
-  | ofTahor                                    -- Kosher poultry (chicken, turkey, etc.)
-  | dagTahor                                   -- Kosher fish
-  | chagavTahor                                -- Kosher locusts
-  | human                                      -- Human (*chalav ishah*, YD 87:4)
-  deriving DecidableEq, Repr
-
-/-- Slaughter / vital-integrity status of an animal (YD 1–60: *Hilchos Shechitah* & *Treifos*).
-Orthogonal to biological species (`AnimalKind`): applies uniformly to *behemah*, *chayah*, and *of*,
-and is designed to be produced directly by future *Hilchos Shechitah* (YD 1–28) & *Treifos* (YD 29–60)
-evaluators rather than duplicating species constructors. -/
+/-- Slaughter / vital-integrity status of a kosher-species mammal or bird (YD 1–60: *Hilchos Shechitah* & *Treifos*).
+Orthogonal to species and anatomy: applies ONLY to kosher *behemah*, *chayah*, and *of* (fish and locusts
+require no *shechitah*, and non-kosher species / humans are not governed by *shechitah*), and is designed
+to accept computed outputs from future *Hilchos Shechitah* (YD 1–28) & *Treifos* (YD 29–60) modules. -/
 inductive ShechitaStatus where
-  | kosher   -- Validly *shechted* (or healthy live animal; fish/locusts require no *shechitah*)
+  | kosher   -- Validly *shechted* (or healthy live animal for milk)
   | neveilah -- Died without valid *shechitah* (YD 1–28; Devarim 14:21)
   | treifah  -- Fatal organic defect (*treifah*, YD 29–60; Shemos 22:30)
+  deriving DecidableEq, Repr
+
+/-- Mammal species categories capable of producing milk (YD 81, 87:2–6).
+Excludes poultry, fish, and locusts at compile time so non-mammalian milk
+is structurally unrepresentable. Kosher mammal species carry an orthogonal
+`ShechitaStatus` (default `.kosher`) to model SA YD 81:1 (*chalav treifah*). -/
+inductive MammalKind where
+  | behemahTehorah (species : KosherLivestock) (status : ShechitaStatus := .kosher) -- Kosher domesticated livestock
+  | behemahTemeah                                                                    -- Non-kosher mammal (pig, camel, etc.)
+  | chayahTehorah (status : ShechitaStatus := .kosher)                               -- Kosher wild game (deer, etc.)
+  | human                                                                            -- Human (*chalav ishah*, YD 81:7 & 87:4)
+  deriving DecidableEq, Repr
+
+/-- Anatomical parts applicable to mammals (livestock, wild game, non-kosher mammals). -/
+inductive MammalPart where
+  | flesh              -- Standard meat / flesh
+  | shalilFetus        -- Fetus found inside slaughtered mother (SA YD 87:7)
+  | nonFleshStructural -- Hide, bones, sinews, placenta, soft horns/hooves (SA YD 87:7)
+  | blood              -- Blood (*dam*, SA YD 66:1 & 87:6)
   deriving DecidableEq, Repr
 
 /-- SA & Rema YD 87:5 *gadarim* for an unlaid egg found inside a slaughtered hen:
@@ -48,42 +63,59 @@ structure UnlaidEggState where
   attachedToGidin : Bool
   deriving DecidableEq, Repr
 
-/-- Anatomical / developmental part of an animal, orthogonal to `AnimalKind` and `ShechitaStatus`. -/
-inductive AnimalPart where
-  | flesh                              -- Standard meat / flesh
-  | shalilFetus                        -- Fetus found inside slaughtered mother (YD 87:7)
-  | nonFleshStructural                 -- Hide, bones, sinews, placenta, soft horns/hooves (YD 87:7)
-  | blood                              -- Blood (*dam*, YD 66 & 87:6)
-  | eggFinished                        -- Laid / detached fully formed hard-shelled egg (YD 87:5)
-  | eggUnfinishedYolkOnly              -- Shorthand for yolk-only unlaid egg inside hen (YD 87:5)
+/-- Anatomical parts applicable to kosher poultry (*of tahor*). -/
+inductive PoultryPart where
+  | flesh                              -- Poultry flesh (SA YD 87:3)
+  | blood                              -- Poultry blood (SA YD 66:1)
+  | eggFinished                        -- Laid / detached fully formed hard-shelled egg (SA YD 87:5)
+  | eggUnfinishedYolkOnly              -- Shorthand for yolk-only unlaid egg inside hen (SA YD 87:5)
   | eggUnlaid (state : UnlaidEggState) -- Full SA & Nosei Keilim YD 87:5 unlaid-egg *gadarim*
   deriving DecidableEq, Repr
 
-/-- A concrete meat / animal-derived food item (`Cheftza`): pure 3-axis product of species,
-anatomy, and slaughter/vital status (defaults to `.kosher`). -/
-structure MeatPortion where
-  kind   : AnimalKind
-  part   : AnimalPart
-  status : ShechitaStatus := .kosher
+/-- Anatomical parts applicable to kosher fish (*dag tahor*) and locusts (*chagav tahor*). -/
+inductive SimpleAnimalPart where
+  | flesh -- Flesh (SA YD 87:3)
+  | blood -- Blood (SA YD 66:9)
   deriving DecidableEq, Repr
 
-/-- Milk or milk-like liquid substance with explicit provenance and orthogonal animal status. -/
+/-- Anatomical parts applicable to humans (SA YD 66:10, Rema YD 79:1). -/
+inductive HumanPart where
+  | flesh -- Human flesh (Rema YD 79:1 / Rambam MA 2:3)
+  | blood -- Human blood (SA & Rema YD 66:10)
+  deriving DecidableEq, Repr
+
+/-- A concrete, biologically valid animal-derived food item (`Cheftza`).
+Every constructor pairs a species category ONLY with its biologically valid anatomical parts
+and (where halachically applicable) its orthogonal `ShechitaStatus` (default `.kosher`),
+rejecting nonsense states like cow eggs, chicken fetuses, or *neveilah* fish at compile time. -/
+inductive MeatPortion where
+  | behemahTehorah (species : KosherLivestock) (part : MammalPart) (status : ShechitaStatus := .kosher)
+  | behemahTemeah  (part : MammalPart)
+  | chayahTehorah  (part : MammalPart) (status : ShechitaStatus := .kosher)
+  | ofTahor        (part : PoultryPart) (status : ShechitaStatus := .kosher)
+  | dagTahor       (part : SimpleAnimalPart)
+  | chagavTahor    (part : SimpleAnimalPart)
+  | human          (part : HumanPart)
+  deriving DecidableEq, Repr
+
+/-- Milk or milk-like liquid substance with explicit mammalian provenance.
+Non-mammalian milk (fish/chicken/locust milk) is structurally unrepresentable. -/
 inductive MilkSubstance where
-  | liveAnimalMilk (source : AnimalKind) (isMotherOfMeat : Bool) (status : ShechitaStatus := .kosher) -- YD 87:2–4, 81:1
-  | deadAnimalMilk (source : AnimalKind) (status : ShechitaStatus := .kosher)                         -- YD 87:6 *chalav meisah*
-  | maleAnimalMilk (source : AnimalKind) (status : ShechitaStatus := .kosher)                         -- YD 87:6 *chalav zachar*
-  | rawWheyNesiuvai                                                                                    -- YD 87:8 first-drainage whey
-  | boiledClearWheyWater                                                                               -- YD 87:6 & 87:8 clear whey water
-  | stomachMilkTzalul                                                                                  -- YD 87:9 liquid stomach milk
-  | stomachMilkKarush                                                                                  -- YD 87:9–10 curdled stomach milk (*pirsha*)
-  | pareveSubstitute                                                                                   -- Rema YD 87:3 almond/oat/soy milk
+  | liveAnimalMilk (source : MammalKind) (isMotherOfMeat : Bool) -- YD 87:2–4, 81:1
+  | deadAnimalMilk (source : MammalKind)                         -- YD 87:6 *chalav meisah*
+  | maleAnimalMilk (source : MammalKind)                         -- YD 87:6 *chalav zachar*
+  | rawWheyNesiuvai                                              -- YD 87:8 first-drainage whey
+  | boiledClearWheyWater                                         -- YD 87:6 & 87:8 clear whey water
+  | stomachMilkTzalul                                            -- YD 87:9 liquid stomach milk
+  | stomachMilkKarush                                            -- YD 87:9–10 curdled stomach milk (*pirsha*)
+  | pareveSubstitute                                             -- Rema YD 87:3 almond/oat/soy milk
   deriving DecidableEq, Repr
 
 /-- Heat / culinary cooking methods ONLY (excludes cold/uncooked). -/
 inductive CookingMethod where
-  | fire       -- Standard *derech bishul* by fire (Torah trigger, YD 87:1)
-  | smoked     -- *Me'ushan* (exempt from Torah lashes, YD 87:6)
-  | hotSprings -- *Chamei Teveryah* (exempt from Torah lashes, YD 87:6)
+  | fire       -- Standard *derech bishul* by fire (Torah trigger, SA YD 87:1)
+  | smoked     -- *Me'ushan* (exempt from Torah lashes, SA YD 87:6)
+  | hotSprings -- *Chamei Teveryah* (exempt from Torah lashes, SA YD 87:6)
   deriving DecidableEq, Repr
 
 /-- Physical preparation state of a food mixture when eaten or benefited from. -/
@@ -143,6 +175,23 @@ structure Utensil where
   hasActualResidueBein : Bool   -- `true` if visibly dirty (*b'ein*), `false` if clean
   deriving DecidableEq, Repr
 
+/-- Separates asking *before* cooking in a utensil (`cookLchatchilaInPot`) from
+eating food that was *already* cooked in that utensil (`eatAlreadyCookedFood`),
+preventing SA YD 103:5 *eino ben yomo* and SA YD 99:5 *l'chatchila* conflation. -/
+inductive UtensilQuery where
+  | cookLchatchilaInPot
+  | eatAlreadyCookedFood (eatWithCompanionCtx : RulingContext)
+  deriving DecidableEq, Repr
+
+/-- Exact volume parameters (uniform units) for 60× nullification in utensil cooking
+(SA YD 95:1, Rema YD 95:2 / SA YD 96:1, Rema YD 103:5). Defaults represent a small
+food portion (`10 < 60 * 1`) that fails 60× unless caller supplies sufficient volume. -/
+structure UtensilCookingVols where
+  foodVol        : Nat := 10
+  residueVol     : Nat := 1
+  absorbedPotVol : Nat := 1
+  deriving DecidableEq, Repr
+
 /-- Effective flavor state acquired by a pareve food after being cooked hot in a `Utensil`. -/
 inductive TransferredFlavor where
   | none                                         -- completely pareve
@@ -152,7 +201,7 @@ inductive TransferredFlavor where
   | lifgamStale (kind : FlavorKind)              -- YD 103:5: *Eino Ben Yomo* (*Nat Lifgam*)
   deriving DecidableEq, Repr
 
-/-! ## Shared Multi-Ingredient Cooked-Pot Ontology (YD 98–101) -/
+/-! ## Shared Multi-Ingredient Cooked-Pot & *Chanan* Ontology (YD 92, 98–101) -/
 
 /-- Halachic status of a single ingredient inside a cooked mixture/pot. -/
 inductive IngredientStatus where
@@ -165,22 +214,40 @@ structure PotIngredient where
   name : String
   status : IngredientStatus
   volume : Nat                     -- exact volume in uniform units (e.g. mL)
-  isBeryah : Bool := false         -- YD 100: whole intact creature (lo batel)
+  isBeryah : Bool := false         -- YD 100: whole intact creature (lo batel at ANY volume, incl. 0)
   isDavarChashuv : Bool := false   -- YD 101: dignified piece (*chatichah ha're'uyah l'hiskabed*)
   isSoleMaamid : Bool := false     -- YD 87:11 / 99: sole active coagulant/leavening agent
   deriving DecidableEq, Repr
 
-/-- A cooked pot containing an arbitrary list of ingredients plus context. -/
+/-- Separates accidental mixture consumption from deliberate nullification (*Ein Mevatlin*,
+SA YD 99:5), including the explicit *ולשאר כל אדם מותר* distinction for third parties. -/
+inductive PotQueryKind where
+  | eatAccidentalMixture
+  | deliberateMixLchatchila
+  | eatAfterDeliberateBitul (isNullifierOrBeneficiary : Bool)
+  deriving DecidableEq, Repr
+
+/-- A cooked pot containing an arbitrary list of ingredients plus query kind (YD 98–101). -/
 structure CookedPot where
   ingredients : List PotIngredient
-  intentionalNullification : Bool := false -- YD 99:5: *Ein Mevatlin Issur L'Chatchila*
-  ctx : RulingContext := .bdieved
+  queryKind : PotQueryKind := .eatAccidentalMixture
+  deriving DecidableEq, Repr
+
+/-- 3-state stirring/covering history for a drop hitting a piece in a pot (SA & Rema YD 92:2–4). -/
+inductive StirringState where
+  | stirredOrCoveredInitially -- *ניער וכיסה מתחילה*: drop disperses immediately across whole pot (no *Chanan*)
+  | stirredLaterOnly          -- *ניער לאחר שהתחמם*: hit piece absorbed drop first, then mixed into rest
+  | neverStirredOrCovered     -- *לא ניער כלל* (Rema YD 92:2): hit piece forbidden, rest needs 60× vs drop only
   deriving DecidableEq, Repr
 
 /-- Whether an ingredient is forbidden (`status = .forbidden _ _`). -/
 def PotIngredient.isForbidden : PotIngredient → Bool
   | ⟨_, .forbidden _ _, _, _, _, _⟩ => true
   | ⟨_, .permitted, _, _, _, _⟩     => false
+
+/-- Total volume of ALL ingredients in a list (permitted + forbidden). -/
+def totalPotVol (xs : List PotIngredient) : Nat :=
+  xs.foldl (fun acc x => acc + x.volume) 0
 
 /-- Total volume of all permitted ingredients in a list. -/
 def totalPermittedVol (xs : List PotIngredient) : Nat :=
@@ -189,6 +256,30 @@ def totalPermittedVol (xs : List PotIngredient) : Nat :=
 /-- Total volume of all forbidden ingredients in a list. -/
 def totalForbiddenVol (xs : List PotIngredient) : Nat :=
   xs.foldl (fun acc x => if x.isForbidden then acc + x.volume else acc) 0
+
+/-- Total volume of forbidden ingredients belonging to a specific `IssurId` (SA YD 98:9). -/
+def totalVolForIssur (xs : List PotIngredient) (iss : IssurId) : Nat :=
+  xs.foldl (fun acc x =>
+    match x.status with
+    | .forbidden i _ => if i == iss then acc + x.volume else acc
+    | .permitted     => acc) 0
+
+/-- Total volume of *D'Oraisa*-tier forbidden ingredients belonging to `iss` (SA YD 98:9 tier separation). -/
+def doraisaVolForIssur (xs : List PotIngredient) (iss : IssurId) : Nat :=
+  xs.foldl (fun acc x =>
+    match x.status with
+    | .forbidden i .doraisa   => if i == iss then acc + x.volume else acc
+    | .forbidden _ .derabanan => acc
+    | .permitted              => acc) 0
+
+/-- Distinct `IssurId`s appearing among forbidden ingredients with positive volume (SA YD 98:9). -/
+def distinctActiveIssurIds (xs : List PotIngredient) : List IssurId :=
+  (xs.filterMap fun x =>
+    if x.volume > 0 then
+      match x.status with
+      | .forbidden iss _ => some iss
+      | .permitted       => none
+    else none).eraseDups
 
 /-- Strictest `NormTier` among all forbidden ingredients (defaults to `.derabanan` if none). -/
 def strictestForbiddenTier (xs : List PotIngredient) : NormTier :=
@@ -225,5 +316,9 @@ def primaryForbiddenIssur? (xs : List PotIngredient) : Option IssurId :=
       match acc with
       | none => some (iss, r)
       | some (_, bestR) => if r > bestR then some (iss, r) else acc) none).map Prod.fst
+
+/-- Highest-severity `IssurId` among forbidden ingredients (defaults to `.maachalosAsuros` if none). -/
+def primaryForbiddenIssur (xs : List PotIngredient) : IssurId :=
+  (primaryForbiddenIssur? xs).getD .maachalosAsuros
 
 end HalachaLib
