@@ -202,7 +202,7 @@ theorem chanan_divergence_window
   · simp [evalChananRestOfPot, evalChananRestOfPotOutcome, renderChananOutcome,
           Seif02.seif_92_2_restOfPotPreChanan, Seif04.seif_92_4_restOfPotStirredLater,
           Seif04.seif_92_4_chananApplies, h_other, h_ne, h_later, h_davuk, h_no_hm,
-          h_no60_piece, h_60_drop, h_no60_chanan, ScopedVerdict.floorRuling]
+          h_no60_piece, h_60_whole, h_no60_chanan, ScopedVerdict.floorRuling]
   · simp [evalChananHitPiece, evalChananHitPieceOutcome, renderChananOutcome,
           Seif02.seif_92_2_hitPiecePreChanan, Seif04.seif_92_4_hitPieceStirredLater,
           h_other, h_ne, h_later, h_davuk, h_no60_piece, h_60_whole, ScopedVerdict.floorRuling]
@@ -237,19 +237,75 @@ theorem rema_92_4_non_davuk_in_gravy_no_chanan_on_rest :
     (evalChananHitPieceResolution sc).isKuliAlma = false := by
   decide
 
-/-- **M1 Regression (SA YD 92:4 *Ein Chanan b'She'ar Issurim*):**
+/-- **M1 & Round-2 Regression (SA & Rema/Shach YD 92:4 *Chanan b'She'ar Issurim*):**
 For `dropVol = 2`, `pieceVol = 50`, `restOfPotVol = 100`, `stirredLaterOnly`, `.otherTorahIssur`:
 - **Mechaber (`false`)**: the hit piece does NOT become *neveilah*, so its permitted `pieceVol`
-  joins `restOfPotVol` (`50 + 100 = 150 ≥ 120`) → **`MUTAR`**.
-- **Rema (`true`)**: the hit piece becomes *Chanan*, so `restOfPotVol = 100 < 120` → **`ASSUR (D'Oraisa)`**! -/
+  joins `restOfPotVol` (`50 + 100 = 150 ≥ 120`) → BOTH hit piece & rest of pot are **`MUTAR`**.
+- **Rema & Shach (`true`)**: *Chanan b'She'ar Issurim* is *D'Rabbanan* (Shach YD 92 s.k. 13)
+  precisely because *min haTorah* `50 + 100 = 150 ≥ 120` nullifies the 2mL drop → BOTH hit piece
+  AND rest of pot are **`ASSUR (D'Rabbanan)`** (rest of pot is NEVER stricter than the hit piece!). -/
 theorem chanan_mechaber_piece_joins_rest_of_pot :
     let sc : ChananDropScenario :=
       { dropKind := .otherTorahIssur, dropVol := 2, pieceVol := 50,
         restOfPotVol := 100, stirring := .stirredLaterOnly,
         isDavukOrFullyOutOfGravy := true, hefsedMerubah := false }
     (letI : ChananOnOtherIssurimRule := ⟨false⟩; (evalChananRestOfPot sc).floorRuling = .mutar) ∧
-    (letI : ChananOnOtherIssurimRule := ⟨true⟩;  (evalChananRestOfPot sc).floorRuling = .assur .doraisa) := by
+    (letI : ChananOnOtherIssurimRule := ⟨true⟩;  (evalChananRestOfPot sc).floorRuling = .assur .derabanan) ∧
+    (letI : ChananOnOtherIssurimRule := ⟨true⟩;  (evalChananHitPiece sc).floorRuling = .assur .derabanan) := by
   decide
+
+/-- **Universal Hit-Piece Dominance Invariant (Round-2 Audit):**
+For EVERY `ChananDropScenario` and BOTH Mechaber and Rema, the rest of the pot
+can NEVER receive a stricter ruling than the hit piece itself! -/
+theorem chanan_rest_never_stricter_than_hit_piece
+    [chananRule : ChananOnOtherIssurimRule]
+    (sc : ChananDropScenario) :
+    (evalChananRestOfPot sc).floorRuling.severity ≤
+    (evalChananHitPiece sc).floorRuling.severity := by
+  rcases chananRule with ⟨ap⟩
+  rcases sc with ⟨dk, dVol, pVol, rVol, st, davuk, hm⟩
+  have h_le2 : ∀ r : Ruling, r.severity ≤ 2 := by
+    intro r; cases r with
+    | mutar => decide
+    | assur t => cases t <;> decide
+  unfold evalChananRestOfPot evalChananRestOfPotOutcome evalChananHitPiece evalChananHitPieceOutcome
+    Seif02.seif_92_2_restOfPotPreChanan Seif02.seif_92_2_hitPiecePreChanan
+    Seif04.seif_92_4_restOfPotStirredLater Seif04.seif_92_4_hitPieceStirredLater
+  cases h0 : (dVol == 0)
+  · cases hp : hasSixtyFold pVol dVol
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      cases st with
+      | stirredOrCoveredInitially =>
+        cases hasSixtyFold (pVol + rVol) dVol <;>
+          simp [renderChananOutcome, ScopedVerdict.floorRuling, Ruling.severity]
+      | neverStirredOrCovered =>
+        cases hasSixtyFold rVol dVol <;>
+          simp [renderChananOutcome, ScopedVerdict.floorRuling, Ruling.severity]
+      | stirredLaterOnly =>
+        cases dk with
+        | milkOnMeat =>
+          cases hasSixtyFold rVol (pVol + dVol) <;>
+            simp [Seif04.seif_92_4_chananApplies, renderChananOutcome,
+                  ScopedVerdict.floorRuling, Ruling.severity]
+        | otherTorahIssur =>
+          cases hasSixtyFold (pVol + rVol) dVol
+          · simp only [Seif04.seif_92_4_chananApplies, Bool.false_eq_true, Bool.not_false, ↓reduceIte,
+                       renderChananOutcome, ScopedVerdict.floorRuling, Ruling.severity]
+            exact h_le2 _
+          · cases ap
+            · simp [Seif04.seif_92_4_chananApplies, renderChananOutcome,
+                    ScopedVerdict.floorRuling, Ruling.severity]
+            · cases davuk
+              · simp [Seif04.seif_92_4_chananApplies, renderChananOutcome,
+                      ScopedVerdict.floorRuling, Ruling.severity]
+              · cases hasSixtyFold rVol (pVol + dVol)
+                · cases hm <;>
+                    simp [Seif04.seif_92_4_chananApplies, renderChananOutcome,
+                          ScopedVerdict.floorRuling, Ruling.severity]
+                · simp [Seif04.seif_92_4_chananApplies, renderChananOutcome,
+                        ScopedVerdict.floorRuling, Ruling.severity]
+    · simp [renderChananOutcome, ScopedVerdict.floorRuling, Ruling.severity]
+  · simp [renderChananOutcome, ScopedVerdict.floorRuling, Ruling.severity]
 
 /-- **Tier-Ceiling Invariant (Shach YD 92:4):**
 When a *She'ar Issur* drop has 60× in `restOfPotVol` against the original drop
@@ -283,7 +339,7 @@ theorem chanan_shear_issur_with_60x_against_drop_never_doraisa
                 renderChananOutcome, ScopedVerdict.floorRuling]
         · cases hc : hasSixtyFold sc.restOfPotVol (sc.pieceVol + sc.dropVol)
           · cases sc.hefsedMerubah <;>
-              simp [Seif04.seif_92_4_chananApplies, h_other, h_ne, hr, hd, h_60_rest, hc,
+              simp [Seif04.seif_92_4_chananApplies, h_other, h_ne, hr, hd, h_60_whole, hc,
                     renderChananOutcome, ScopedVerdict.floorRuling]
           · simp [Seif04.seif_92_4_chananApplies, h_other, h_ne, hr, hd, hc,
                   renderChananOutcome, ScopedVerdict.floorRuling]
@@ -470,7 +526,7 @@ inductive ChananDeriv [chananRule : ChananOnOtherIssurimRule] (sc : ChananDropSc
       (hdavuk : sc.isDavukOrFullyOutOfGravy = true)
       (hrule : chananRule.appliesToOtherIssurim = true)
       (effectiveVol : Nat) (heff : effectiveVol = sc.pieceVol + sc.dropVol)
-      (h60_drop : sc.restOfPotVol ≥ 60 * sc.dropVol)
+      (h60_whole : sc.pieceVol + sc.restOfPotVol ≥ 60 * sc.dropVol)
       (hlt_eff : sc.restOfPotVol < 60 * effectiveVol)
       (hno_hm : sc.hefsedMerubah = false) :
       ChananDeriv sc (.applies .maachalosAsuros .derabanan anchorYD92_4_rema_chanan_shear_issur.toCitation)
@@ -482,7 +538,7 @@ inductive ChananDeriv [chananRule : ChananOnOtherIssurimRule] (sc : ChananDropSc
       (hdavuk : sc.isDavukOrFullyOutOfGravy = true)
       (hrule : chananRule.appliesToOtherIssurim = true)
       (effectiveVol : Nat) (heff : effectiveVol = sc.pieceVol + sc.dropVol)
-      (h60_drop : sc.restOfPotVol ≥ 60 * sc.dropVol)
+      (h60_whole : sc.pieceVol + sc.restOfPotVol ≥ 60 * sc.dropVol)
       (hlt_eff : sc.restOfPotVol < 60 * effectiveVol)
       (hhm : sc.hefsedMerubah = true) :
       ChananDeriv sc (.needsPosek .maachalosAsuros (.assur .derabanan)
@@ -692,22 +748,18 @@ def deriveChananDrop
               | false =>
                 ⟨_, .other_mechaber_no_chanan_ok hpos hpiece_lt hst hk hd hrule sc.dropVol rfl h60_whole⟩
               | true =>
-                if h60_drop : sc.restOfPotVol ≥ 60 * sc.dropVol then
-                  let effVol := sc.pieceVol + sc.dropVol
-                  if h60_eff : sc.restOfPotVol ≥ 60 * effVol then
-                    ⟨_, .other_rema_chanan_bitul_ok hpos hpiece_lt hst hk hd hrule effVol rfl h60_eff⟩
-                  else
-                    have hlt_eff : sc.restOfPotVol < 60 * effVol := Nat.lt_of_not_ge h60_eff
-                    match hhm : sc.hefsedMerubah with
-                    | false =>
-                      ⟨_, .other_rema_chanan_derabanan hpos hpiece_lt hst hk hd hrule effVol rfl
-                            h60_drop hlt_eff hhm⟩
-                    | true =>
-                      ⟨_, .other_rema_chanan_hefsed_merubah hpos hpiece_lt hst hk hd hrule effVol rfl
-                            h60_drop hlt_eff hhm⟩
+                let effVol := sc.pieceVol + sc.dropVol
+                if h60_eff : sc.restOfPotVol ≥ 60 * effVol then
+                  ⟨_, .other_rema_chanan_bitul_ok hpos hpiece_lt hst hk hd hrule effVol rfl h60_eff⟩
                 else
-                  ⟨_, .other_rema_below_drop_60_doraisa hpos hpiece_lt hst hk hd hrule h60_whole
-                        (Nat.lt_of_not_ge h60_drop)⟩
+                  have hlt_eff : sc.restOfPotVol < 60 * effVol := Nat.lt_of_not_ge h60_eff
+                  match hhm : sc.hefsedMerubah with
+                  | false =>
+                    ⟨_, .other_rema_chanan_derabanan hpos hpiece_lt hst hk hd hrule effVol rfl
+                          h60_whole hlt_eff hhm⟩
+                  | true =>
+                    ⟨_, .other_rema_chanan_hefsed_merubah hpos hpiece_lt hst hk hd hrule effVol rfl
+                          h60_whole hlt_eff hhm⟩
           else
             ⟨_, .other_below_drop_60_doraisa hpos hpiece_lt hst hk (Nat.lt_of_not_ge h60_whole)⟩
 
@@ -781,39 +833,19 @@ theorem deriveChanan_eq_eval
                 simp [hw60, renderChananOutcome, ScopedVerdict.floorRuling, isNeedsPosek]
               | true =>
                 simp only [Bool.and_self, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-                by_cases h60_drop : rv ≥ 60 * dv
-                · have hd60 : hasSixtyFold rv dv = true := (hasSixtyFold_iff_ge _ _).mpr h60_drop
-                  simp only [h60_drop, ↓reduceDIte]
-                  by_cases h60_eff : rv ≥ 60 * (pv + dv)
-                  · have he60 : hasSixtyFold rv (pv + dv) = true := (hasSixtyFold_iff_ge _ _).mpr h60_eff
-                    simp [h60_eff, he60, renderChananOutcome, ScopedVerdict.floorRuling, isNeedsPosek]
-                  · have he60 : hasSixtyFold rv (pv + dv) = false := by
-                      cases h : hasSixtyFold rv (pv + dv) with
-                      | false => rfl
-                      | true => exact False.elim (h60_eff ((hasSixtyFold_iff_ge _ _).mp h))
-                    simp only [h60_eff, ↓reduceDIte, he60, Bool.false_eq_true, ↓reduceIte, hd60]
-                    cases hm <;> simp [renderChananOutcome, ScopedVerdict.floorRuling, isNeedsPosek]
-                · have hd60 : hasSixtyFold rv dv = false := by
-                    cases h : hasSixtyFold rv dv with
-                    | false => rfl
-                    | true => exact False.elim (h60_drop ((hasSixtyFold_iff_ge _ _).mp h))
-                  have he60 : hasSixtyFold rv (pv + dv) = false := by
+                by_cases h60_eff : rv ≥ 60 * (pv + dv)
+                · have he60 : hasSixtyFold rv (pv + dv) = true := (hasSixtyFold_iff_ge _ _).mpr h60_eff
+                  simp [h60_eff, he60, renderChananOutcome, ScopedVerdict.floorRuling, isNeedsPosek]
+                · have he60 : hasSixtyFold rv (pv + dv) = false := by
                     cases h : hasSixtyFold rv (pv + dv) with
                     | false => rfl
-                    | true =>
-                      have hge := (hasSixtyFold_iff_ge _ _).mp h
-                      exact False.elim (h60_drop (by omega))
-                  simp [h60_drop, hd60, he60, renderChananOutcome, ScopedVerdict.floorRuling, isNeedsPosek]
+                    | true => exact False.elim (h60_eff ((hasSixtyFold_iff_ge _ _).mp h))
+                  simp only [h60_eff, ↓reduceDIte, he60, Bool.false_eq_true, ↓reduceIte, hw60]
+                  cases hm <;> simp [renderChananOutcome, ScopedVerdict.floorRuling, isNeedsPosek]
           · have hw60 : hasSixtyFold (pv + rv) dv = false := by
               cases h : hasSixtyFold (pv + rv) dv with
               | false => rfl
               | true => exact False.elim (h60_whole ((hasSixtyFold_iff_ge _ _).mp h))
-            have hd60 : hasSixtyFold rv dv = false := by
-              cases h : hasSixtyFold rv dv with
-              | false => rfl
-              | true =>
-                have hge := (hasSixtyFold_iff_ge _ _).mp h
-                exact False.elim (h60_whole (by omega))
             have he60 : hasSixtyFold rv (pv + dv) = false := by
               cases h : hasSixtyFold rv (pv + dv) with
               | false => rfl
@@ -823,7 +855,7 @@ theorem deriveChanan_eq_eval
             simp only [h60_whole, ↓reduceDIte]
             rcases chananRule with ⟨app⟩
             cases app <;> cases dav <;>
-              simp [hw60, hd60, he60, renderChananOutcome, ScopedVerdict.floorRuling, isNeedsPosek]
+              simp [hw60, he60, renderChananOutcome, ScopedVerdict.floorRuling, isNeedsPosek]
 
 /-- Package a `ChananDeriv` into a proof-carrying `CertifiedStep`. -/
 def mkChananCertifiedStep
@@ -909,8 +941,6 @@ theorem deriveChananStepTree_eval_floorRuling
                 Nat.lt_of_not_ge fun hge => by
                   have := (hasSixtyFold_iff_ge _ _).mpr hge
                   rw [hw] at this; cases this
-              have hd60 : hasSixtyFold sc.restOfPotVol sc.dropVol = false :=
-                below_sixty_fold_fails_bitul sc.restOfPotVol sc.dropVol (by omega) (by omega)
               have he60 : hasSixtyFold sc.restOfPotVol (sc.pieceVol + sc.dropVol) = false :=
                 below_sixty_fold_fails_bitul sc.restOfPotVol (sc.pieceVol + sc.dropVol)
                   (by omega) (by omega)
@@ -918,7 +948,7 @@ theorem deriveChananStepTree_eval_floorRuling
                 simp [evalChananDrop, evalChananRestOfPot, evalChananRestOfPotOutcome,
                       Seif02.seif_92_2_restOfPotPreChanan, Seif04.seif_92_4_restOfPotStirredLater,
                       Seif04.seif_92_4_chananApplies, renderChananOutcome,
-                      h0, hp, hs, hk, hd, hw, hd60, he60, ScopedVerdict.floorRuling, isNeedsPosek]
+                      h0, hp, hs, hk, hd, hw, he60, ScopedVerdict.floorRuling, isNeedsPosek]
             · simp only [Bool.false_or, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
                          Bind.bind, Pure.pure, DisputeTree.eval_bind, DisputeTree.eval_leaf,
                          mkChananCertifiedStep]

@@ -1114,8 +1114,8 @@ def consultsMarisAyinOnTemeah (mix : FoodMixture) (act : MixtureAction) : Bool :
       | .liveAnimalMilk (.behemahTehorah _ _) _
       | .rawWheyNesiuvai =>
         match mix.meat with
-        | .behemahTemeah .flesh => true
-        | .behemahTemeah .shalilFetus | .behemahTemeah .nonFleshStructural | .behemahTemeah .blood => false
+        | .behemahTemeah .flesh | .behemahTemeah .shalilFetus => true
+        | .behemahTemeah .nonFleshStructural | .behemahTemeah .blood => false
         | .behemahTehorah _ _ _ | .chayahTehorah _ _ | .ofTahor _ _
         | .dagTahor _ | .chagavTahor _ | .human _ => false
       | .liveAnimalMilk (.chayahTehorah _) _ | .liveAnimalMilk .human _
@@ -1149,6 +1149,18 @@ private def marisAyinDisputes
     | .mutar            => []
   temSide ++ derabSide
 
+/-- Truthful citation rationale when `applyMarisAyin` resolves to `.mutar`, distinguishing:
+1. `resembled == .mutar` (e.g., fish/locusts/finished egg + almond milk — no *Mar'is Ayin* at all),
+2. visible *Heker* present (`hasHeker && hekerEff`), vs.
+3. *Ein Mar'is Ayin b'Derabanan* (Rema YD 87:3). -/
+def marisAyinResolvedPrinciple (resembled : Ruling) (hasHeker hekerEff : Bool) : String :=
+  if resembled == .mutar then
+    "Look-alike mixture is not prohibited under Siman 87 (no Mar'is Ayin)"
+  else if hasHeker && hekerEff then
+    "Visible Heker (e.g., almonds) resolves Mar'is Ayin"
+  else
+    "Resembled prohibition is D'Rabbanan only (Ein Mar'is Ayin b'Derabanan)"
+
 /-- Constructive `Type`-valued derivation of the full Siman 87 verdict (intrinsic + *Mar'is Ayin*). -/
 inductive Siman87Deriv
     [NeveilahInMilkHanaahRule]
@@ -1171,7 +1183,7 @@ inductive Siman87Deriv
       (h_mutar : applyMarisAyin .mutar (some resembled) mix.hasHeker hekerEff = .mutar) :
       Siman87Deriv mix act
         (.notApplicable .marisAyin
-          ⟨(marisAyinAnchor mix).ref, "Mar'is Ayin does not prohibit here (Heker present or resembled case is not D'Oraisa)"⟩)
+          ⟨(marisAyinAnchor mix).ref, marisAyinResolvedPrinciple resembled mix.hasHeker hekerEff⟩)
   | maris_ayin_prohibits
       (di : IntrinsicDeriv mix act .mutar)
       (resembled : Ruling) (hekerEff : Bool) (tier : NormTier)
@@ -1874,8 +1886,16 @@ private theorem resembledTorahDish_ask
           | dagTahor _ | chagavTahor _ | human _ =>
             simp [resembledTorahDish, consultsMarisAyinOnTemeah, Seif04.evalTemeahMeatCookLookalike]
         | behemahTemeah =>
-          simp only [resembledTorahDish, consultsMarisAyinOnTemeah, Seif04.evalTemeahMilkCookLookalike,
-                     intrinsicBasarBeChalav, classifyMilk, hm, hnevCook, ↓reduceIte]
+          cases meat with
+          | behemahTemeah p =>
+            cases p <;>
+              simp [resembledTorahDish, consultsMarisAyinOnTemeah, Seif04.evalTemeahMilkCookLookalike,
+                    intrinsicBasarBeChalav, classifyMeat, classifyMilk,
+                    Seif02.classifyLivestockFlesh, Seif03a.classifyExcludedSpeciesMeat]
+          | behemahTehorah _ _ _ | chayahTehorah _ _ | ofTahor _ _
+          | dagTahor _ | chagavTahor _ | human _ =>
+            simp only [resembledTorahDish, consultsMarisAyinOnTemeah, Seif04.evalTemeahMilkCookLookalike,
+                       intrinsicBasarBeChalav, classifyMilk, hm, hnevCook, ↓reduceIte, Bool.false_eq_true]
         | human =>
           simp only [resembledTorahDish, intrinsicBasarBeChalav, classifyMilk, hm, hnevCook]
         | chayahTehorah _ =>
@@ -1883,8 +1903,16 @@ private theorem resembledTorahDish_ask
       | deadAnimalMilk src | maleAnimalMilk src =>
         cases src with
         | behemahTemeah =>
-          simp only [resembledTorahDish, consultsMarisAyinOnTemeah, Seif04.evalTemeahMilkCookLookalike,
-                     intrinsicBasarBeChalav, classifyMilk, hm, hnevCook, ↓reduceIte]
+          cases meat with
+          | behemahTemeah p =>
+            cases p <;>
+              simp [resembledTorahDish, consultsMarisAyinOnTemeah, Seif04.evalTemeahMilkCookLookalike,
+                    intrinsicBasarBeChalav, classifyMeat, classifyMilk,
+                    Seif02.classifyLivestockFlesh, Seif03a.classifyExcludedSpeciesMeat]
+          | behemahTehorah _ _ _ | chayahTehorah _ _ | ofTahor _ _
+          | dagTahor _ | chagavTahor _ | human _ =>
+            simp only [resembledTorahDish, consultsMarisAyinOnTemeah, Seif04.evalTemeahMilkCookLookalike,
+                       intrinsicBasarBeChalav, classifyMilk, hm, hnevCook, ↓reduceIte, Bool.false_eq_true]
         | behemahTehorah _ _ | chayahTehorah _ | human =>
           simp [resembledTorahDish]
 
@@ -1904,7 +1932,7 @@ private theorem deriveSiman87_fst_eq
           match applyMarisAyin .mutar (some resembled) mix.hasHeker hekerEff with
           | .mutar =>
             .notApplicable .marisAyin
-              ⟨(marisAyinAnchor mix).ref, "Mar'is Ayin does not prohibit here (Heker present or resembled case is not D'Oraisa)"⟩
+              ⟨(marisAyinAnchor mix).ref, marisAyinResolvedPrinciple resembled mix.hasHeker hekerEff⟩
           | .assur tier => .applies .marisAyin tier (marisAyinAnchor mix).toCitation := by
   unfold deriveSiman87
   rcases deriveIntrinsic mix act with ⟨r, di⟩
@@ -1936,7 +1964,7 @@ private theorem deriveSiman87StepTree_maris_eval_verdict
       match applyMarisAyin .mutar (some resembled) mix.hasHeker hekerEff with
       | .mutar =>
         .notApplicable .marisAyin
-          ⟨(marisAyinAnchor mix).ref, "Mar'is Ayin does not prohibit here (Heker present or resembled case is not D'Oraisa)"⟩
+          ⟨(marisAyinAnchor mix).ref, marisAyinResolvedPrinciple resembled mix.hasHeker hekerEff⟩
       | .assur tier => .applies .marisAyin tier (marisAyinAnchor mix).toCitation := by
   letI := maRule
   split <;> rename_i hma <;> simp [hma, mkSiman87CertifiedStep]
@@ -1977,7 +2005,7 @@ private theorem deriveSiman87StepTree_mutar_eval_verdict
         match applyMarisAyin .mutar (some resembled) mix.hasHeker hekerEff with
         | .mutar =>
           .notApplicable .marisAyin
-            ⟨(marisAyinAnchor mix).ref, "Mar'is Ayin does not prohibit here (Heker present or resembled case is not D'Oraisa)"⟩
+            ⟨(marisAyinAnchor mix).ref, marisAyinResolvedPrinciple resembled mix.hasHeker hekerEff⟩
         | .assur tier => .applies .marisAyin tier (marisAyinAnchor mix).toCitation := by
   letI := tem
   split
@@ -2022,7 +2050,7 @@ private theorem deriveSiman87StepTree_eval_verdict_eq
           match applyMarisAyin .mutar (some resembled) mix.hasHeker hekerEff with
           | .mutar =>
             .notApplicable .marisAyin
-              ⟨(marisAyinAnchor mix).ref, "Mar'is Ayin does not prohibit here (Heker present or resembled case is not D'Oraisa)"⟩
+              ⟨(marisAyinAnchor mix).ref, marisAyinResolvedPrinciple resembled mix.hasHeker hekerEff⟩
           | .assur tier => .applies .marisAyin tier (marisAyinAnchor mix).toCitation := by
   unfold deriveSiman87StepTree
   simp only [Bind.bind, Pure.pure, DisputeTree.eval_bind]
@@ -2457,6 +2485,20 @@ theorem cold_beef_almond_milk_shach_vs_rema (s : KosherLivestock) :
     poskimWhoForbid coldNoHeker (.eat .cold) = [.shach] ∧
     (evalResolution coldNoHeker (.eat .cold)).activeDisputes = [disputeMarisAyinOnDerabanan] := by
   cases s <;> decide
+
+/-- **Round-2 Audit Regression (Rema YD 87:4 — Pork or Non-Kosher Fetus Cooked in Pig Milk):**
+Cooking non-kosher mammal flesh or *shalil* fetus in non-kosher milk *l'chatchila* visually
+resembles cooking kosher beef in cow milk (`ASSUR D'Rabbanan` under Rema YD 87:4, `MUTAR`
+under Mechaber YD 87:3) — swapping BOTH visual sides rather than returning `MUTAR`! -/
+theorem pork_in_pig_milk_rema_87_4_assur :
+    let porkInPigMilk : FoodMixture :=
+      ⟨.behemahTemeah .flesh, .liveAnimalMilk .behemahTemeah false, false, .lchatchila⟩
+    let fetusInPigMilk : FoodMixture :=
+      ⟨.behemahTemeah .shalilFetus, .liveAnimalMilk .behemahTemeah false, false, .lchatchila⟩
+    (evalFullPsakForPosek .rema porkInPigMilk (.cook .fire)).ruling = .assur .derabanan ∧
+    (evalFullPsakForPosek .mechaber porkInPigMilk (.cook .fire)).ruling = .mutar ∧
+    (evalFullPsakForPosek .rema fetusInPigMilk (.cook .fire)).ruling = .assur .derabanan := by
+  decide
 
 /-- **87:5 Unfinished Egg Consistency:**
 Unfinished yolk-only egg is NOT stricter than chicken itself for cooking (`.cook` is `.mutar`),

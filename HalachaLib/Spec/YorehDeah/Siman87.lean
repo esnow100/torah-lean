@@ -368,8 +368,8 @@ def resembledTorahDish
     let beef    : MeatPortion   := .behemahTehorah .shor .flesh
     let isTemeahFlesh : Bool :=
       match mix.meat with
-      | .behemahTemeah .flesh => true
-      | .behemahTemeah .shalilFetus | .behemahTemeah .nonFleshStructural | .behemahTemeah .blood => false
+      | .behemahTemeah .flesh | .behemahTemeah .shalilFetus => true
+      | .behemahTemeah .nonFleshStructural | .behemahTemeah .blood => false
       | .behemahTehorah _ _ _ | .chayahTehorah _ _ | .ofTahor _ _
       | .dagTahor _ | .chagavTahor _ | .human _ => false
     match act with
@@ -390,7 +390,8 @@ def resembledTorahDish
       | .liveAnimalMilk .human _ =>
         Seif04.evalHumanMilkLookalike (intrinsicBasarBeChalav { mix with liquid := cowMilk } (.cook m)) (.cook m)
       | .liveAnimalMilk .behemahTemeah _ | .deadAnimalMilk .behemahTemeah | .maleAnimalMilk .behemahTemeah =>
-        Seif04.evalTemeahMilkCookLookalike (intrinsicBasarBeChalav { mix with liquid := cowMilk } (.cook m))
+        let visualMeat := if isTemeahFlesh then beef else mix.meat
+        Seif04.evalTemeahMilkCookLookalike (intrinsicBasarBeChalav { mix with meat := visualMeat, liquid := cowMilk } (.cook m))
       | .liveAnimalMilk (.behemahTehorah _ _) _ | .rawWheyNesiuvai =>
         Seif04.evalTemeahMeatCookLookalike (intrinsicBasarBeChalav { mix with meat := beef } (.cook m)) isTemeahFlesh
       | .liveAnimalMilk (.chayahTehorah _) _

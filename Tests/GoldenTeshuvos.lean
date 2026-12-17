@@ -347,7 +347,7 @@ theorem golden_14_audit_regressions_h1_h4_m1 :
     .maachalosAsuros ∈ porkBloodIssurs ∧
     (rBloodBeryah.positions.map (·.status)) = [.assurFloor .derabanan] ∧
     bloodBeryahIssurs = [.maachalosAsuros] ∧
-    (rChananM1.positions.map (·.status)) = [.assurFloor (.doraisa .lav), .mutarScoped] ∧
+    (rChananM1.positions.map (·.status)) = [.assurFloor .derabanan, .mutarScoped] ∧
     ("Hit Piece Status (YD 92:2–4)", "Machlokes YD 92:4 — Mechaber: MUTAR; Rema: ASSUR (D'Rabbanan)") ∈ rChananM1.scenarioFacts := by
   decide
 
